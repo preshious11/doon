@@ -1,0 +1,9 @@
+node_modules/
+.expo/
+android/
+ios/
+logos/
+data/
+__pycache__/
+*.md
+.env*.local
