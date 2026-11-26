@@ -61,8 +61,10 @@ export default function SignInScreen() {
         <Logo size={logoSize.md} />
         <View style={styles.titleBlock}>
           <AppText variant="largeTitle" accessibilityRole="header" style={styles.heading}>
-            Welcome back
+            Welcome 
           </AppText>
+          <AppText variant="largeTitle" accessibilityRole="header" style={styles.heading}>back</AppText>
+          
           <AppText variant="footnote" color="textSecondary">
             Sign in to access all signals across stocks, crypto, and forex.
           </AppText>
@@ -111,7 +113,7 @@ export default function SignInScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: { gap: spacing.lg },
+  header: { gap: spacing.sm },
   titleBlock: { gap: spacing.sm },
   heading: { maxWidth: '80%' },
   form: { marginTop: spacing.xxl, gap: spacing.lg },

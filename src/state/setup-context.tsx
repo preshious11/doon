@@ -70,7 +70,7 @@ const initial: SetupState = {
 
 export function SetupProvider({ children }: { children: ReactNode }) {
   const { session } = useAuth();
-  const { status } = useData();
+  const { status, refreshVersion } = useData();
   const userId = session?.user.id;
   const [stored, setState] = useState<SetupState>(initial);
   // Choices belong to one account. When the account changes they read as empty until that account's own load lands.
@@ -109,7 +109,7 @@ export function SetupProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [userId, status, session?.user.email]);
+  }, [userId, status, refreshVersion, session?.user.email]);
 
   const setHapticsOn = useCallback((hapticsOn: boolean) => {
     setHapticsEnabled(hapticsOn);

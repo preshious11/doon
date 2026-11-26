@@ -12,6 +12,7 @@ begin
 
   update assets set is_stale = true where id not in (c_id, f_id);
   update assets set is_stale = false where id in (c_id, f_id);
+  update signals set status = 'stopped', closed_at = now() where asset_id in (c_id, f_id) and status in ('active', 'tp1_hit', 'tp2_hit');
   delete from market_alerts;
   delete from candles where asset_id in (c_id, f_id) and timeframe = '1h';
 

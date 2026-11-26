@@ -21,7 +21,7 @@ export default function SignalPlatformsSheet() {
 
   if (others.length === 0) {
     return (
-      <SheetFrame title="More platforms">
+      <SheetFrame title="More platforms" fill>
         <AppText variant="footnote" color="sheetSubtitle" accessibilityLiveRegion="polite">
           No other platforms list this pair.
         </AppText>
@@ -30,7 +30,7 @@ export default function SignalPlatformsSheet() {
   }
 
   return (
-    <SheetFrame title="More platforms" subtitle={`Your other platforms that list ${pair}.`}>
+    <SheetFrame title="More platforms" subtitle={`Your other platforms that list ${pair}.`} fill>
       <SheetGroup>
         {others.map((platform) => (
           <SignalDetailPlatformRow key={platform.id} platform={platform} />

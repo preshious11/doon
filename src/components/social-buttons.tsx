@@ -1,12 +1,26 @@
-import { Pressable, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Icon } from '@/components/icon';
+import { useAuth } from '@/state/auth-context';
 import { iconSize, radius, spacing } from '@/theme';
 import { createStyles } from '@/theme/theme-context';
 
 export function SocialButtons() {
   const styles = useStyles();
+  const { signInWithGoogle } = useAuth();
+  const [loading, setLoading] = useState(false);
+
+  const handleGoogle = async () => {
+    setLoading(true);
+    const { error } = await signInWithGoogle();
+    setLoading(false);
+    if (error) {
+      Alert.alert('Google Sign-In', error);
+    }
+  };
+
   return (
     <View style={styles.wrap}>
       <AppText variant="footnote" color="textTertiary">
@@ -14,12 +28,16 @@ export function SocialButtons() {
       </AppText>
       <View style={styles.row}>
         <Pressable
-          disabled
           accessibilityRole="button"
-          accessibilityLabel="Continue with Google, coming soon"
-          accessibilityState={{ disabled: true }}
-          style={styles.circle}>
-          <Icon source={require('@/assets/icons/google.svg')} size={iconSize.lg} />
+          accessibilityLabel="Continue with Google"
+          onPress={handleGoogle}
+          disabled={loading}
+          style={[styles.circle, styles.activeCircle]}>
+          {loading ? (
+            <ActivityIndicator size="small" />
+          ) : (
+            <Icon source={require('@/assets/icons/google.svg')} size={iconSize.lg} />
+          )}
         </Pressable>
         <Pressable
           disabled
@@ -31,7 +49,7 @@ export function SocialButtons() {
         </Pressable>
       </View>
       <AppText variant="caption" color="textTertiary">
-        Coming soon
+        Apple sign in coming soon
       </AppText>
     </View>
   );
@@ -50,5 +68,9 @@ const useStyles = createStyles((colors) => ({
     justifyContent: 'center',
     opacity: 0.6,
     marginBottom: -spacing.sm,
+  },
+  activeCircle: {
+    opacity: 1,
+    borderColor: colors.border,
   },
 }));

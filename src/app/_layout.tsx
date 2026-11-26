@@ -10,7 +10,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, type ReactNode } from 'react';
-import { Platform, View } from 'react-native';
+import { View } from 'react-native';
 
 import { StateMessage } from '@/components/state-message';
 import { AuthProvider, useAuth } from '@/state/auth-context';
@@ -21,19 +21,22 @@ import { AppThemeProvider, useColors, useScheme } from '@/theme/theme-context';
 
 SplashScreen.preventAutoHideAsync();
 
-const sheetRoutes = [
+const compactSheetRoutes = [
   'theme-sheet',
   'notifications-sheet',
   'trading-level-sheet',
   'markets-sheet',
-  'platforms-sheet',
-  'signal-platforms-sheet',
   'sign-out-sheet',
   'delete-account-sheet',
   'stats-sort-sheet',
   'stats-assets-sheet',
   'signals-sort-sheet',
   'chart-interval-sheet',
+] as const;
+
+const scrollableSheetRoutes = [
+  'platforms-sheet',
+  'signal-platforms-sheet',
 ] as const;
 
 function ThemedStack() {
@@ -51,13 +54,21 @@ function ThemedStack() {
       border: colors.surfaceAlt,
     },
   };
-  const sheetOptions = {
+  const compactSheetOptions = {
     presentation: 'formSheet',
     sheetAllowedDetents: 'fitToContents',
     sheetGrabberVisible: true,
     sheetCornerRadius: sheetRadius,
-    contentStyle: { backgroundColor: Platform.OS === 'android' ? 'transparent' : colors.sheetSurface },
+    contentStyle: { backgroundColor: colors.sheetSurface },
   } as const;
+
+  const scrollableSheetOptions = {
+    presentation: 'formSheet' as const,
+    sheetAllowedDetents: [0.85],
+    sheetGrabberVisible: true,
+    sheetCornerRadius: sheetRadius,
+    contentStyle: { backgroundColor: colors.sheetSurface },
+  };
 
   return (
     <ThemeProvider value={navigationTheme}>
@@ -72,8 +83,11 @@ function ThemedStack() {
         <Stack.Screen name="stats" />
         <Stack.Screen name="profile-details" />
         <Stack.Screen name="asset-chart" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
-        {sheetRoutes.map((name) => (
-          <Stack.Screen key={name} name={name} options={sheetOptions} />
+        {compactSheetRoutes.map((name) => (
+          <Stack.Screen key={name} name={name} options={compactSheetOptions} />
+        ))}
+        {scrollableSheetRoutes.map((name) => (
+          <Stack.Screen key={name} name={name} options={scrollableSheetOptions} />
         ))}
         <Stack.Screen
           name="account-verified"
@@ -82,7 +96,7 @@ function ThemedStack() {
             sheetAllowedDetents: 'fitToContents',
             sheetGrabberVisible: true,
             sheetCornerRadius: sheetRadius,
-            contentStyle: { backgroundColor: Platform.OS === 'android' ? 'transparent' : colors.sheet },
+            contentStyle: { backgroundColor: colors.sheet },
           }}
         />
       </Stack>

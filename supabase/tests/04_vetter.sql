@@ -11,7 +11,7 @@ begin
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char(t at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
   insert into signal_candidates (asset_id, direction, entry_price, stop_loss, tp1, tp2, tp3, timeframe, rule, candle_open_time, atr, source_ref)
   values (a, 'buy', 100, 97, 103, 106, 109, '1h', 'ema_cross', t, 2, 'x') returning id into c;
-  update signals set status = 'stopped' where asset_id = a and status in ('active', 'tp1_hit', 'tp2_hit') and is_sample;
+  update signals set status = 'stopped', closed_at = now(), published_at = now() - interval '2 days' where not is_sample;
   assert vet_candidate(c) is null, 'should pass, got: ' || coalesce(vet_candidate(c), '');
 end $$;
 
@@ -54,6 +54,7 @@ declare a uuid; c uuid; t timestamptz := date_trunc('hour', now()) - interval '1
 begin
   select id into a from assets where symbol = 'DOGE/USDT';
   update assets set is_stale = false where id = a;
+  update signals set status = 'stopped', closed_at = now(), published_at = now() - interval '2 days' where not is_sample;
   delete from candles where asset_id = a and timeframe = '1h';
   delete from signal_candidates where asset_id = a;
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char(t at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
@@ -88,6 +89,7 @@ declare a uuid; c uuid; t timestamptz := date_trunc('hour', now()) - interval '1
 begin
   select id into a from assets where symbol = 'DOGE/USDT';
   update assets set is_stale = false where id = a;
+  update signals set status = 'stopped', closed_at = now(), published_at = now() - interval '2 days' where not is_sample;
   delete from candles where asset_id = a and timeframe = '1h';
   delete from signal_candidates where asset_id = a;
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char(t at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
@@ -112,7 +114,8 @@ begin
   update assets set is_stale = false where id = a;
   delete from candles where asset_id = a and timeframe = '1h';
   delete from signal_candidates where asset_id = a;
-  update signals set status = 'stopped', closed_at = now() where asset_id = a and not is_sample;
+  update signals set status = 'stopped', closed_at = now(), published_at = now() - interval '2 days' where not is_sample;
+  update vetting_settings set value = 'false' where key = 'auto_publish';
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char(t at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
   insert into signal_candidates (asset_id, direction, entry_price, stop_loss, tp1, tp2, tp3, timeframe, rule, candle_open_time, atr, source_ref, rationale)
   values (a, 'buy', 100, 97, 103, 106, 109, '1h', 'ema_cross', t, 2, 'x', 'because') returning id into c;
@@ -133,6 +136,27 @@ begin
   assert (select published_signal_id = sid from signal_candidates where id = c), 'candidate links to its signal';
 end $$;
 
+-- test: auto_publish promotes vetted candidate directly without manual approval
+do $$
+declare a uuid; c uuid; t timestamptz := date_trunc('hour', now()) - interval '1 hour'; n int; sid uuid;
+begin
+  select id into a from assets where symbol = 'SOL/USDT';
+  update assets set is_stale = false where id = a;
+  delete from candles where asset_id = a and timeframe = '1h';
+  delete from signal_candidates where asset_id = a;
+  update signals set status = 'stopped', closed_at = now(), published_at = now() - interval '2 days' where not is_sample;
+  update vetting_settings set value = 'true' where key = 'auto_publish';
+  perform upsert_candles(a, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char(t at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
+  insert into signal_candidates (asset_id, direction, entry_price, stop_loss, tp1, tp2, tp3, timeframe, rule, candle_open_time, atr, source_ref, rationale)
+  values (a, 'buy', 100, 97, 103, 106, 109, '1h', 'ema_cross', t, 2, 'x', 'auto-pub because') returning id into c;
+  perform vet_pending();
+  select count(*) into n from signals where candidate_id = c;
+  assert n = 1, 'auto_publish must promote candidate directly, got: ' || n;
+  select id into sid from signals where candidate_id = c;
+  assert (select status = 'active' and not is_sample from signals where id = sid), 'active real signal created';
+  assert (select published_signal_id = sid from signal_candidates where id = c), 'candidate linked to signal';
+end $$;
+
 -- test: a rejected candidate is never published
 do $$
 declare a uuid; c uuid; t timestamptz := date_trunc('hour', now()) - interval '1 hour';
@@ -141,7 +165,8 @@ begin
   update assets set is_stale = false where id = a;
   delete from candles where asset_id = a and timeframe = '1h';
   delete from signal_candidates where asset_id = a;
-  update signals set status = 'stopped', closed_at = now() where asset_id = a and not is_sample;
+  update signals set status = 'stopped', closed_at = now(), published_at = now() - interval '2 days' where not is_sample;
+  update vetting_settings set value = 'false' where key = 'auto_publish';
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char(t at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
   insert into signal_candidates (asset_id, direction, entry_price, stop_loss, tp1, tp2, tp3, timeframe, rule, candle_open_time, atr, source_ref)
   values (a, 'buy', 100, 97, 103, 106, 109, '1h', 'ema_cross', t, 2, 'x') returning id into c;
@@ -157,7 +182,7 @@ do $$
 declare a uuid; c uuid; t timestamptz := date_trunc('hour', now()) - interval '10 hours';
 begin
   select id into a from assets where symbol = 'XRP/USDT';
-  update signals set status = 'stopped', closed_at = now() where asset_id = a and not is_sample;
+  update signals set status = 'stopped', closed_at = now(), published_at = now() - interval '2 days' where not is_sample;
   delete from signal_candidates where asset_id = a;
   insert into signal_candidates (asset_id, direction, entry_price, stop_loss, tp1, tp2, tp3, timeframe, rule, candle_open_time, atr, source_ref, status, vetted_at, reviewed_by, reviewed_at)
   values (a, 'buy', 100, 97, 103, 106, 109, '1h', 'ema_cross', t, 2, 'x', 'accepted', now(), 'tester', now()) returning id into c;
@@ -174,7 +199,7 @@ begin
   select id into a2 from assets where symbol = 'ETH/USDT';
   select id into a3 from assets where symbol = 'DOGE/USDT';
   update assets set is_stale = false where id in (a1, a2, a3);
-  update signals set status = 'stopped', closed_at = now() where not is_sample and status in ('active', 'tp1_hit', 'tp2_hit');
+  update signals set status = 'stopped', closed_at = now(), published_at = now() - interval '2 days' where not is_sample;
   delete from candles where asset_id = a3 and timeframe = '1h';
   delete from signal_candidates where asset_id = a3;
   perform upsert_candles(a3, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char(t at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
@@ -188,9 +213,9 @@ begin
   assert why like 'max new published signals per hour%', 'expected hourly cap, got: ' || coalesce(why, 'pass');
 
   -- Move that published signal to 2 hours ago and add a second buy in same class -> hits max 2 active per class+direction.
-  update signals set direction = 'buy', entry_price = 100, stop_loss = 97, tp1 = 103, published_at = now() - interval '2 hours' where asset_id = a1 and not is_sample;
-  insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, status, is_sample, published_at)
-  values (a2, 'buy', '1h', 100, 97, 103, 'active', false, now() - interval '2 hours');
+  update signals set direction = 'buy', entry_price = 100, stop_loss = 97, tp1 = 103, tp2 = 106, tp3 = 109, published_at = now() - interval '2 hours' where asset_id = a1 and not is_sample;
+  insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, tp2, tp3, status, is_sample, published_at)
+  values (a2, 'buy', '1h', 100, 97, 103, 106, 109, 'active', false, now() - interval '2 hours');
   why := vet_candidate(c);
   assert why like 'max active signals for crypto buy%', 'expected class+dir cap, got: ' || coalesce(why, 'pass');
 end $$;
@@ -202,6 +227,7 @@ begin
   select id into a from assets where symbol = 'DOGE/USDT';
   update assets set is_stale = false where id = a;
   update signals set status = 'stopped', closed_at = now(), published_at = now() - interval '2 days' where not is_sample;
+  update vetting_settings set value = 'false' where key = 'auto_publish';
   delete from candles where asset_id = a and timeframe = '1h';
   delete from signal_candidates where asset_id = a;
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char((t - interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));

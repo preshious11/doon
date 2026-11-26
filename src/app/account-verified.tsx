@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Platform, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
@@ -18,6 +18,7 @@ export default function AccountVerifiedScreen() {
   };
 
   return (
+    <SafeAreaView>
     <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.lg) + spacing.sm }]}>
       {Platform.OS === 'android' ? <View style={styles.grabber} /> : null}
       <Image
@@ -38,6 +39,7 @@ export default function AccountVerifiedScreen() {
         <Button label="Setup account" onPress={setUp} />
       </View>
     </View>
+    </SafeAreaView>
   );
 }
 

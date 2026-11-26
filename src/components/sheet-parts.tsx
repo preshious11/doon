@@ -1,4 +1,5 @@
 import type { ImageSource } from 'expo-image';
+import { router } from 'expo-router';
 import { Children, Fragment, type ReactNode } from 'react';
 import { Platform, ScrollView, StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,44 +9,61 @@ import { Icon } from '@/components/icon';
 import { PressableFeedback } from '@/components/pressable-feedback';
 import { iconSize, radius, sheetRadius, spacing, touchTarget } from '@/theme';
 import { createStyles, useColors, useScheme } from '@/theme/theme-context';
+import { haptics } from '@/utils/haptics';
+import { hitSlopFor } from '@/utils/hit-slop';
 
-const SHEET_MAX_HEIGHT_RATIO = 0.78;
+const SHEET_MAX_HEIGHT_RATIO = 0.85;
 
 type SheetFrameProps = {
   title: string;
   subtitle?: string;
   children: ReactNode;
   footer?: ReactNode;
+  fill?: boolean;
+  onClose?: () => void;
 };
 
-export function SheetFrame({ title, subtitle, children, footer }: SheetFrameProps) {
+export function SheetFrame({ title, subtitle, children, footer, fill = false, onClose }: SheetFrameProps) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const bottomInset = Math.max(insets.bottom, spacing.lg);
+  const handleClose = onClose ?? (() => router.back());
 
   return (
-    <View style={[styles.container, { maxHeight: height * SHEET_MAX_HEIGHT_RATIO }]}>
+    <View style={[styles.container, fill ? styles.containerFill : { maxHeight: height * SHEET_MAX_HEIGHT_RATIO }]}>
       {Platform.OS === 'android' ? <View style={styles.grabber} /> : null}
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={[
-          styles.frame,
-          { paddingBottom: footer ? spacing.lg : bottomInset + spacing.sm },
-        ]}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        bounces={false}>
-        <View style={styles.titleBlock}>
-          <AppText variant="title3Semibold" accessibilityRole="header">
+      <View style={styles.header}>
+        <View style={styles.titleRow}>
+          <AppText variant="title3Semibold" accessibilityRole="header" style={styles.titleText}>
             {title}
           </AppText>
-          {subtitle ? (
-            <AppText variant="footnote" color="sheetSubtitle">
-              {subtitle}
-            </AppText>
-          ) : null}
+          <PressableFeedback
+            accessibilityRole="button"
+            accessibilityLabel={`Close ${title}`}
+            hitSlop={hitSlopFor(iconSize.lg)}
+            onPress={handleClose}
+            style={styles.closeButton}>
+            <Icon source={require('@/assets/icons/cancel-x.svg')} size={iconSize.md} color="textSecondary" />
+          </PressableFeedback>
         </View>
+        {subtitle ? (
+          <AppText variant="footnote" color="sheetSubtitle">
+            {subtitle}
+          </AppText>
+        ) : null}
+      </View>
+      <ScrollView
+        style={fill ? styles.scrollFill : styles.scroll}
+        contentContainerStyle={[
+          styles.frame,
+          { paddingBottom: footer ? spacing.lg : bottomInset + spacing.xs },
+        ]}
+        nestedScrollEnabled
+        bounces={false}
+        overScrollMode="never"
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled">
         {children}
       </ScrollView>
       {footer ? (
@@ -143,8 +161,12 @@ export function SheetSwitchRow({ label, caption, icon, value, onChange }: SheetS
       </View>
       <Switch
         accessibilityLabel={label}
+        accessibilityHint={caption}
         value={value}
-        onValueChange={onChange}
+        onValueChange={(next) => {
+          haptics.selection();
+          onChange(next);
+        }}
         trackColor={{ false: colors.switchTrackOff, true: colors.positive }}
         thumbColor={colors.switchThumb}
         ios_backgroundColor={colors.switchTrackOff}
@@ -192,27 +214,46 @@ const useStyles = createStyles((colors) => ({
     borderTopRightRadius: sheetRadius,
     overflow: 'hidden',
   },
+  containerFill: {
+    flex: 1,
+  },
   grabber: {
     width: 36,
-    height: 5,
+    height: 4,
     borderRadius: radius.pill,
     backgroundColor: colors.sheetDivider,
     alignSelf: 'center',
     marginTop: spacing.sm,
     marginBottom: spacing.xs,
   },
+  header: {
+    paddingHorizontal: spacing.xl,
+    paddingTop: Platform.OS === 'android' ? spacing.sm : spacing.xl,
+    paddingBottom: spacing.md,
+    gap: spacing.xs,
+  },
   scroll: { flexGrow: 0 },
+  scrollFill: { flex: 1 },
   frame: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: Platform.OS === 'android' ? spacing.sm : spacing.lg,
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.xs,
     gap: spacing.lg,
   },
   footer: {
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.xl,
     paddingTop: spacing.sm,
     backgroundColor: colors.sheetSurface,
   },
-  titleBlock: { gap: spacing.xs },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  titleText: { flex: 1 },
+  closeButton: {
+    width: iconSize.lg + spacing.sm,
+    height: iconSize.lg + spacing.sm,
+    borderRadius: radius.pill,
+    backgroundColor: colors.sheetGroup,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   group: { backgroundColor: colors.sheetGroup, borderRadius: radius.md, paddingHorizontal: spacing.lg },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.sheetDivider },
   row: {
@@ -223,7 +264,7 @@ const useStyles = createStyles((colors) => ({
     minHeight: touchTarget + spacing.xs,
     paddingVertical: spacing.sm,
   },
-  label: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flexShrink: 1 },
+  label: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1, flexShrink: 1 },
   text: { flexShrink: 1 },
   switchText: { gap: spacing.xs, flexShrink: 1 },
   button: {

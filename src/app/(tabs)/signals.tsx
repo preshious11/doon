@@ -16,6 +16,7 @@ import type { MarketKind } from '@/data/types';
 import { useSetup } from '@/state/setup-context';
 import { spacing } from '@/theme';
 import { useLive } from '@/data/live';
+import { useRefresh } from '@/hooks/use-refresh';
 
 type Filter = 'all' | Exclude<MarketKind, 'indices'>;
 
@@ -31,6 +32,7 @@ export default function SignalsScreen() {
   'use no memo'; // prices move every second; the compiler must not cache what this screen reads
   useLive();
   const [filter, setFilter] = useState<Filter>('all');
+  const refreshControl = useRefresh();
   const { markets: userMarkets, watchlist } = useSetup();
   const alert = getMarketAlert(userMarkets, watchlist);
   const [sort] = useSignalsSort();
@@ -38,7 +40,7 @@ export default function SignalsScreen() {
   const noneAtAll = signals.length === 0 && filter === 'all';
 
   return (
-    <Screen scroll tabBarClearance topOffset={spacing.sm}>
+    <Screen scroll tabBarClearance topOffset={spacing.sm} refreshControl={refreshControl}>
       <ScreenHeader
         title="Signals"
         actions={

@@ -1,6 +1,5 @@
 import { router } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { HomeHeader } from '@/components/home-header';
@@ -15,10 +14,9 @@ import { StateMessage } from '@/components/state-message';
 import { getActiveSignals, getLessons, getMarketAlert, getMarketNews, getTopMarkets } from '@/data/catalogue';
 import { useLive } from '@/data/live';
 import { useLayout } from '@/hooks/use-layout';
+import { useRefresh } from '@/hooks/use-refresh';
 import { useSetup } from '@/state/setup-context';
 import { spacing } from '@/theme';
-import { useColors } from '@/theme/theme-context';
-import { haptics } from '@/utils/haptics';
 
 const dateLabel = () =>
   new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -26,17 +24,11 @@ const dateLabel = () =>
 export default function HomeScreen() {
   'use no memo'; // prices move every second; the compiler must not cache what this screen reads
   useLive();
-  const colors = useColors();
   const tileWidth = useMarketTileWidth();
   const { padding } = useLayout();
   const bleed = { marginHorizontal: -padding };
   const rail = { paddingHorizontal: padding };
-  const [refreshing, setRefreshing] = useState(false);
-  const onRefresh = useCallback(() => {
-    setRefreshing(true);
-    haptics.light();
-    setTimeout(() => setRefreshing(false), 600);
-  }, []);
+  const refreshControl = useRefresh();
 
   const { markets: userMarkets, watchlist } = useSetup();
   const alert = getMarketAlert(userMarkets, watchlist);
@@ -49,17 +41,8 @@ export default function HomeScreen() {
     <Screen
       scroll
       tabBarClearance
-     
       topOffset={spacing.sm}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={onRefresh}
-          tintColor={colors.brandText}
-          colors={[colors.brandText]}
-          progressBackgroundColor={colors.surface}
-        />
-      }>
+      refreshControl={refreshControl}>
       <HomeHeader dateLabel={dateLabel()} onProfile={() => router.push('/profile')} />
 
       {alert ? (

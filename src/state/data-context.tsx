@@ -8,7 +8,7 @@ import { useAuth } from '@/state/auth-context';
 
 type DataStatus = 'idle' | 'loading' | 'ready' | 'error';
 
-type DataContextValue = { status: DataStatus; reload: () => void };
+type DataContextValue = { status: DataStatus; refreshVersion: number; reload: () => void; refresh: () => Promise<void> };
 
 const DataContext = createContext<DataContextValue | null>(null);
 
@@ -19,6 +19,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const signedIn = Boolean(session);
   const [status, setStatus] = useState<DataStatus>('idle');
   const [attempt, setAttempt] = useState(0);
+  const [refreshVersion, setRefreshVersion] = useState(0);
 
   useEffect(() => {
     if (!signedIn) {
@@ -60,11 +61,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
     ['signals', 'signal_events', 'news_articles', 'market_alerts', 'lessons'].forEach((table) =>
       channel.on('postgres_changes', { event: '*', schema: 'public', table }, refresh),
     );
-    // Prices stored by the server job arrive one row at a time.
-    channel.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'latest_prices' }, (payload) => {
-      const row = payload.new as { asset_id: string; price: number; change_24h_pct: number | null };
+    // Cached prices stored by backend jobs arrive via Supabase Realtime for all asset classes.
+    channel.on('postgres_changes', { event: '*', schema: 'public', table: 'latest_prices' }, (payload) => {
+      const row = payload.new as { asset_id?: string; price?: number; change_24h_pct?: number | null };
+      if (!row?.asset_id || row.price === undefined) return;
       const asset = store.get().assets.find((entry) => entry.id === row.asset_id);
-      if (asset && asset.quote_provider === 'twelvedata') applyStored(asset.symbol, Number(row.price), row.change_24h_pct === null ? null : Number(row.change_24h_pct));
+      if (asset) applyStored(asset.symbol, Number(row.price), row.change_24h_pct == null ? null : Number(row.change_24h_pct));
     });
     channel.subscribe();
     return () => {
@@ -77,9 +79,18 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setStatus('idle');
     setAttempt((current) => current + 1);
   }, []);
+
+  const refresh = useCallback(async () => {
+    if (!signedIn) return;
+    await loadCatalogue();
+    startLive(store.get().assets);
+    touch();
+    setRefreshVersion((current) => current + 1);
+  }, [signedIn]);
+
   // Signed out means nothing to load; signed in and not yet loaded reads as loading.
   const shown: DataStatus = !signedIn ? 'idle' : status === 'idle' ? 'loading' : status;
-  const value = useMemo(() => ({ status: shown, reload }), [shown, reload]);
+  const value = useMemo(() => ({ status: shown, refreshVersion, reload, refresh }), [shown, refreshVersion, reload, refresh]);
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }
 

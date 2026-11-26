@@ -38,7 +38,8 @@
           "imageWidth": 60
         }
       ],
-      "./plugins/withCMakeVersion"
+      "./plugins/withCMakeVersion",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,

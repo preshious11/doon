@@ -37,6 +37,7 @@ export default function PlatformsSheet() {
     <SheetFrame
       title="Trading platforms"
       subtitle="Where you place your trades. Used to match signal formats."
+      fill
       footer={
         <SheetButton
           label="Save"

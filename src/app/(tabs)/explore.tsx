@@ -8,6 +8,8 @@ import { NewsCard } from '@/components/news-card';
 import { Screen } from '@/components/screen';
 import { SegmentedControl } from '@/components/segmented-control';
 import { getLessons, getMarketNews } from '@/data/catalogue';
+import { useLive } from '@/data/live';
+import { useRefresh } from '@/hooks/use-refresh';
 import { spacing } from '@/theme';
 
 type Section = 'news' | 'learn';
@@ -18,10 +20,13 @@ const sections: readonly { id: Section; label: string }[] = [
 ];
 
 export default function ExploreScreen() {
+  useLive();
   const [section, setSection] = useState<Section>('news');
+  const refreshControl = useRefresh();
 
   return (
-    <Screen scroll tabBarClearance topOffset={spacing.sm}>
+    <Screen scroll tabBarClearance topOffset={spacing.sm} refreshControl={refreshControl}>
+    
       <ScreenHeader
         title="Explore"
         actions={

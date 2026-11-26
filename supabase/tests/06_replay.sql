@@ -14,6 +14,7 @@ begin
   select id into a from assets where symbol = 'ADA/USDT';
   update assets set is_stale = false where id = a;
   update signals set status = 'stopped', closed_at = now(), published_at = now() - interval '5 days' where not is_sample;
+  update vetting_settings set value = 'false' where key = 'auto_publish';
   delete from candles where asset_id = a and timeframe = '1h';
   delete from signal_candidates where asset_id = a;
   delete from rule_runs where asset_id = a;
