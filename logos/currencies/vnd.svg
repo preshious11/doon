@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <defs>
+    <clipPath id="flagCircleClip">
+      <circle cx="50" cy="50" r="48" />
+    </clipPath>
+  </defs>
+  <g clip-path="url(#flagCircleClip)">
+    <svg viewBox="0 0 30.0 20.0" preserveAspectRatio="xMidYMid slice" width="100" height="100">
+      <path fill="red" d="M0 0h30v20H0z"/><path fill="#ffeb00" d="m15 4-3.53 10.85 9.24-6.7H9.29l9.24 6.7z"/>
+    </svg>
+  </g>
+</svg>

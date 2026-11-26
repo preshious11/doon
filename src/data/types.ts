@@ -1,0 +1,137 @@
+export type Direction = 'up' | 'down';
+
+export type MarketKind = 'crypto' | 'forex' | 'commodities' | 'stocks' | 'indices';
+
+export type MarketQuote = {
+  symbol: string;
+  name?: string;
+  market: MarketKind;
+  price?: string;
+  changeLabel?: string;
+  direction?: Direction;
+  signalStatus?: string;
+  sinceEntryLabel?: string;
+  asOf?: string;
+};
+
+export type CoinLeg = { char: string; color: string; fontSize?: number; logo?: number; plate?: 'light' | 'dark' };
+
+export type PairIconSpec = { kind: 'image' } | { kind: 'coins'; legs: CoinLeg[] };
+
+export type LevelNumbers = { entry: number; sl: number; tp1: number; tp2: number | null; tp3: number | null };
+
+export type SignalLevel = {
+  label: string;
+  value: string;
+  upcoming?: boolean;
+};
+
+export type Signal = {
+  id: string;
+  pair: string;
+  market: MarketKind;
+  icon: PairIconSpec;
+  side: 'buy' | 'sell';
+  postedAgo: string;
+  isCrypto?: boolean;
+  price?: string;
+  changeLabel?: string;
+  direction: Direction;
+  statusLabel?: string;
+  sinceEntryLabel?: string;
+  proxyNote?: string;
+  levels: SignalLevel[];
+  progressPct: number;
+  progressTarget: string;
+  timeframe?: string;
+  numbers?: LevelNumbers;
+  reason?: string;
+  isSample?: boolean;
+  // For markets without a streamed price: when the last candle behind the progress figure was stored.
+  asOf?: string;
+};
+
+export type MarketAlert = {
+  id: string;
+  postedAgo: string;
+  headline: string;
+  body: string;
+  articleId?: string;
+  signalId?: string;
+  assetSymbol?: string;
+};
+
+export type WatchlistItem = {
+  symbol: string;
+  name?: string;
+  market: MarketKind;
+  icon?: PairIconSpec;
+  side?: 'buy' | 'sell';
+  price?: string;
+  changeLabel?: string;
+  direction?: Direction;
+  signalStatus?: string;
+  sinceEntryLabel?: string;
+  asOf?: string;
+};
+
+export type RecentSearch = {
+  id: string;
+  label: string;
+  marketLabel: string;
+};
+
+export type MarketSummary = {
+  market: Exclude<MarketKind, 'indices'>;
+  label: string;
+  activeSignals: number;
+};
+
+export type NewsItem = {
+  id: string;
+  category: string;
+  source: string;
+  postedAgo: string;
+  headline: string;
+  image?: string | null;
+};
+
+export type Lesson = {
+  id: string;
+  title: string;
+  level: string;
+  minutes: number;
+  source: string;
+  summary: string;
+  cover?: string | null;
+};
+
+export type ClosedSignal = {
+  id: string;
+  pair: string;
+  market: MarketKind;
+  icon: PairIconSpec;
+  side: 'buy' | 'sell';
+  timeframe: string;
+  whenLabel: string;
+  ageDays: number;
+  outcome: 'target' | 'stop' | 'expired';
+  resultLabel: string;
+  outcomeLabel: string;
+  levelValues: { entry: string; sl: string; tp1: string; tp2: string; tp3: string };
+  numbers?: LevelNumbers;
+  reason?: string;
+  closedAt: string;
+};
+
+export type StatsPeriod = '7d' | '30d' | 'all';
+
+export type RecordSummary = {
+  winRate: string;
+  netResult: string;
+  avgResult: string;
+  closed: number;
+  targets: number;
+  stops: number;
+  expired: number;
+};

@@ -1,0 +1,65 @@
+import { View } from 'react-native';
+
+import { AppText } from '@/components/app-text';
+import { BackButton } from '@/components/back-button';
+import { Icon } from '@/components/icon';
+import { Screen } from '@/components/screen';
+import { SettingsRow, SettingsSection } from '@/components/settings-list';
+import { useSetup } from '@/state/setup-context';
+import { iconSize, radius, spacing } from '@/theme';
+import { createStyles } from '@/theme/theme-context';
+import { maskEmail } from '@/utils/email';
+
+const AVATAR = spacing.xxxl * 2.75;
+
+export default function ProfileDetailsScreen() {
+  const styles = useStyles();
+  const { email } = useSetup();
+  return (
+    <Screen scroll topOffset={spacing.lg}>
+      <View style={styles.header}>
+        <BackButton />
+        <AppText variant="title" accessibilityRole="header">
+          Profile
+        </AppText>
+      </View>
+
+      <View style={styles.avatar} accessible={false}>
+        <Icon source={require('@/assets/icons/avatar-large.svg')} size={iconSize.lg * 2} color="textSecondary" />
+      </View>
+
+      <View style={styles.stack}>
+        <SettingsSection title="Details">
+          <SettingsRow label="Name" icon={require('@/assets/icons/user-name.svg')} value="Add your name" onPress={noop} />
+          <SettingsRow
+            label="Email"
+            icon={require('@/assets/icons/mail.svg')}
+            value={email ? maskEmail(email) : 'Not set'}
+            chevron={false}
+            onPress={noop}
+          />
+        </SettingsSection>
+        <SettingsSection title="Security">
+          <SettingsRow label="Password" icon={require('@/assets/icons/lock.svg')} value="Change" onPress={noop} />
+        </SettingsSection>
+      </View>
+    </Screen>
+  );
+}
+
+function noop() {}
+
+const useStyles = createStyles((colors) => ({
+  header: { gap: spacing.lg, alignItems: 'flex-start' },
+  avatar: {
+    alignSelf: 'center',
+    width: AVATAR,
+    height: AVATAR,
+    borderRadius: radius.pill,
+    backgroundColor: colors.avatar,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: spacing.xl,
+  },
+  stack: { marginTop: spacing.xxl, gap: spacing.xxl },
+}));

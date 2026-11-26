@@ -1,0 +1,168 @@
+import { supabase } from '@/lib/supabase';
+
+export type AssetRow = {
+  id: string;
+  symbol: string;
+  name: string;
+  asset_class: 'crypto' | 'forex' | 'stock' | 'index' | 'commodity';
+  icon_url: string | null;
+  price_decimals: number;
+  shows_currency_symbol: boolean;
+  currency_symbol: string | null;
+  tv_symbol: string | null;
+  featured_rank: number | null;
+  quote_provider: 'binance' | 'twelvedata' | null;
+  quote_symbol: string | null;
+  quote_delay_minutes: number;
+  kind: 'spot' | 'proxy';
+  proxy_of: string | null;
+  latest_prices: { price: number; change_24h_pct: number | null; is_sample: boolean; fetched_at: string | null } | null;
+};
+
+export type PlatformRow = {
+  id: string;
+  name: string;
+  slug: string;
+  logo_url: string | null;
+  url: string | null;
+  app_url: string | null;
+  markets: AssetRow['asset_class'][];
+};
+
+export type SignalRow = {
+  id: string;
+  asset_id: string;
+  direction: 'buy' | 'sell';
+  timeframe: '15m' | '1h' | '4h' | '1d';
+  entry_price: number;
+  stop_loss: number;
+  tp1: number;
+  tp2: number | null;
+  tp3: number | null;
+  status: 'active' | 'tp1_hit' | 'tp2_hit' | 'tp3_hit' | 'stopped' | 'expired' | 'cancelled';
+  reason: string | null;
+  reason_beginner: string | null;
+  published_at: string;
+  closed_at: string | null;
+  result_r: number | null;
+  highest_tp?: number;
+  is_sample: boolean;
+};
+
+export type SignalEventRow = {
+  id: string;
+  signal_id: string;
+  kind: 'published' | 'entry_reached' | 'tp1_hit' | 'tp2_hit' | 'tp3_hit' | 'stopped' | 'expired' | 'cancelled' | 'manual_closed';
+  price: number | null;
+  occurred_at: string;
+  note: string | null;
+};
+
+export type SignalStatRow = {
+  period: '7d' | '30d' | 'all';
+  asset_class: string;
+  symbol: string;
+  closed_count: number;
+  wins: number;
+  losses: number;
+  expired_count: number;
+  win_rate: number | null;
+  net_r: number;
+  avg_r: number | null;
+};
+
+export type NewsRow = {
+  id: string;
+  title: string;
+  summary: string | null;
+  url: string;
+  category: string | null;
+  source_name: string | null;
+  paragraphs: string[];
+  image_url: string | null;
+  published_at: string;
+  is_sample: boolean;
+  news_article_assets: { asset_id: string }[];
+};
+
+export type AlertRow = {
+  id: string;
+  asset_id: string | null;
+  asset_class: AssetRow['asset_class'] | null;
+  kind?: string;
+  severity?: string;
+  headline: string;
+  body: string | null;
+  article_id?: string | null;
+  signal_id?: string | null;
+  affected_classes?: AssetRow['asset_class'][] | null;
+  expires_at?: string | null;
+  created_at: string;
+  is_internal?: boolean;
+  is_sample: boolean;
+};
+
+export type LessonRow = {
+  id: string;
+  title: string;
+  level: string | null;
+  reading_minutes: number | null;
+  body: string;
+  url: string | null;
+  source_name: string | null;
+  sections: { heading: string; body: string }[];
+  cover_url: string | null;
+  sort_order: number;
+};
+
+type Cache = {
+  assets: AssetRow[];
+  platforms: PlatformRow[];
+  signals: SignalRow[];
+  signalEvents: SignalEventRow[];
+  stats: SignalStatRow[];
+  news: NewsRow[];
+  alerts: AlertRow[];
+  lessons: LessonRow[];
+  levels: { id: string; label: string }[];
+};
+
+const empty: Cache = { assets: [], platforms: [], signals: [], signalEvents: [], stats: [], news: [], alerts: [], lessons: [], levels: [] };
+let cache: Cache = empty;
+
+export const store = {
+  get: (): Cache => cache,
+  clear: () => {
+    cache = empty;
+  },
+};
+
+function check<T>(label: string, result: { data: T[] | null; error: { message: string } | null }): T[] {
+  if (result.error) throw new Error(`${label}: ${result.error.message}`);
+  return result.data ?? [];
+}
+
+export async function loadCatalogue(): Promise<void> {
+  const [assets, platforms, signals, signalEvents, stats, news, alerts, lessons, levels] = await Promise.all([
+    supabase.from('assets').select('*, latest_prices(price, change_24h_pct, is_sample, fetched_at)').eq('is_active', true).order('symbol'),
+    supabase.from('platforms').select('id, name, slug, logo_url, url, app_url, markets').eq('is_active', true).order('sort_order').order('name'),
+    supabase.from('signals').select('*').order('published_at', { ascending: false }),
+    supabase.from('signal_events').select('*').order('occurred_at', { ascending: false }).limit(50),
+    supabase.from('signal_stats').select('*'),
+    supabase.from('news_articles').select('*, news_article_assets(asset_id)').order('published_at', { ascending: false }).limit(80),
+    supabase.from('market_alerts').select('*').order('created_at', { ascending: false }).limit(5),
+    supabase.from('lessons').select('id, title, level, reading_minutes, body, url, source_name, sections, cover_url, sort_order').order('sort_order'),
+    supabase.from('experience_levels').select('id, label').order('sort_order'),
+  ]);
+  cache = {
+    assets: check('assets', assets) as unknown as AssetRow[],
+    platforms: check('platforms', platforms) as unknown as PlatformRow[],
+    signals: check('signals', signals) as unknown as SignalRow[],
+    signalEvents: check('signal_events', signalEvents) as unknown as SignalEventRow[],
+    stats: check('signal_stats', stats) as unknown as SignalStatRow[],
+    news: check('news', news) as unknown as NewsRow[],
+    alerts: check('alerts', alerts) as unknown as AlertRow[],
+    lessons: check('lessons', lessons) as unknown as LessonRow[],
+    levels: check('levels', levels),
+  };
+}

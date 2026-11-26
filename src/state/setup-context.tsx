@@ -1,0 +1,194 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+
+import type { ExperienceId, MarketId, PlatformId } from '@/content/setup-options';
+import { prefs } from '@/data/prefs';
+import { store } from '@/data/store';
+import {
+  completeOnboarding,
+  loadUserState,
+  saveExperience,
+  saveMarkets,
+  saveNotifications,
+  savePlatforms,
+  setWatching,
+} from '@/data/user-sync';
+import { useAuth } from '@/state/auth-context';
+import { useData } from '@/state/data-context';
+import { setHapticsEnabled } from '@/utils/haptics';
+
+type SetupState = {
+  email: string;
+  experience: ExperienceId | null;
+  markets: MarketId[];
+  platforms: PlatformId[];
+  watchlist: string[];
+  theme: ThemePreference;
+  notifications: NotificationPrefs;
+  hapticsOn: boolean;
+  loaded: boolean;
+  onboardingDone: boolean;
+  owner: string | null;
+};
+
+export type ThemePreference = 'light' | 'dark' | 'system';
+
+export type NotificationPrefs = { signals: boolean; updates: boolean; alerts: boolean };
+
+type SetupContextValue = SetupState & {
+  setExperience: (id: ExperienceId) => void;
+  toggleMarket: (id: MarketId) => void;
+  togglePlatform: (id: PlatformId) => void;
+  toggleWatch: (symbol: string) => void;
+  setEmail: (email: string) => void;
+  setMarkets: (ids: MarketId[]) => void;
+  setPlatforms: (ids: PlatformId[]) => void;
+  setTheme: (theme: ThemePreference) => void;
+  setNotification: (key: keyof NotificationPrefs, value: boolean) => void;
+  setHapticsOn: (value: boolean) => void;
+  finishOnboarding: () => void;
+};
+
+const SetupContext = createContext<SetupContextValue | null>(null);
+
+function toggle<T>(list: T[], item: T): T[] {
+  return list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
+}
+
+const initial: SetupState = {
+  email: '',
+  experience: null,
+  markets: [],
+  platforms: [],
+  watchlist: [],
+  theme: 'system',
+  notifications: { signals: true, updates: true, alerts: false },
+  hapticsOn: true,
+  loaded: false,
+  onboardingDone: false,
+  owner: null,
+};
+
+export function SetupProvider({ children }: { children: ReactNode }) {
+  const { session } = useAuth();
+  const { status } = useData();
+  const userId = session?.user.id;
+  const [stored, setState] = useState<SetupState>(initial);
+  // Choices belong to one account. When the account changes they read as empty until that account's own load lands.
+  const state = useMemo(
+    () => (stored.owner === (userId ?? null) ? stored : { ...initial, theme: stored.theme, hapticsOn: stored.hapticsOn }),
+    [stored, userId],
+  );
+  const latest = useRef(state);
+  useEffect(() => {
+    latest.current = state;
+  });
+
+  useEffect(() => {
+    if (!userId || status !== 'ready') return;
+    let cancelled = false;
+    loadUserState(userId)
+      .then((saved) => {
+        if (cancelled) return;
+        prefs.platformSlugs = saved.platforms;
+        prefs.levelLabel = store.get().levels.find((level) => level.id === saved.experience)?.label ?? '';
+        prefs.levelId = saved.experience ?? '';
+        setState((s) => ({
+          ...s,
+          email: session?.user.email ?? s.email,
+          experience: saved.experience,
+          markets: saved.markets,
+          platforms: saved.platforms,
+          watchlist: saved.watchlist,
+          notifications: saved.notifications,
+          onboardingDone: saved.onboardingDone,
+          loaded: true,
+          owner: userId,
+        }));
+      })
+      .catch(() => !cancelled && setState((s) => ({ ...s, loaded: true, owner: userId })));
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, status, session?.user.email]);
+
+  const setHapticsOn = useCallback((hapticsOn: boolean) => {
+    setHapticsEnabled(hapticsOn);
+    setState((s) => ({ ...s, hapticsOn }));
+  }, []);
+
+  const setExperience = useCallback(
+    (id: ExperienceId) => {
+      prefs.levelLabel = store.get().levels.find((level) => level.id === id)?.label ?? '';
+      prefs.levelId = id;
+      setState((s) => ({ ...s, experience: id }));
+      if (userId) saveExperience(userId, id);
+    },
+    [userId],
+  );
+  const setMarkets = useCallback(
+    (markets: MarketId[]) => {
+      setState((s) => ({ ...s, markets }));
+      if (userId) saveMarkets(userId, markets);
+    },
+    [userId],
+  );
+  const setPlatforms = useCallback(
+    (platforms: PlatformId[]) => {
+      prefs.platformSlugs = platforms;
+      setState((s) => ({ ...s, platforms }));
+      if (userId) savePlatforms(userId, platforms);
+    },
+    [userId],
+  );
+  const toggleMarket = useCallback((id: MarketId) => setMarkets(toggle(latest.current.markets, id)), [setMarkets]);
+  const togglePlatform = useCallback((id: PlatformId) => setPlatforms(toggle(latest.current.platforms, id)), [setPlatforms]);
+  const toggleWatch = useCallback(
+    (symbol: string) => {
+      const watching = !latest.current.watchlist.includes(symbol);
+      setState((s) => ({ ...s, watchlist: toggle(s.watchlist, symbol) }));
+      if (userId) setWatching(userId, symbol, watching);
+    },
+    [userId],
+  );
+  const finishOnboarding = useCallback(() => {
+    setState((s) => ({ ...s, onboardingDone: true }));
+    if (userId) completeOnboarding(userId);
+  }, [userId]);
+
+  const setEmail = useCallback((email: string) => setState((s) => ({ ...s, email })), []);
+  const setTheme = useCallback((theme: ThemePreference) => setState((s) => ({ ...s, theme })), []);
+  const setNotification = useCallback(
+    (key: keyof NotificationPrefs, value: boolean) => {
+      const next = { ...latest.current.notifications, [key]: value };
+      setState((s) => ({ ...s, notifications: next }));
+      if (userId) saveNotifications(userId, next);
+    },
+    [userId],
+  );
+
+  const value = useMemo(
+    () => ({
+      ...state,
+      setExperience,
+      toggleMarket,
+      togglePlatform,
+      toggleWatch,
+      setEmail,
+      setMarkets,
+      setPlatforms,
+      setTheme,
+      setNotification,
+      setHapticsOn,
+      finishOnboarding,
+    }),
+    [state, setExperience, toggleMarket, togglePlatform, toggleWatch, setEmail, setMarkets, setPlatforms, setTheme, setNotification, setHapticsOn, finishOnboarding],
+  );
+
+  return <SetupContext.Provider value={value}>{children}</SetupContext.Provider>;
+}
+
+export function useSetup(): SetupContextValue {
+  const ctx = useContext(SetupContext);
+  if (!ctx) throw new Error('useSetup must be used inside SetupProvider');
+  return ctx;
+}

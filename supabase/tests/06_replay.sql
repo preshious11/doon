@@ -1,0 +1,65 @@
+-- test: end-to-end replay feeds historical crypto candles through collector, vetter, approval, publisher, and outcome worker
+do $$
+declare
+  a uuid;
+  c_id uuid;
+  s_id uuid;
+  t0 timestamptz := date_trunc('hour', now()) - interval '240 hours';
+  i int;
+  px numeric;
+  rows jsonb := '[]'::jsonb;
+  sig record;
+  ev_count int;
+begin
+  select id into a from assets where symbol = 'ADA/USDT';
+  update assets set is_stale = false where id = a;
+  update signals set status = 'stopped', closed_at = now(), published_at = now() - interval '5 days' where not is_sample;
+  delete from candles where asset_id = a and timeframe = '1h';
+  delete from signal_candidates where asset_id = a;
+  delete from rule_runs where asset_id = a;
+
+  -- 1. Build 240 historical hourly candles: downtrend for 120 bars, then uptrend to trigger ema_cross on bar 239 (1 hour ago).
+  for i in 0..239 loop
+    px := case when i < 120 then 100 - i * 0.2 else 76 + (i - 120) * 0.5 end;
+    rows := rows || jsonb_build_object(
+      't', to_char((t0 + i * interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+      'o', px, 'h', px + 0.3, 'l', px - 0.3, 'c', px, 'v', 10
+    );
+  end loop;
+  perform upsert_candles(a, '1h', 'replay', rows);
+
+  -- 2. Collector
+  perform collect_candidates();
+  select id into c_id from signal_candidates where asset_id = a and status = 'pending' order by created_at desc limit 1;
+  assert c_id is not null, 'collector must produce a candidate';
+
+  -- 3. Vetter
+  perform vet_pending();
+  assert (select status = 'pending' and vetted_at is not null from signal_candidates where id = c_id), 'candidate must pass vetter';
+
+  -- 4. Approval + Publisher
+  perform approve_candidate(c_id, 'replay-test');
+  perform publish_approved();
+  select published_signal_id into s_id from signal_candidates where id = c_id;
+  assert s_id is not null, 'publisher must create a signal';
+
+  -- 5. Backdate published_at in this rolled-back tx and replace the last 2 bars with replay outcome candles (-2h, -1h)
+  update signals set published_at = date_trunc('hour', now()) - interval '2 hours' where id = s_id;
+  delete from candles where asset_id = a and timeframe = '1h' and open_time >= date_trunc('hour', now()) - interval '2 hours';
+  select * into sig from signals where id = s_id;
+  perform upsert_candles(a, '1h', 'replay', jsonb_build_array(
+    jsonb_build_object('t', to_char((sig.published_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+      'o', sig.entry_price, 'h', sig.entry_price + 0.1, 'l', sig.entry_price - 0.1, 'c', sig.entry_price, 'v', 10),
+    jsonb_build_object('t', to_char((sig.published_at + interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+      'o', sig.entry_price, 'h', sig.tp3 + 0.5, 'l', sig.entry_price, 'c', sig.tp3, 'v', 10)
+  ));
+
+  -- 6. Outcome worker
+  perform track_outcomes();
+  select * into sig from signals where id = s_id;
+  assert sig.status = 'tp3_hit' and sig.highest_tp = 3 and sig.result_r = 3.00,
+    'replay signal must close at tp3_hit +3R, got ' || sig.status || ' r=' || coalesce(sig.result_r::text, 'null');
+
+  select count(*) into ev_count from signal_events where signal_id = s_id;
+  assert ev_count = 5, 'expected 5 events (published, entry_reached, tp1, tp2, tp3), got ' || ev_count;
+end $$;

@@ -1,0 +1,136 @@
+import { router } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, FlatList, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { AppText } from '@/components/app-text';
+import { Button } from '@/components/button';
+import { GlowBackground } from '@/components/glow-background';
+import { Logo } from '@/components/logo';
+import { PageDots } from '@/components/page-dots';
+import { PressableFeedback } from '@/components/pressable-feedback';
+import { onboardingSlides } from '@/content/setup-options';
+import { useLayout } from '@/hooks/use-layout';
+import { layout, logoSize, minTouchTarget, spacing } from '@/theme';
+import { createStyles, useScheme } from '@/theme/theme-context';
+import { haptics } from '@/utils/haptics';
+
+const linkHeight = Platform.select({ ios: minTouchTarget.ios, default: minTouchTarget.android });
+
+export default function OnboardingScreen() {
+  const styles = useStyles();
+  const scheme = useScheme();
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const { padding } = useLayout();
+  const column = { width: '100%', maxWidth: layout.contentMaxWidth + padding * 2, alignSelf: 'center', paddingHorizontal: padding } as const;
+  const listRef = useRef<FlatList>(null);
+  const [scrollX] = useState(() => new Animated.Value(0));
+  const [page, setPage] = useState(0);
+  const lastPage = onboardingSlides.length - 1;
+  const isLast = page === lastPage;
+
+  useEffect(() => {
+    const id = scrollX.addListener(({ value }) => {
+      const next = Math.min(lastPage, Math.max(0, Math.round(value / width)));
+      setPage((current) => {
+        if (current !== next) haptics.selection();
+        return next;
+      });
+    });
+    return () => scrollX.removeListener(id);
+  }, [scrollX, width, lastPage]);
+
+  const onNext = () => {
+    if (isLast) {
+      router.push('/sign-up');
+    } else {
+      listRef.current?.scrollToOffset({ offset: (page + 1) * width, animated: true });
+    }
+  };
+
+  const heroOpacity = scrollX.interpolate({ inputRange: [0, width], outputRange: [1, 0], extrapolate: 'clamp' });
+
+  return (
+    <View style={styles.root}>
+      <GlowBackground variant="onboarding" />
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: heroOpacity }]} pointerEvents="none">
+        <GlowBackground variant="onboardingHero" />
+      </Animated.View>
+      <Animated.FlatList
+        ref={listRef}
+        style={styles.list}
+        data={onboardingSlides}
+        keyExtractor={(slide) => slide.id}
+        horizontal
+        pagingEnabled
+        bounces={false}
+        showsHorizontalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: false })}
+        getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
+        renderItem={({ item, index: i }) => (
+          <View style={{ width }}>
+            {i === 0 ? (
+              <View style={[styles.brand, { top: insets.top + spacing.xxxl * 2 }]}>
+                <Logo size={logoSize.sm} />
+                <AppText variant="wordmark" color={scheme === 'light' ? 'textPrimary' : 'brandText'}>
+                  Doon
+                </AppText>
+              </View>
+            ) : null}
+            <View style={[styles.copyArea, column]}>
+              <AppText variant="title2" style={styles.title} accessibilityRole="header">
+                {item.title}
+              </AppText>
+              <AppText variant="footnote" color="textSecondary" style={styles.body}>
+                {item.body}
+              </AppText>
+            </View>
+          </View>
+        )}
+      />
+      <View style={[styles.footer, column, { paddingBottom: Math.max(insets.bottom, spacing.lg) + spacing.sm }]}>
+        <PageDots count={onboardingSlides.length} scrollX={scrollX} pageWidth={width} current={page} />
+        <Button label={isLast ? 'Get started' : 'Next'} onPress={onNext} />
+        <PressableFeedback
+          accessibilityRole="link"
+          accessibilityLabel="Already have an account? Sign in"
+          onPress={() => router.push('/sign-in')}
+          style={styles.link}>
+          <AppText variant="footnoteMedium" color="textSecondary">
+            Already have an account?{' '}
+            <AppText variant="footnoteMedium" color="brandText">
+              Sign in
+            </AppText>
+          </AppText>
+        </PressableFeedback>
+      </View>
+    </View>
+  );
+}
+
+const useStyles = createStyles((colors) => ({
+  root: { flex: 1, backgroundColor: colors.background },
+  brand: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
+  list: { flex: 1 },
+  copyArea: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.xxl,
+    gap: spacing.xs,
+  },
+  title: { maxWidth: '85%' },
+  body: { maxWidth: '90%', marginBottom: spacing.md },
+  footer: { paddingHorizontal: spacing.lg, gap: spacing.md },
+  link: { minHeight: linkHeight, alignItems: 'center', justifyContent: 'center' },
+}));

@@ -1,0 +1,76 @@
+import Constants from 'expo-constants';
+import * as Notifications from 'expo-notifications';
+import { router } from 'expo-router';
+import { Platform } from 'react-native';
+
+import { supabase } from '@/lib/supabase';
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
+
+export type PermissionState = 'granted' | 'denied' | 'undetermined';
+
+export async function getNotificationPermission(): Promise<PermissionState> {
+  if (Platform.OS === 'web') return 'denied';
+  const { status } = await Notifications.getPermissionsAsync();
+  if (status === 'granted') return 'granted';
+  if (status === 'denied') return 'denied';
+  return 'undetermined';
+}
+
+export async function registerPushToken(userId: string): Promise<void> {
+  if (Platform.OS === 'web') return;
+  try {
+    const { status } = await Notifications.getPermissionsAsync();
+    if (status !== 'granted') return;
+    const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
+    const tokenRes = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
+    const token = tokenRes.data;
+    if (!token) return;
+    const device_platform = Platform.OS === 'ios' ? 'ios' : 'android';
+    await supabase
+      .from('push_tokens')
+      .upsert(
+        { user_id: userId, token, device_platform, last_seen_at: new Date().toISOString() },
+        { onConflict: 'user_id,token' },
+      );
+  } catch {
+    // Simulator or missing EAS projectId in local dev; app continues normally.
+  }
+}
+
+export async function requestNotificationPermission(userId?: string): Promise<PermissionState> {
+  if (Platform.OS === 'web') return 'denied';
+  try {
+    const { status } = await Notifications.requestPermissionsAsync();
+    if (status === 'granted') {
+      if (userId) await registerPushToken(userId);
+      return 'granted';
+    }
+    return status === 'denied' ? 'denied' : 'undetermined';
+  } catch {
+    return 'undetermined';
+  }
+}
+
+export function listenNotificationTaps(): () => void {
+  if (Platform.OS === 'web') return () => undefined;
+  const sub = Notifications.addNotificationResponseReceivedListener((response) => {
+    const data = response.notification.request.content.data as
+      | { pathname?: string; params?: Record<string, string> }
+      | undefined;
+    if (!data?.pathname) return;
+    try {
+      router.push({ pathname: data.pathname as never, params: data.params });
+    } catch {
+      router.navigate('/notifications');
+    }
+  });
+  return () => sub.remove();
+}

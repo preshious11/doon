@@ -1,0 +1,113 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { View } from 'react-native';
+
+import { AppText } from '@/components/app-text';
+import { BackButton } from '@/components/back-button';
+import { Screen } from '@/components/screen';
+import { SectionHeader } from '@/components/section-header';
+import { SignalDetailActions } from '@/components/signal-detail-actions';
+import { AssetChart } from '@/components/asset-chart';
+import { SignalDetailHeader } from '@/components/signal-detail-header';
+import { SignalDetailLevels } from '@/components/signal-detail-levels';
+import { SignalDetailNewsRow } from '@/components/signal-detail-news-row';
+import { SignalDetailWatchButton } from '@/components/signal-detail-watch-button';
+import { StateMessage } from '@/components/state-message';
+import { TypeChip } from '@/components/type-chip';
+import { assetBySymbol } from '@/data/catalogue';
+import { getSignalDetail } from '@/data/signal-detail';
+import { radius, spacing } from '@/theme';
+import { createStyles } from '@/theme/theme-context';
+import { useLive } from '@/data/live';
+
+export default function SignalDetailScreen() {
+  'use no memo'; // prices move every second; the compiler must not cache what this screen reads
+  useLive();
+  const styles = useStyles();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const detail = id ? getSignalDetail(id) : null;
+
+  if (!detail) {
+    return (
+      <Screen topOffset={spacing.sm}>
+        <View style={styles.topRow}>
+          <BackButton />
+        </View>
+        <StateMessage
+          kind="error"
+          title="Signal not found"
+          body="This signal is no longer available."
+          actionLabel="See active signals"
+          onAction={() => router.navigate('/signals')}
+        />
+      </Screen>
+    );
+  }
+
+  const chartAsset = assetBySymbol(detail.pair);
+
+  return (
+    <Screen scroll topOffset={spacing.sm} footer={<SignalDetailActions detail={detail} />}>
+      <View style={styles.content}>
+        <View style={styles.topRow}>
+          <BackButton />
+          <SignalDetailWatchButton pair={detail.pair} />
+        </View>
+
+        <SignalDetailHeader detail={detail} />
+
+        {detail.proxyNote ? (
+          <AppText variant="caption" color="textTertiary">
+            {detail.proxyNote}
+          </AppText>
+        ) : null}
+
+        {detail.stopMoveNote ? (
+          <View style={styles.why}>
+            <AppText variant="footnoteBold" color="positive">
+              {detail.stopMoveNote}
+            </AppText>
+          </View>
+        ) : null}
+
+        {chartAsset?.tv_symbol ? <AssetChart key={detail.id} symbol={chartAsset.tv_symbol} name={chartAsset.name} label={detail.pair} /> : null}
+
+        <View style={styles.section}>
+          <SectionHeader title="Levels" />
+          <SignalDetailLevels detail={detail} />
+        </View>
+
+        <View style={styles.section}>
+          <SectionHeader title="Why this signal" />
+          <View style={styles.why}>
+            <View style={styles.chip}>
+              <TypeChip label={detail.rationaleChip} />
+            </View>
+            <AppText variant="subhead" color="textSecondary">
+              {detail.rationale}
+            </AppText>
+          </View>
+        </View>
+
+        {detail.news.length > 0 ? (
+          <View style={styles.section}>
+            <SectionHeader title="Related news" />
+            <View style={styles.news}>
+              {detail.news.map((item) => (
+                <SignalDetailNewsRow key={item.id} item={item} />
+              ))}
+            </View>
+          </View>
+        ) : null}
+      </View>
+    </Screen>
+  );
+}
+
+const useStyles = createStyles((colors) => ({
+  content: { gap: spacing.xxl },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  section: { gap: spacing.md },
+  why: { backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.lg, gap: spacing.md },
+  chip: { alignSelf: 'flex-start' },
+  news: { gap: spacing.md },
+}));

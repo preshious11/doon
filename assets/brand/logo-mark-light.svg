@@ -1,0 +1,20 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="35" height="35" viewBox="0 0 35 35" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Frame" clip-path="url(#clip0_0_4)">
+<path id="Vector" d="M32.6667 0H2.33333C1.04467 0 0 1.04467 0 2.33333V32.6667C0 33.9553 1.04467 35 2.33333 35H32.6667C33.9553 35 35 33.9553 35 32.6667V2.33333C35 1.04467 33.9553 0 32.6667 0Z" fill="#000000"/>
+<g id="Mask group">
+<mask id="mask0_0_4" style="mask-type:luminance" maskUnits="userSpaceOnUse" x="5" y="5" width="25" height="25">
+<g id="Group">
+<path id="Vector_2" d="M10.6094 29.75C7.64948 29.75 5.25 27.3505 5.25 24.3906V17.5C5.25 10.7345 10.7345 5.25 17.5 5.25C24.2655 5.25 29.75 10.7345 29.75 17.5V24.3906C29.75 27.3505 27.3505 29.75 24.3906 29.75H10.6094Z" fill="white"/>
+</g>
+</mask>
+<g mask="url(#mask0_0_4)">
+<path id="Vector_3" d="M29.75 24.3906V17.5C29.75 10.7345 24.2655 5.25 17.5 5.25C10.7345 5.25 5.25 10.7345 5.25 17.5V24.3906C5.25 27.3505 7.64948 29.75 10.6094 29.75H24.3906C27.3505 29.75 29.75 27.3505 29.75 24.3906Z" stroke-width="14" stroke="#C6FF34"/>
+</g>
+</g>
+</g>
+<defs>
+<clipPath id="clip0_0_4">
+<rect width="35" height="35" fill="white"/>
+</clipPath>
+</defs>
+</svg>

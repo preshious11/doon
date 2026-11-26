@@ -1,0 +1,36 @@
+import { View } from 'react-native';
+
+import { AppText } from '@/components/app-text';
+import { Icon } from '@/components/icon';
+import { badgeSize, radius, spacing } from '@/theme';
+import { createStyles } from '@/theme/theme-context';
+
+export function NotificationEmpty() {
+  const styles = useStyles();
+  return (
+    <View style={styles.wrap} accessibilityLiveRegion="polite">
+      <View style={styles.icon}>
+        <Icon source={require('@/assets/icons/notification-empty.svg')} size={badgeSize.glyph} color="textSecondary" />
+      </View>
+      <AppText variant="headline" style={styles.center}>
+        You&apos;re all caught up
+      </AppText>
+      <AppText variant="subheadMedium" color="textSecondary" style={styles.center}>
+        New signals, results and market alerts will show up here.
+      </AppText>
+    </View>
+  );
+}
+
+const useStyles = createStyles((colors) => ({
+  wrap: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xxxl, paddingHorizontal: spacing.xl },
+  icon: {
+    width: badgeSize.hero,
+    height: badgeSize.hero,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  center: { textAlign: 'center' },
+}));

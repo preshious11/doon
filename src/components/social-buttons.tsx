@@ -1,0 +1,54 @@
+import { Pressable, View } from 'react-native';
+
+import { AppText } from '@/components/app-text';
+import { Icon } from '@/components/icon';
+import { iconSize, radius, spacing } from '@/theme';
+import { createStyles } from '@/theme/theme-context';
+
+export function SocialButtons() {
+  const styles = useStyles();
+  return (
+    <View style={styles.wrap}>
+      <AppText variant="footnote" color="textTertiary">
+        Or continue with
+      </AppText>
+      <View style={styles.row}>
+        <Pressable
+          disabled
+          accessibilityRole="button"
+          accessibilityLabel="Continue with Google, coming soon"
+          accessibilityState={{ disabled: true }}
+          style={styles.circle}>
+          <Icon source={require('@/assets/icons/google.svg')} size={iconSize.lg} />
+        </Pressable>
+        <Pressable
+          disabled
+          accessibilityRole="button"
+          accessibilityLabel="Continue with Apple, coming soon"
+          accessibilityState={{ disabled: true }}
+          style={styles.circle}>
+          <Icon source={require('@/assets/icons/apple.svg')} size={iconSize.lg} color="textPrimary" />
+        </Pressable>
+      </View>
+      <AppText variant="caption" color="textTertiary">
+        Coming soon
+      </AppText>
+    </View>
+  );
+}
+
+const useStyles = createStyles((colors) => ({
+  wrap: { alignItems: 'center', gap: spacing.xxl },
+  row: { flexDirection: 'row', gap: spacing.xxl },
+  circle: {
+    width: spacing.xxxl * 2,
+    height: spacing.xxxl * 2,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.outline,
+    alignItems: 'center',
+    justifyContent: 'center',
+    opacity: 0.6,
+    marginBottom: -spacing.sm,
+  },
+}));

@@ -1,0 +1,48 @@
+// Database tests. Every file in this folder runs inside a transaction that is rolled back, so nothing is kept.
+// A test passes when its plpgsql `assert` statements all hold. Usage: npm run test:db
+// Reads SUPABASE_DB_PASSWORD (and optionally SUPABASE_DB_HOST / SUPABASE_DB_USER) from the environment or .env.local.
+const fs = require('fs');
+const path = require('path');
+const { Client } = require('pg');
+
+function env(name) {
+  if (process.env[name]) return process.env[name];
+  const file = path.join(__dirname, '..', '..', '.env.local');
+  if (!fs.existsSync(file)) return undefined;
+  const line = fs.readFileSync(file, 'utf8').split(/\r?\n/).find((l) => l.startsWith(`${name}=`));
+  return line ? line.slice(name.length + 1).trim() : undefined;
+}
+
+(async () => {
+  const client = new Client({
+    host: env('SUPABASE_DB_HOST') || 'aws-1-eu-west-1.pooler.supabase.com',
+    port: 5432,
+    user: env('SUPABASE_DB_USER') || 'postgres.etiqisoxcvfiokptdfyd',
+    password: env('SUPABASE_DB_PASSWORD'),
+    database: 'postgres',
+    ssl: { rejectUnauthorized: false },
+  });
+  await client.connect();
+  const files = fs.readdirSync(__dirname).filter((f) => f.endsWith('.sql')).sort();
+  let failed = 0;
+  for (const file of files) {
+    const sql = fs.readFileSync(path.join(__dirname, file), 'utf8');
+    // One test per `-- test:` marker so each failure names itself.
+    const parts = sql.split(/^-- test: /m).slice(1);
+    for (const part of parts) {
+      const [title, ...rest] = part.split('\n');
+      await client.query('begin');
+      try {
+        await client.query(rest.join('\n'));
+        console.log(`  ok    ${file}: ${title.trim()}`);
+      } catch (e) {
+        failed += 1;
+        console.log(`  FAIL  ${file}: ${title.trim()}\n        ${e.message}`);
+      }
+      await client.query('rollback');
+    }
+  }
+  await client.end();
+  console.log(failed ? `\n${failed} failed` : '\nall passed');
+  process.exit(failed ? 1 : 0);
+})();

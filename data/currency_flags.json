@@ -1,0 +1,738 @@
+{
+  "_comment": "Hand-maintained ISO 4217 currency to country/region flag mapping and commodity metal redirects for Doon.",
+  "regional_exceptions": {
+    "XAF": {
+      "flag": "cm",
+      "name": "Central African CFA Franc",
+      "region": "CEMAC",
+      "note": "CEMAC regional currency, represented by Cameroon/CEMAC flag"
+    },
+    "XOF": {
+      "flag": "sn",
+      "name": "West African CFA Franc",
+      "region": "UEMOA",
+      "note": "UEMOA regional currency, represented by Senegal/UEMOA flag"
+    },
+    "XCD": {
+      "flag": "ag",
+      "name": "East Caribbean Dollar",
+      "region": "OECS",
+      "note": "OECS regional currency, represented by Antigua and Barbuda flag"
+    },
+    "XPF": {
+      "flag": "pf",
+      "name": "CFP Franc",
+      "region": "French Pacific",
+      "note": "French Polynesia/New Caledonia CFP franc"
+    }
+  },
+  "commodity_metals": {
+    "XAU": {
+      "commodity": "gold",
+      "name": "Gold (Troy Ounce)",
+      "note": "Mapped to commodity gold icon"
+    },
+    "XAG": {
+      "commodity": "silver",
+      "name": "Silver (Troy Ounce)",
+      "note": "Mapped to commodity silver icon"
+    },
+    "XPT": {
+      "commodity": "platinum",
+      "name": "Platinum (Troy Ounce)",
+      "note": "Mapped to commodity platinum icon"
+    },
+    "XPD": {
+      "commodity": "palladium",
+      "name": "Palladium (Troy Ounce)",
+      "note": "Mapped to commodity palladium icon"
+    }
+  },
+  "currencies": {
+    "USD": {
+      "flag": "us",
+      "name": "United States Dollar",
+      "country": "United States"
+    },
+    "EUR": {
+      "flag": "eu",
+      "name": "Euro",
+      "country": "European Union"
+    },
+    "JPY": {
+      "flag": "jp",
+      "name": "Japanese Yen",
+      "country": "Japan"
+    },
+    "GBP": {
+      "flag": "gb",
+      "name": "British Pound Sterling",
+      "country": "United Kingdom"
+    },
+    "AUD": {
+      "flag": "au",
+      "name": "Australian Dollar",
+      "country": "Australia"
+    },
+    "CAD": {
+      "flag": "ca",
+      "name": "Canadian Dollar",
+      "country": "Canada"
+    },
+    "CHF": {
+      "flag": "ch",
+      "name": "Swiss Franc",
+      "country": "Switzerland"
+    },
+    "CNY": {
+      "flag": "cn",
+      "name": "Chinese Yuan",
+      "country": "China"
+    },
+    "HKD": {
+      "flag": "hk",
+      "name": "Hong Kong Dollar",
+      "country": "Hong Kong"
+    },
+    "NZD": {
+      "flag": "nz",
+      "name": "New Zealand Dollar",
+      "country": "New Zealand"
+    },
+    "SEK": {
+      "flag": "se",
+      "name": "Swedish Krona",
+      "country": "Sweden"
+    },
+    "KRW": {
+      "flag": "kr",
+      "name": "South Korean Won",
+      "country": "South Korea"
+    },
+    "SGD": {
+      "flag": "sg",
+      "name": "Singapore Dollar",
+      "country": "Singapore"
+    },
+    "NOK": {
+      "flag": "no",
+      "name": "Norwegian Krone",
+      "country": "Norway"
+    },
+    "MXN": {
+      "flag": "mx",
+      "name": "Mexican Peso",
+      "country": "Mexico"
+    },
+    "INR": {
+      "flag": "in",
+      "name": "Indian Rupee",
+      "country": "India"
+    },
+    "RUB": {
+      "flag": "ru",
+      "name": "Russian Ruble",
+      "country": "Russia"
+    },
+    "ZAR": {
+      "flag": "za",
+      "name": "South African Rand",
+      "country": "South Africa"
+    },
+    "TRY": {
+      "flag": "tr",
+      "name": "Turkish Lira",
+      "country": "Turkey"
+    },
+    "BRL": {
+      "flag": "br",
+      "name": "Brazilian Real",
+      "country": "Brazil"
+    },
+    "TWD": {
+      "flag": "tw",
+      "name": "New Taiwan Dollar",
+      "country": "Taiwan"
+    },
+    "DKK": {
+      "flag": "dk",
+      "name": "Danish Krone",
+      "country": "Denmark"
+    },
+    "PLN": {
+      "flag": "pl",
+      "name": "Polish Zloty",
+      "country": "Poland"
+    },
+    "THB": {
+      "flag": "th",
+      "name": "Thai Baht",
+      "country": "Thailand"
+    },
+    "IDR": {
+      "flag": "id",
+      "name": "Indonesian Rupiah",
+      "country": "Indonesia"
+    },
+    "HUF": {
+      "flag": "hu",
+      "name": "Hungarian Forint",
+      "country": "Hungary"
+    },
+    "CZK": {
+      "flag": "cz",
+      "name": "Czech Koruna",
+      "country": "Czech Republic"
+    },
+    "ILS": {
+      "flag": "il",
+      "name": "Israeli New Shekel",
+      "country": "Israel"
+    },
+    "CLP": {
+      "flag": "cl",
+      "name": "Chilean Peso",
+      "country": "Chile"
+    },
+    "PHP": {
+      "flag": "ph",
+      "name": "Philippine Peso",
+      "country": "Philippines"
+    },
+    "AED": {
+      "flag": "ae",
+      "name": "United Arab Emirates Dirham",
+      "country": "United Arab Emirates"
+    },
+    "COP": {
+      "flag": "co",
+      "name": "Colombian Peso",
+      "country": "Colombia"
+    },
+    "SAR": {
+      "flag": "sa",
+      "name": "Saudi Riyal",
+      "country": "Saudi Arabia"
+    },
+    "MYR": {
+      "flag": "my",
+      "name": "Malaysian Ringgit",
+      "country": "Malaysia"
+    },
+    "RON": {
+      "flag": "ro",
+      "name": "Romanian Leu",
+      "country": "Romania"
+    },
+    "ARS": {
+      "flag": "ar",
+      "name": "Argentine Peso",
+      "country": "Argentina"
+    },
+    "VND": {
+      "flag": "vn",
+      "name": "Vietnamese Dong",
+      "country": "Vietnam"
+    },
+    "KZT": {
+      "flag": "kz",
+      "name": "Kazakhstani Tenge",
+      "country": "Kazakhstan"
+    },
+    "EGP": {
+      "flag": "eg",
+      "name": "Egyptian Pound",
+      "country": "Egypt"
+    },
+    "NGN": {
+      "flag": "ng",
+      "name": "Nigerian Naira",
+      "country": "Nigeria"
+    },
+    "PKR": {
+      "flag": "pk",
+      "name": "Pakistani Rupee",
+      "country": "Pakistan"
+    },
+    "KES": {
+      "flag": "ke",
+      "name": "Kenyan Shilling",
+      "country": "Kenya"
+    },
+    "UAH": {
+      "flag": "ua",
+      "name": "Ukrainian Hryvnia",
+      "country": "Ukraine"
+    },
+    "PEN": {
+      "flag": "pe",
+      "name": "Peruvian Sol",
+      "country": "Peru"
+    },
+    "BHD": {
+      "flag": "bh",
+      "name": "Bahraini Dinar",
+      "country": "Bahrain"
+    },
+    "OMR": {
+      "flag": "om",
+      "name": "Omani Rial",
+      "country": "Oman"
+    },
+    "QAR": {
+      "flag": "qa",
+      "name": "Qatari Riyal",
+      "country": "Qatar"
+    },
+    "KWD": {
+      "flag": "kw",
+      "name": "Kuwaiti Dinar",
+      "country": "Kuwait"
+    },
+    "BGN": {
+      "flag": "bg",
+      "name": "Bulgarian Lev",
+      "country": "Bulgaria"
+    },
+    "ISK": {
+      "flag": "is",
+      "name": "Icelandic Krona",
+      "country": "Iceland"
+    },
+    "JOD": {
+      "flag": "jo",
+      "name": "Jordanian Dinar",
+      "country": "Jordan"
+    },
+    "MAD": {
+      "flag": "ma",
+      "name": "Moroccan Dirham",
+      "country": "Morocco"
+    },
+    "DZD": {
+      "flag": "dz",
+      "name": "Algerian Dinar",
+      "country": "Algeria"
+    },
+    "TND": {
+      "flag": "tn",
+      "name": "Tunisian Dinar",
+      "country": "Tunisia"
+    },
+    "IQD": {
+      "flag": "iq",
+      "name": "Iraqi Dinar",
+      "country": "Iraq"
+    },
+    "CRC": {
+      "flag": "cr",
+      "name": "Costa Rican Colon",
+      "country": "Costa Rica"
+    },
+    "DOP": {
+      "flag": "do",
+      "name": "Dominican Peso",
+      "country": "Dominican Republic"
+    },
+    "UYU": {
+      "flag": "uy",
+      "name": "Uruguayan Peso",
+      "country": "Uruguay"
+    },
+    "GHS": {
+      "flag": "gh",
+      "name": "Ghanaian Cedi",
+      "country": "Ghana"
+    },
+    "BOB": {
+      "flag": "bo",
+      "name": "Bolivian Boliviano",
+      "country": "Bolivia"
+    },
+    "PYG": {
+      "flag": "py",
+      "name": "Paraguayan Guarani",
+      "country": "Paraguay"
+    },
+    "UZS": {
+      "flag": "uz",
+      "name": "Uzbekistani Som",
+      "country": "Uzbekistan"
+    },
+    "GEL": {
+      "flag": "ge",
+      "name": "Georgian Lari",
+      "country": "Georgia"
+    },
+    "AMD": {
+      "flag": "am",
+      "name": "Armenian Dram",
+      "country": "Armenia"
+    },
+    "AZN": {
+      "flag": "az",
+      "name": "Azerbaijani Manat",
+      "country": "Azerbaijan"
+    },
+    "LKR": {
+      "flag": "lk",
+      "name": "Sri Lankan Rupee",
+      "country": "Sri Lanka"
+    },
+    "BDT": {
+      "flag": "bd",
+      "name": "Bangladeshi Taka",
+      "country": "Bangladesh"
+    },
+    "ALL": {
+      "flag": "al",
+      "name": "Albanian Lek",
+      "country": "Albania"
+    },
+    "BAM": {
+      "flag": "ba",
+      "name": "Bosnia and Herzegovina Convertible Mark",
+      "country": "Bosnia and Herzegovina"
+    },
+    "MKD": {
+      "flag": "mk",
+      "name": "Macedonian Denar",
+      "country": "North Macedonia"
+    },
+    "RSD": {
+      "flag": "rs",
+      "name": "Serbian Dinar",
+      "country": "Serbia"
+    },
+    "BND": {
+      "flag": "bn",
+      "name": "Brunei Dollar",
+      "country": "Brunei"
+    },
+    "KHR": {
+      "flag": "kh",
+      "name": "Cambodian Riel",
+      "country": "Cambodia"
+    },
+    "LAK": {
+      "flag": "la",
+      "name": "Lao Kip",
+      "country": "Laos"
+    },
+    "MNT": {
+      "flag": "mn",
+      "name": "Mongolian Tugrik",
+      "country": "Mongolia"
+    },
+    "NPR": {
+      "flag": "np",
+      "name": "Nepalese Rupee",
+      "country": "Nepal"
+    },
+    "MMK": {
+      "flag": "mm",
+      "name": "Myanmar Kyat",
+      "country": "Myanmar"
+    },
+    "BBD": {
+      "flag": "bb",
+      "name": "Barbadian Dollar",
+      "country": "Barbados"
+    },
+    "BSD": {
+      "flag": "bs",
+      "name": "Bahamian Dollar",
+      "country": "Bahamas"
+    },
+    "BZD": {
+      "flag": "bz",
+      "name": "Belize Dollar",
+      "country": "Belize"
+    },
+    "JMD": {
+      "flag": "jm",
+      "name": "Jamaican Dollar",
+      "country": "Jamaica"
+    },
+    "TTD": {
+      "flag": "tt",
+      "name": "Trinidad and Tobago Dollar",
+      "country": "Trinidad and Tobago"
+    },
+    "GYD": {
+      "flag": "gy",
+      "name": "Guyana Dollar",
+      "country": "Guyana"
+    },
+    "SRD": {
+      "flag": "sr",
+      "name": "Surinamese Dollar",
+      "country": "Suriname"
+    },
+    "FJD": {
+      "flag": "fj",
+      "name": "Fijian Dollar",
+      "country": "Fiji"
+    },
+    "PGK": {
+      "flag": "pg",
+      "name": "Papua New Guinean Kina",
+      "country": "Papua New Guinea"
+    },
+    "WST": {
+      "flag": "ws",
+      "name": "Samoan Tala",
+      "country": "Samoa"
+    },
+    "VUV": {
+      "flag": "vu",
+      "name": "Vanuatu Vatu",
+      "country": "Vanuatu"
+    },
+    "SBD": {
+      "flag": "sb",
+      "name": "Solomon Islands Dollar",
+      "country": "Solomon Islands"
+    },
+    "TOP": {
+      "flag": "to",
+      "name": "Tongan Pa'anga",
+      "country": "Tonga"
+    },
+    "BWP": {
+      "flag": "bw",
+      "name": "Botswana Pula",
+      "country": "Botswana"
+    },
+    "MUR": {
+      "flag": "mu",
+      "name": "Mauritian Rupee",
+      "country": "Mauritius"
+    },
+    "NAD": {
+      "flag": "na",
+      "name": "Namibian Dollar",
+      "country": "Namibia"
+    },
+    "SZL": {
+      "flag": "sz",
+      "name": "Swazi Lilangeni",
+      "country": "Eswatini"
+    },
+    "LSL": {
+      "flag": "ls",
+      "name": "Lesotho Loti",
+      "country": "Lesotho"
+    },
+    "MZN": {
+      "flag": "mz",
+      "name": "Mozambican Metical",
+      "country": "Mozambique"
+    },
+    "AOA": {
+      "flag": "ao",
+      "name": "Angolan Kwanza",
+      "country": "Angola"
+    },
+    "ZMW": {
+      "flag": "zm",
+      "name": "Zambian Kwacha",
+      "country": "Zambia"
+    },
+    "MWK": {
+      "flag": "mw",
+      "name": "Malawian Kwacha",
+      "country": "Malawi"
+    },
+    "RWF": {
+      "flag": "rw",
+      "name": "Rwandan Franc",
+      "country": "Rwanda"
+    },
+    "BIF": {
+      "flag": "bi",
+      "name": "Burundian Franc",
+      "country": "Burundi"
+    },
+    "TZS": {
+      "flag": "tz",
+      "name": "Tanzanian Shilling",
+      "country": "Tanzania"
+    },
+    "UGX": {
+      "flag": "ug",
+      "name": "Ugandan Shilling",
+      "country": "Uganda"
+    },
+    "ETB": {
+      "flag": "et",
+      "name": "Ethiopian Birr",
+      "country": "Ethiopia"
+    },
+    "DJF": {
+      "flag": "dj",
+      "name": "Djiboutian Franc",
+      "country": "Djibouti"
+    },
+    "SOS": {
+      "flag": "so",
+      "name": "Somali Shilling",
+      "country": "Somalia"
+    },
+    "ERN": {
+      "flag": "er",
+      "name": "Eritrean Nakfa",
+      "country": "Eritrea"
+    },
+    "SDN": {
+      "flag": "sd",
+      "name": "Sudanese Pound",
+      "country": "Sudan"
+    },
+    "SSP": {
+      "flag": "ss",
+      "name": "South Sudanese Pound",
+      "country": "South Sudan"
+    },
+    "CDF": {
+      "flag": "cd",
+      "name": "Congolese Franc",
+      "country": "Democratic Republic of the Congo"
+    },
+    "GMD": {
+      "flag": "gm",
+      "name": "Gambian Dalasi",
+      "country": "Gambia"
+    },
+    "GNF": {
+      "flag": "gn",
+      "name": "Guinean Franc",
+      "country": "Guinea"
+    },
+    "SLL": {
+      "flag": "sl",
+      "name": "Sierra Leonean Leone",
+      "country": "Sierra Leone"
+    },
+    "LRD": {
+      "flag": "lr",
+      "name": "Liberian Dollar",
+      "country": "Liberia"
+    },
+    "CVE": {
+      "flag": "cv",
+      "name": "Cape Verdean Escudo",
+      "country": "Cape Verde"
+    },
+    "STN": {
+      "flag": "st",
+      "name": "Sao Tome and Principe Dobra",
+      "country": "Sao Tome and Principe"
+    },
+    "MGA": {
+      "flag": "mg",
+      "name": "Malagasy Ariary",
+      "country": "Madagascar"
+    },
+    "SCR": {
+      "flag": "sc",
+      "name": "Seychellois Rupee",
+      "country": "Seychelles"
+    },
+    "KMF": {
+      "flag": "km",
+      "name": "Comorian Franc",
+      "country": "Comoros"
+    },
+    "MRU": {
+      "flag": "mr",
+      "name": "Mauritanian Ouguiya",
+      "country": "Mauritania"
+    },
+    "LYD": {
+      "flag": "ly",
+      "name": "Libyan Dinar",
+      "country": "Libya"
+    },
+    "SYP": {
+      "flag": "sy",
+      "name": "Syrian Pound",
+      "country": "Syria"
+    },
+    "LBP": {
+      "flag": "lb",
+      "name": "Lebanese Pound",
+      "country": "Lebanon"
+    },
+    "YER": {
+      "flag": "ye",
+      "name": "Yemeni Rial",
+      "country": "Yemen"
+    },
+    "AFN": {
+      "flag": "af",
+      "name": "Afghan Afghani",
+      "country": "Afghanistan"
+    },
+    "TJS": {
+      "flag": "tj",
+      "name": "Tajikistani Somoni",
+      "country": "Tajikistan"
+    },
+    "TMT": {
+      "flag": "tm",
+      "name": "Turkmenistan Manat",
+      "country": "Turkmenistan"
+    },
+    "KGS": {
+      "flag": "kg",
+      "name": "Kyrgyzstani Som",
+      "country": "Kyrgyzstan"
+    },
+    "MDL": {
+      "flag": "md",
+      "name": "Moldovan Leu",
+      "country": "Moldova"
+    },
+    "BYN": {
+      "flag": "by",
+      "name": "Belarusian Ruble",
+      "country": "Belarus"
+    },
+    "ANG": {
+      "flag": "cw",
+      "name": "Netherlands Antillean Guilder",
+      "country": "Curacao"
+    },
+    "AWG": {
+      "flag": "aw",
+      "name": "Aruban Florin",
+      "country": "Aruba"
+    },
+    "KYD": {
+      "flag": "ky",
+      "name": "Cayman Islands Dollar",
+      "country": "Cayman Islands"
+    },
+    "BMD": {
+      "flag": "bm",
+      "name": "Bermudian Dollar",
+      "country": "Bermuda"
+    },
+    "GIP": {
+      "flag": "gi",
+      "name": "Gibraltar Pound",
+      "country": "Gibraltar"
+    },
+    "FKP": {
+      "flag": "fk",
+      "name": "Falkland Islands Pound",
+      "country": "Falkland Islands"
+    },
+    "SHP": {
+      "flag": "sh",
+      "name": "Saint Helena Pound",
+      "country": "Saint Helena"
+    }
+  }
+}

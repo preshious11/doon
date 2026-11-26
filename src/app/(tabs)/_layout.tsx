@@ -1,0 +1,34 @@
+import { BlurTargetView } from 'expo-blur';
+import { Tabs } from 'expo-router/js-tabs';
+import { useRef, type ComponentRef } from 'react';
+import { View } from 'react-native';
+
+import { FloatingTabBar } from '@/components/floating-tab-bar';
+import { createStyles, useColors } from '@/theme/theme-context';
+
+export default function TabsLayout() {
+  const styles = useStyles();
+  const colors = useColors();
+  const blurTarget = useRef<ComponentRef<typeof View>>(null);
+
+  return (
+    <View style={styles.root}>
+      <BlurTargetView ref={blurTarget} style={styles.root}>
+        <Tabs
+          tabBar={() => null}
+          screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background } }}>
+          <Tabs.Screen name="home" />
+          <Tabs.Screen name="signals" />
+          <Tabs.Screen name="watchlist" />
+          <Tabs.Screen name="explore" />
+          <Tabs.Screen name="search" />
+        </Tabs>
+      </BlurTargetView>
+      <FloatingTabBar blurTarget={blurTarget} />
+    </View>
+  );
+}
+
+const useStyles = createStyles((colors) => ({
+  root: { flex: 1, backgroundColor: colors.background },
+}));

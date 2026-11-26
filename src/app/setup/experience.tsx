@@ -1,0 +1,41 @@
+import { router } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
+
+import { OptionCard } from '@/components/option-card';
+import { SetupStep } from '@/components/setup-step';
+import { experienceOptions } from '@/content/setup-options';
+import { useSetup } from '@/state/setup-context';
+import { spacing } from '@/theme';
+
+export default function ExperienceScreen() {
+  const { experience, setExperience } = useSetup();
+  const rows = [experienceOptions.slice(0, 2), experienceOptions.slice(2, 4)];
+
+  return (
+    <SetupStep
+      step={0}
+      hint="Please choose one"
+      title="What’s your trading experience?"
+      nextDisabled={experience === null}
+      onNext={() => router.push('/setup/markets')}>
+      {rows.map((row, i) => (
+        <View key={i} style={styles.row}>
+          {row.map((option) => (
+            <OptionCard
+              key={option.id}
+              mode="radio"
+              label={option.label}
+              icon={option.icon}
+              selected={experience === option.id}
+              onPress={() => setExperience(option.id)}
+            />
+          ))}
+        </View>
+      ))}
+    </SetupStep>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', gap: spacing.sm },
+});
