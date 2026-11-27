@@ -83,9 +83,9 @@ begin
   if not market_open_at('stock', 'spot', now()) then assert why = 'market is closed', 'expected market closed, got ' || coalesce(why, 'pass'); end if;
 end $$;
 
--- test: an existing active signal on the same asset and timeframe blocks a new one in either direction; cooldown and the overall cap also block
+-- test: an existing open signal on the same asset (any timeframe) blocks a new one in either direction; cooldown and the overall cap also block
 do $$
-declare a uuid; c uuid; t timestamptz := date_trunc('hour', now()) - interval '1 hour'; why text; src uuid;
+declare a uuid; c uuid; c4 uuid; t timestamptz := date_trunc('hour', now()) - interval '1 hour'; why text; src uuid;
 begin
   select id into a from assets where symbol = 'DOGE/USDT';
   update assets set is_stale = false where id = a;
@@ -97,7 +97,12 @@ begin
   values (a, 'sell', '1h', 100, 103, 97, 'active', false, now());
   insert into signal_candidates (asset_id, direction, entry_price, stop_loss, tp1, tp2, tp3, timeframe, rule, candle_open_time, atr, source_ref)
   values (a, 'buy', 100, 97, 103, 106, 109, '1h', 'ema_cross', t, 2, 'x') returning id into c;
-  assert vet_candidate(c) like 'an active signal already exists on this asset and timeframe%', 'opposite active signal: ' || coalesce(vet_candidate(c), 'pass');
+  assert vet_candidate(c) like 'this asset already has an open signal%', 'opposite active signal: ' || coalesce(vet_candidate(c), 'pass');
+  -- one open signal per asset: a different timeframe is blocked too
+  insert into signal_candidates (asset_id, direction, entry_price, stop_loss, tp1, tp2, tp3, timeframe, rule, candle_open_time, atr, source_ref)
+  values (a, 'buy', 100, 97, 103, 106, 109, '4h', 'breakout', t, 2, 'x4') returning id into c4;
+  assert vet_candidate(c4) like 'this asset already has an open signal%', 'other timeframe: ' || coalesce(vet_candidate(c4), 'pass');
+  delete from signal_candidates where id = c4;
   update signals set status = 'stopped', closed_at = now() where asset_id = a and not is_sample;
   assert vet_candidate(c) like 'asset is in its cooldown period%', 'cooldown: ' || coalesce(vet_candidate(c), 'pass');
   update signals set published_at = now() - interval '2 days' where asset_id = a and not is_sample;

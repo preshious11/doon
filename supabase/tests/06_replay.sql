@@ -4,7 +4,7 @@ declare
   a uuid;
   c_id uuid;
   s_id uuid;
-  t0 timestamptz := date_trunc('hour', now()) - interval '240 hours';
+  t0 timestamptz := date_trunc('hour', now()) - interval '210 hours';
   i int;
   px numeric;
   rows jsonb := '[]'::jsonb;
@@ -19,9 +19,10 @@ begin
   delete from signal_candidates where asset_id = a;
   delete from rule_runs where asset_id = a;
 
-  -- 1. Build 240 historical hourly candles: downtrend for 120 bars, then uptrend to trigger ema_cross on bar 239 (1 hour ago).
-  for i in 0..239 loop
-    px := case when i < 120 then 100 - i * 0.2 else 76 + (i - 120) * 0.5 end;
+  -- 1. Build 210 hourly candles: an established uptrend, a pullback, then a fresh rise that triggers ema_cross on the last bar (1 hour ago)
+  --    while price is above the 200-period average, as the confirmation gate requires.
+  for i in 0..209 loop
+    px := case when i < 150 then 60 + i * 0.4 when i < 190 then 120 - (i - 150) * 0.5 else 100 + (i - 190) * 0.6 end;
     rows := rows || jsonb_build_object(
       't', to_char((t0 + i * interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
       'o', px, 'h', px + 0.3, 'l', px - 0.3, 'c', px, 'v', 10
