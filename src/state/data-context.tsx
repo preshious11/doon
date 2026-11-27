@@ -2,7 +2,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { AppState } from 'react-native';
 
 import { applyStored, startLive, stopLive, touch } from '@/data/live';
-import { ensureNotificationChannels, listenNotificationTaps, registerPushToken } from '@/lib/notifications';
+import {
+  ensureNotificationChannels,
+  getNotificationPermission,
+  listenNotificationTaps,
+  registerPushToken,
+  requestNotificationPermission,
+} from '@/lib/notifications';
 import { supabase } from '@/lib/supabase';
 import { loadCatalogue, store } from '@/data/store';
 import { useAuth } from '@/state/auth-context';
@@ -45,7 +51,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const ready = shownReady(status, signedIn);
   useEffect(() => {
     if (!ready || !session?.user.id) return;
-    ensureNotificationChannels().then(() => registerPushToken(session.user.id));
+    const userId = session.user.id;
+    // Ask once if the person has not decided yet (returning accounts skip onboarding, so they would never be asked).
+    void (async () => {
+      await ensureNotificationChannels();
+      const state = await getNotificationPermission();
+      if (state === 'undetermined') await requestNotificationPermission(userId);
+      else await registerPushToken(userId);
+    })().catch(() => undefined);
     return listenNotificationTaps();
   }, [ready, session?.user.id]);
 
