@@ -25,6 +25,16 @@ begin
   assert (select count(*) from notification_log where user_id = u1 and kind = 'new_signal' and ref_id = sig_id and status = 'pending') = 1,
     'new_signal push must be queued for watched asset';
 
+  assert (select body like 'Entry 100.%Stop 97.%TP1 103.%We will alert you when price reaches the entry.' from notification_log
+          where user_id = u1 and kind = 'new_signal' and ref_id = sig_id limit 1),
+    'new_signal push must carry entry, stop and TP1 and promise an entry alert';
+
+  -- 1b. Price reaching the entry queues an "Entry reached" push with the levels
+  insert into signal_events (signal_id, kind, price) values (sig_id, 'entry_reached', 100);
+  assert (select count(*) from notification_log where user_id = u1 and ref_id = sig_id and title like 'Entry reached:%') = 1,
+    'entry_reached must queue an Entry reached push for the watcher';
+  delete from notification_log where user_id = u1 and title like 'Entry reached:%';
+
   -- 2. TP1 hit -> queues signal_update with "Consider moving your stop to entry."
   insert into signal_events (signal_id, kind, price) values (sig_id, 'tp1_hit', 103);
   assert (select body = 'Consider moving your stop to entry.' from notification_log

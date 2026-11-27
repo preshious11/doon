@@ -1,10 +1,17 @@
 -- test: Bybit takes over within one cycle when Binance is paused, with no Binance call
+-- STABLE due-check functions use the calling statement's snapshot. Prepare the
+-- missing candle in a preceding statement so the DO block can observe it.
+delete from candles where asset_id = (select id from assets where symbol = 'BTC/USDT')
+  and timeframe = '1h' and open_time >= now() - interval '3 hours';
 do $$
 declare a uuid; n int;
 begin
   select id into a from assets where symbol = 'BTC/USDT';
+  -- The production catalogue can exceed the 40-request batch limit. Isolate
+  -- this asset so alphabetically earlier assets cannot consume its test slot.
+  update assets set is_active = (id = a);
+  update provider_limits set paused_until = null, paused_reason = null where provider = 'bybit';
   delete from ingest_requests;
-  delete from candles where asset_id = a and timeframe = '1h' and open_time >= now() - interval '3 hours';
   perform pause_provider('binance', 30, 'test');
   perform ingest_candles();
   select count(*) into n from ingest_requests where provider = 'bybit' and targets @> jsonb_build_array(jsonb_build_object('asset_id', a));
