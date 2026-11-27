@@ -33,6 +33,19 @@ function enqueue(job: () => Promise<unknown>): Promise<void> {
   return queue as Promise<void>;
 }
 
+type WriteResult = PromiseLike<{ error: { message: string } | null }>;
+
+// Every save checks its result and tries once more after a short pause, so a brief network drop does not silently lose a choice.
+async function write(label: string, run: () => WriteResult): Promise<boolean> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const { error } = await run();
+    if (!error) return true;
+    if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 800));
+    else if (__DEV__) console.warn(`[user-sync] ${label} failed: ${error.message}`);
+  }
+  return false;
+}
+
 const platformIdOf = (slug: string) => store.get().platforms.find((platform) => platform.slug === slug)?.id;
 const assetIdOf = (symbol: string) => store.get().assets.find((asset) => asset.symbol === symbol)?.id;
 
@@ -67,7 +80,7 @@ export async function loadUserState(userId: string): Promise<UserState> {
 }
 
 export async function saveExperience(userId: string, id: ExperienceId) {
-  await supabase.from('profiles').update({ experience_level: id }).eq('id', userId);
+  await write('experience', () => supabase.from('profiles').update({ experience_level: id }).eq('id', userId));
 }
 
 export function saveMarkets(userId: string, markets: MarketId[]) {
@@ -75,11 +88,16 @@ export function saveMarkets(userId: string, markets: MarketId[]) {
 }
 
 async function writeMarkets(userId: string, markets: MarketId[]) {
-  await supabase.from('user_markets').delete().eq('user_id', userId);
-  if (markets.length === 0) return;
-  await supabase
-    .from('user_markets')
-    .insert(markets.map((market) => ({ user_id: userId, asset_class: classOfMarket[market] })));
+  const classes = markets.map((market) => classOfMarket[market]);
+  if (classes.length === 0) {
+    await write('markets', () => supabase.from('user_markets').delete().eq('user_id', userId));
+    return;
+  }
+  const added = await write('markets', () =>
+    supabase.from('user_markets').upsert(classes.map((asset_class) => ({ user_id: userId, asset_class })), { onConflict: 'user_id,asset_class' }),
+  );
+  if (!added) return;
+  await write('markets cleanup', () => supabase.from('user_markets').delete().eq('user_id', userId).not('asset_class', 'in', `(${classes.join(',')})`));
 }
 
 export function savePlatforms(userId: string, slugs: string[]) {
@@ -87,10 +105,16 @@ export function savePlatforms(userId: string, slugs: string[]) {
 }
 
 async function writePlatforms(userId: string, slugs: string[]) {
-  await supabase.from('user_platforms').delete().eq('user_id', userId);
-  const rows = slugs.map(platformIdOf).filter((id): id is string => Boolean(id));
-  if (rows.length === 0) return;
-  await supabase.from('user_platforms').insert(rows.map((platform_id) => ({ user_id: userId, platform_id })));
+  const ids = slugs.map(platformIdOf).filter((id): id is string => Boolean(id));
+  if (ids.length === 0) {
+    await write('platforms', () => supabase.from('user_platforms').delete().eq('user_id', userId));
+    return;
+  }
+  const added = await write('platforms', () =>
+    supabase.from('user_platforms').upsert(ids.map((platform_id) => ({ user_id: userId, platform_id })), { onConflict: 'user_id,platform_id' }),
+  );
+  if (!added) return;
+  await write('platforms cleanup', () => supabase.from('user_platforms').delete().eq('user_id', userId).not('platform_id', 'in', `(${ids.join(',')})`));
 }
 
 export function setWatching(userId: string, symbol: string, watching: boolean) {
@@ -101,18 +125,22 @@ async function writeWatching(userId: string, symbol: string, watching: boolean) 
   const assetId = assetIdOf(symbol);
   if (!assetId) return;
   if (watching) {
-    await supabase.from('watchlist_items').upsert({ user_id: userId, asset_id: assetId }, { onConflict: 'user_id,asset_id' });
+    await write('watchlist add', () => supabase.from('watchlist_items').upsert({ user_id: userId, asset_id: assetId }, { onConflict: 'user_id,asset_id' }));
   } else {
-    await supabase.from('watchlist_items').delete().eq('user_id', userId).eq('asset_id', assetId);
+    await write('watchlist remove', () => supabase.from('watchlist_items').delete().eq('user_id', userId).eq('asset_id', assetId));
   }
 }
 
 export async function saveNotifications(userId: string, prefs: NotificationPrefsRow) {
-  await supabase
-    .from('notification_settings')
-    .upsert({ user_id: userId, new_signals: prefs.signals, signal_updates: prefs.updates, market_alerts: prefs.alerts });
+  await write('notification settings', () =>
+    supabase
+      .from('notification_settings')
+      .upsert({ user_id: userId, new_signals: prefs.signals, signal_updates: prefs.updates, market_alerts: prefs.alerts }),
+  );
 }
 
 export async function completeOnboarding(userId: string) {
-  await supabase.from('profiles').update({ onboarding_completed_at: new Date().toISOString(), onboarding_step: 4 }).eq('id', userId);
+  await write('onboarding', () =>
+    supabase.from('profiles').update({ onboarding_completed_at: new Date().toISOString(), onboarding_step: 4 }).eq('id', userId),
+  );
 }

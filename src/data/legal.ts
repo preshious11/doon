@@ -25,15 +25,19 @@ export const termsOfUse: LegalDocument = {
 };
 
 export const privacyPolicy: LegalDocument = {
-  updated: 'Last updated 24 November 2026',
+  updated: 'Last updated 27 November 2026',
   sections: [
     {
       heading: 'What we collect',
-      body: 'Your email, trading level, chosen markets, platforms and watchlist, plus basic usage data that helps us improve the app.',
+      body: 'Your email and sign-in method (email or Google), trading level, chosen markets, platforms, watchlist and notification choices. If you allow notifications, we also keep a push token that identifies your device. We do not use analytics or advertising trackers.',
     },
     {
       heading: 'How we use it',
       body: 'To show you relevant signals, alerts and lessons, and to keep the app secure. We do not sell your personal data.',
+    },
+    {
+      heading: 'Services we use',
+      body: 'Charts are shown by TradingView inside the app, so TradingView can see the network address of your device. Push notifications are delivered through Expo and Google or Apple. Our data is hosted with Supabase.',
     },
     {
       heading: 'Notifications',
@@ -41,7 +45,7 @@ export const privacyPolicy: LegalDocument = {
     },
     {
       heading: 'Your choices',
-      body: 'You can edit your details, export your data or delete your account whenever you like. Deleting removes your personal data from our systems.',
+      body: 'You can edit your details or delete your account whenever you like. Deleting removes your personal data from our systems. To ask for a copy of your data, contact us from Profile > Help.',
     },
   ],
 };

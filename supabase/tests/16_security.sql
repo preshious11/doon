@@ -31,3 +31,14 @@ begin
   where table_schema = 'public' and grantee = 'anon' and privilege_type in ('SELECT', 'INSERT', 'UPDATE', 'DELETE');
   assert n = 0, 'anon holds ' || n || ' table privilege(s)';
 end $$;
+
+-- test: secrets live in the Vault, only the database can read them, and no plain-text copy remains
+do $$
+begin
+  assert not has_function_privilege('anon', 'get_secret(text)', 'EXECUTE'), 'anon must not read secrets';
+  assert not has_function_privilege('authenticated', 'get_secret(text)', 'EXECUTE'), 'signed-in users must not read secrets';
+  assert (select count(*) from app_secrets) = 0, 'no plain-text secrets may remain in app_secrets';
+  assert get_secret('service_role_key') is not null, 'the service key is available from the Vault';
+  assert get_secret('twelvedata_api_key') is not null, 'the market data key is available from the Vault';
+  assert get_secret('no_such_secret') is null, 'an unknown secret is null';
+end $$;
