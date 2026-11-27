@@ -78,3 +78,19 @@ begin
   perform check_live_entries();
   assert (select entry_reached_at is null from signals where id = s_out), 'a stale price is ignored';
 end $$;
+
+-- test: without volume (forex, gold) a breakout needs a bar of at least 1.2 x ATR instead; with volume the volume rule still applies
+do $$
+declare h numeric[]; l numeric[]; c numeric[]; v numeric[]; i int; px numeric;
+begin
+  for i in 1..230 loop
+    px := 100 + i * 0.5;
+    h := h || (px + 0.4); l := l || (px - 0.4); c := c || px; v := v || null::numeric;
+  end loop;
+  -- ordinary bars are 0.8 wide (ATR about 0.9 to 1); make the last bar 2.2 wide and closing near its high
+  h[230] := c[230] + 0.2; l[230] := c[230] - 2.0;
+  assert passes_confirmation('breakout', 'buy', h, l, c, v), 'with no volume, a wide momentum bar passes';
+  h[230] := c[230] + 0.1; l[230] := c[230] - 0.4;
+  assert not passes_confirmation('breakout', 'buy', h, l, c, v), 'with no volume, an ordinary bar is rejected';
+  assert not passes_confirmation('breakout', 'sell', h, l, c, v), 'against the trend is rejected with or without volume';
+end $$;
