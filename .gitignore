@@ -57,3 +57,7 @@ dist-production/
 
 # Supabase CLI local state
 supabase/.temp/
+
+# Firebase config (private)
+google-services.json
+*-firebase-adminsdk-*.json
