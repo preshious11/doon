@@ -32,12 +32,9 @@ const TIMEFRAMES = ['15m', '1H', '4H', '1D'] as const;
 
 // Streamed prices are live. Scheduled ones say how old the stored price is, so a stale price is never passed off as live.
 function priceNote(row: AssetRow): string {
-  if (row.quote_provider === 'twelvedata') {
-    const stored = row.latest_prices?.fetched_at ? new Date(row.latest_prices.fetched_at).getTime() : 0;
-    const latest = Math.max(stored, storedAtOf(row.quote_symbol ?? row.symbol) ?? 0, storedAtOf(row.symbol) ?? 0);
-    return latest ? `Updated ${ago(new Date(latest).toISOString())}` : 'Price not yet updated';
-  }
-  return row.quote_delay_minutes > 0 ? `Delayed ${row.quote_delay_minutes} min` : 'Live';
+  const stored = row.latest_prices?.fetched_at ? new Date(row.latest_prices.fetched_at).getTime() : 0;
+  const latest = Math.max(stored, storedAtOf(row.symbol) ?? 0);
+  return latest ? `Updated ${ago(new Date(latest).toISOString())}` : 'Price not yet updated';
 }
 
 export function getAssetDetail(symbol: string): AssetDetail | null {
@@ -59,12 +56,12 @@ export function getAssetDetail(symbol: string): AssetDetail | null {
     links: hasAssetProfile(asset.symbol) ? profile.links : [],
     market: asset.market,
     marketLabel: marketLabels[asset.market],
-    priceNote: isCrypto ? priceNote(row) : (active?.asOf ? `as of ${active.asOf}` : ''),
+    priceNote: priceNote(row),
     proxyNote: row.kind === 'proxy' && row.proxy_of ? `ETF proxy for ${row.proxy_of}` : null,
     icon: asset.icon,
-    price: isCrypto ? asset.price : undefined,
-    changeLabel: isCrypto ? asset.changeLabel : undefined,
-    direction: isCrypto ? asset.direction : active?.direction,
+    price: asset.price,
+    changeLabel: asset.changeLabel,
+    direction: asset.direction,
     signalStatus: !isCrypto && active ? `${active.side === 'buy' ? 'Buy' : 'Sell'} · ${active.statusLabel ?? 'Active'}` : undefined,
     sinceEntryLabel: !isCrypto ? active?.sinceEntryLabel : undefined,
     timeframes: TIMEFRAMES,
@@ -89,9 +86,9 @@ export function getWatchlistItems(symbols: readonly string[], markets?: readonly
       market: asset.market,
       icon: asset.icon,
       side: active?.side,
-      price: isCrypto ? asset.price : undefined,
-      changeLabel: isCrypto ? asset.changeLabel : undefined,
-      direction: isCrypto ? asset.direction : active?.direction,
+      price: asset.price,
+      changeLabel: asset.changeLabel,
+      direction: asset.direction,
       signalStatus: !isCrypto && active ? `${active.side === 'buy' ? 'Buy' : 'Sell'} · ${active.statusLabel ?? 'Active'}` : undefined,
       sinceEntryLabel: !isCrypto ? active?.sinceEntryLabel : undefined,
       asOf: !isCrypto ? active?.asOf : undefined,

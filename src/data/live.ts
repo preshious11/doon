@@ -17,13 +17,14 @@ function notify() {
 
 export function startLive(list: AssetRow[]) {
   quotes.clear();
+  storedAt.clear();
   list.forEach((asset) => {
     if (asset.latest_prices && asset.latest_prices.price > 0) {
       quotes.set(asset.symbol, {
         price: Number(asset.latest_prices.price),
         change: Number(asset.latest_prices.change_24h_pct ?? 0),
       });
-      storedAt.set(asset.symbol, Date.now());
+      storedAt.set(asset.symbol, asset.latest_prices.fetched_at ? new Date(asset.latest_prices.fetched_at).getTime() : 0);
     }
   });
   notify();
@@ -44,8 +45,8 @@ const storedAt = new Map<string, number>();
 // When a stored price last arrived in this session, so the asset page can say how fresh it is.
 export const storedAtOf = (symbol: string) => storedAt.get(symbol);
 
-export function applyStored(symbol: string, price: number, change: number | null) {
-  storedAt.set(symbol, Date.now());
+export function applyStored(symbol: string, price: number, change: number | null, observedAt?: string | null) {
+  storedAt.set(symbol, observedAt ? new Date(observedAt).getTime() : Date.now());
   if (price > 0) {
     quotes.set(symbol, { price, change: change ?? quotes.get(symbol)?.change ?? 0 });
     notify();

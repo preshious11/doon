@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 
 import { applyStored, startLive, stopLive, touch } from '@/data/live';
-import { listenNotificationTaps, registerPushToken } from '@/lib/notifications';
+import { ensureNotificationChannels, listenNotificationTaps, registerPushToken } from '@/lib/notifications';
 import { supabase } from '@/lib/supabase';
 import { loadCatalogue, store } from '@/data/store';
 import { useAuth } from '@/state/auth-context';
@@ -44,7 +45,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const ready = shownReady(status, signedIn);
   useEffect(() => {
     if (!ready || !session?.user.id) return;
-    registerPushToken(session.user.id);
+    ensureNotificationChannels().then(() => registerPushToken(session.user.id));
     return listenNotificationTaps();
   }, [ready, session?.user.id]);
 
@@ -54,7 +55,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     const refresh = () => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
-        loadCatalogue().then(touch).catch(() => undefined);
+        loadCatalogue().then(() => { startLive(store.get().assets); }).catch(() => undefined);
       }, 500);
     };
     const channel = supabase.channel('catalogue');
@@ -63,14 +64,31 @@ export function DataProvider({ children }: { children: ReactNode }) {
     );
     // Cached prices stored by backend jobs arrive via Supabase Realtime for all asset classes.
     channel.on('postgres_changes', { event: '*', schema: 'public', table: 'latest_prices' }, (payload) => {
-      const row = payload.new as { asset_id?: string; price?: number; change_24h_pct?: number | null };
+      const row = payload.new as { asset_id?: string; price?: number; change_24h_pct?: number | null; fetched_at?: string; is_sample?: boolean };
       if (!row?.asset_id || row.price === undefined) return;
       const asset = store.get().assets.find((entry) => entry.id === row.asset_id);
-      if (asset) applyStored(asset.symbol, Number(row.price), row.change_24h_pct == null ? null : Number(row.change_24h_pct));
+      if (asset) {
+        asset.latest_prices = {
+          price: Number(row.price),
+          change_24h_pct: row.change_24h_pct == null ? asset.latest_prices?.change_24h_pct ?? null : Number(row.change_24h_pct),
+          fetched_at: row.fetched_at ?? asset.latest_prices?.fetched_at ?? null,
+          is_sample: row.is_sample ?? false,
+        };
+        applyStored(asset.symbol, Number(row.price), asset.latest_prices.change_24h_pct, asset.latest_prices.fetched_at);
+      }
     });
-    channel.subscribe();
+    channel.subscribe((status) => {
+      if (status === 'SUBSCRIBED') refresh();
+    });
+    // Reconcile missed updates after suspension or a dropped Realtime connection.
+    const foreground = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refresh();
+    });
+    const reconciliation = setInterval(refresh, 60000);
     return () => {
       if (timer) clearTimeout(timer);
+      clearInterval(reconciliation);
+      foreground.remove();
       supabase.removeChannel(channel);
     };
   }, [ready]);

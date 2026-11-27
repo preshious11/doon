@@ -48,15 +48,6 @@ export const expand = (query: string) => {
 
 export function getAssetCatalog(): SearchAsset[] {
   return store.get().assets.map((asset) => {
-    const isCrypto = asset.asset_class === 'crypto';
-    if (!isCrypto) {
-      return {
-        symbol: asset.symbol,
-        name: asset.name,
-        market: classToKind[asset.asset_class],
-        icon: iconFor(asset),
-      };
-    }
     const { price, change } = quoteOf(asset);
     return {
       symbol: asset.symbol,
@@ -64,7 +55,7 @@ export function getAssetCatalog(): SearchAsset[] {
       market: classToKind[asset.asset_class],
       icon: iconFor(asset),
       price: formatPrice(asset, price),
-      changeLabel: `${change >= 0 ? '+' : '-'}${Math.abs(change).toFixed(2)}%`,
+      changeLabel: price > 0 ? `${change >= 0 ? '+' : '-'}${Math.abs(change).toFixed(2)}%` : undefined,
       direction: change >= 0 ? 'up' : 'down',
     };
   });

@@ -11,7 +11,7 @@ export type AssetRow = {
   currency_symbol: string | null;
   tv_symbol: string | null;
   featured_rank: number | null;
-  quote_provider: 'binance' | 'twelvedata' | null;
+  quote_provider: 'binance' | 'twelvedata' | 'gate' | null;
   quote_symbol: string | null;
   quote_delay_minutes: number;
   kind: 'spot' | 'proxy';

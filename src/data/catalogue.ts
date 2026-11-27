@@ -92,7 +92,7 @@ export function formatPrice(asset: AssetRow, value: number, withSymbol = true): 
 // The live price when the feed has one, otherwise the last stored price.
 export function quoteOf(asset: AssetRow): { price: number; change: number } {
   const live = liveQuote(asset.symbol);
-  return live ?? { price: asset.latest_prices?.price ?? 0, change: asset.latest_prices?.change_24h_pct ?? 0 };
+  return live ?? { price: Number(asset.latest_prices?.price ?? 0), change: Number(asset.latest_prices?.change_24h_pct ?? 0) };
 }
 
 function changeOf(asset: AssetRow): { label: string; direction: Direction } {
@@ -139,33 +139,14 @@ export function sinceEntryOf(row: SignalRow, price: number): { label: string; di
 }
 
 function quote(asset: AssetRow): MarketQuote {
-  if (asset.asset_class === 'crypto') {
-    const change = changeOf(asset);
-    return {
-      symbol: asset.symbol,
-      name: asset.name,
-      market: kindOf[asset.asset_class],
-      price: formatPrice(asset, quoteOf(asset).price),
-      changeLabel: change.label,
-      direction: change.direction,
-    };
-  }
-  const open = openRows().find((s) => s.asset_id === asset.id);
-  if (!open) {
-    return {
-      symbol: asset.symbol,
-      name: asset.name,
-      market: kindOf[asset.asset_class],
-    };
-  }
-  const since = sinceEntryOf(open, quoteOf(asset).price);
+  const change = changeOf(asset);
   return {
     symbol: asset.symbol,
     name: asset.name,
     market: kindOf[asset.asset_class],
-    signalStatus: `${open.direction === 'buy' ? 'Buy' : 'Sell'} · ${signalStatusLabel(open.status)}`,
-    sinceEntryLabel: since?.label,
-    direction: since?.direction,
+    price: formatPrice(asset, quoteOf(asset).price),
+    changeLabel: quoteOf(asset).price > 0 ? change.label : undefined,
+    direction: change.direction,
     asOf: asset.latest_prices?.fetched_at ? ago(asset.latest_prices.fetched_at) : undefined,
   };
 }
@@ -207,9 +188,9 @@ function toSignal(row: SignalRow): Signal | null {
     side: row.direction,
     postedAgo: ago(row.published_at),
     isCrypto,
-    price: isCrypto ? formatPrice(asset, price) : undefined,
-    changeLabel: isCrypto ? change.label : undefined,
-    direction: isCrypto ? change.direction : (since?.direction ?? (row.direction === 'buy' ? 'up' : 'down')),
+    price: formatPrice(asset, price),
+    changeLabel: price > 0 ? change.label : undefined,
+    direction: change.direction,
     statusLabel: signalStatusLabel(row.status),
     sinceEntryLabel: since?.label,
     proxyNote: asset.kind === 'proxy' && asset.proxy_of ? `ETF proxy for ${asset.proxy_of}` : undefined,
@@ -220,7 +201,7 @@ function toSignal(row: SignalRow): Signal | null {
     numbers: { entry: row.entry_price, sl: row.stop_loss, tp1: row.tp1, tp2: row.tp2, tp3: row.tp3 },
     reason: row.reason ?? undefined,
     isSample: row.is_sample,
-    asOf: !isCrypto && asset.latest_prices?.fetched_at ? ago(asset.latest_prices.fetched_at) : undefined,
+    asOf: asset.latest_prices?.fetched_at ? ago(asset.latest_prices.fetched_at) : undefined,
   };
 }
 

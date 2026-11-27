@@ -17,10 +17,8 @@ export function SignalCard({ signal }: { signal: Signal }) {
   const sideDirection = signal.side === 'buy' ? 'up' : 'down';
   const sideColor = signal.side === 'buy' ? 'positive' : 'negative';
   const changeColor = signal.direction === 'up' ? 'positive' : 'negative';
-  const topRight = signal.isCrypto ? (signal.price ?? '—') : (signal.sinceEntryLabel ?? signal.statusLabel ?? 'Active');
-  const subRight = signal.isCrypto
-    ? (signal.changeLabel ?? '')
-    : (signal.asOf ? `${signal.statusLabel ?? 'Active'} · as of ${signal.asOf}` : (signal.statusLabel ?? 'Active'));
+  const topRight = signal.price ?? '\u2014';
+  const subRight = [signal.changeLabel, signal.asOf ? `as of ${signal.asOf}` : null].filter(Boolean).join(' \u00b7 ');
 
   return (
     <PressableFeedback
@@ -48,7 +46,7 @@ export function SignalCard({ signal }: { signal: Signal }) {
           </View>
         </View>
         <View style={styles.priceBlock}>
-          <AppText variant={signal.isCrypto ? 'bodyBold' : 'footnoteBold'} color={signal.isCrypto ? 'textPrimary' : changeColor} tabular>
+          <AppText variant="bodyBold" color="textPrimary" tabular>
             {topRight}
           </AppText>
           <AppText variant="footnoteMedium" color={signal.isCrypto ? changeColor : 'textTertiary'} tabular>

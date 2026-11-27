@@ -89,13 +89,9 @@ function activeDetail(signal: Signal): SignalDetail {
   const hasRealTp1 = store.get().signalEvents.some(
     (ev) => ev.signal_id === signal.id && ev.kind === 'tp1_hit' && !signal.isSample,
   );
-  const headline = signal.isCrypto ? (signal.price ?? '—') : (signal.sinceEntryLabel ?? signal.statusLabel ?? 'Active');
-  const subline = signal.isCrypto
-    ? (signal.changeLabel ?? '')
-    : (signal.asOf ? `${signal.statusLabel ?? 'Active'} · as of ${signal.asOf}` : (signal.statusLabel ?? 'Active'));
-  const sublineTone: SignalDetailTone = signal.isCrypto
-    ? (subline.startsWith('-') ? 'negative' : 'positive')
-    : 'muted';
+  const headline = signal.price ?? '\u2014';
+  const subline = [signal.changeLabel, signal.asOf ? `as of ${signal.asOf}` : null].filter(Boolean).join(' \u00b7 ');
+  const sublineTone: SignalDetailTone = subline.startsWith('-') ? 'negative' : 'positive';
   return {
     id: signal.id,
     status: 'active',
@@ -106,7 +102,7 @@ function activeDetail(signal: Signal): SignalDetail {
     timeframes: TIMEFRAMES,
     metaLabel: `Posted ${signal.postedAgo}`,
     headline,
-    headlineTone: signal.isCrypto ? 'neutral' : (signal.sinceEntryLabel?.startsWith('−') ? 'negative' : 'positive'),
+    headlineTone: 'neutral',
     subline,
     sublineTone,
     chart: signal.numbers ? { symbol: signal.pair, numbers: signal.numbers, formatLabels: labelsOf(values, signal.price) } : undefined,

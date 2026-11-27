@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
 import { router } from 'expo-router';
 import { Platform } from 'react-native';
 
@@ -16,7 +17,34 @@ if (Platform.OS !== 'web') {
   });
 }
 
-export type PermissionState = 'granted' | 'denied' | 'undetermined';
+// Android groups notifications into channels the user can switch on or off. Android 13+ also only shows the
+// permission prompt once a channel exists, so these are created before permission is requested.
+export const CHANNEL_SIGNALS = 'signals';
+export const CHANNEL_ALERTS = 'alerts';
+
+export async function ensureNotificationChannels(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  try {
+    await Notifications.setNotificationChannelAsync('default', {
+      name: 'General',
+      importance: AndroidImportance.DEFAULT,
+    });
+    await Notifications.setNotificationChannelAsync(CHANNEL_SIGNALS, {
+      name: 'Signals',
+      description: 'New signals and target or stop updates for your watchlist',
+      importance: AndroidImportance.HIGH,
+    });
+    await Notifications.setNotificationChannelAsync(CHANNEL_ALERTS, {
+      name: 'Market alerts',
+      description: 'Sharp moves and major economic events',
+      importance: AndroidImportance.HIGH,
+    });
+  } catch {
+    // Channels are best effort; the default channel still receives pushes.
+  }
+}
+
+export type PermissionState ='granted' | 'denied' | 'undetermined';
 
 export async function getNotificationPermission(): Promise<PermissionState> {
   if (Platform.OS === 'web') return 'denied';
@@ -63,6 +91,7 @@ export async function registerPushToken(userId: string): Promise<{ ok: boolean; 
 export async function requestNotificationPermission(userId?: string): Promise<PermissionState> {
   if (Platform.OS === 'web') return 'denied';
   try {
+    await ensureNotificationChannels();
     const { status } = await Notifications.requestPermissionsAsync();
     if (status === 'granted') {
       if (userId) await registerPushToken(userId);
