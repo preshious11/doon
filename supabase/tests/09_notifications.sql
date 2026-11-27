@@ -18,6 +18,9 @@ begin
   values (u1, true, true, true)
   on conflict (user_id) do update set new_signals = true, signal_updates = true, market_alerts = true;
 
+  -- live crypto price sits exactly on the entry
+  update latest_prices set price = 100, fetched_at = now(), is_sample = false where asset_id = a_id;
+
   -- 1. New signal published on watched asset -> queues new_signal push
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, status, is_sample)
   values (a_id, 'buy', '1h', 100, 97, 103, 'active', false) returning id into sig_id;
@@ -25,14 +28,20 @@ begin
   assert (select count(*) from notification_log where user_id = u1 and kind = 'new_signal' and ref_id = sig_id and status = 'pending') = 1,
     'new_signal push must be queued for watched asset';
 
-  assert (select body like 'Entry 100.%Stop 97.%TP1 103.%We will alert you when price reaches the entry.' from notification_log
+  assert (select body like 'Enter now near 100%Stop 97%TP1 103%' from notification_log
           where user_id = u1 and kind = 'new_signal' and ref_id = sig_id limit 1),
-    'new_signal push must carry entry, stop and TP1 and promise an entry alert';
+    'with price in the entry zone the push says Enter now and carries entry, stop and TP1';
 
-  -- 1b. Price reaching the entry queues an "Entry reached" push with the levels
+  -- 1b. Entry events from candles are bookkeeping and never push; a live sighting of price coming back later does
   insert into signal_events (signal_id, kind, price) values (sig_id, 'entry_reached', 100);
+  assert (select count(*) from notification_log where user_id = u1 and ref_id = sig_id and title like 'Entry reached:%') = 0,
+    'a candle-based entry event must not push';
+  insert into signal_events (signal_id, kind, price, note) values (sig_id, 'entry_reached', 100, 'live price');
+  assert (select count(*) from notification_log where user_id = u1 and ref_id = sig_id and title like 'Entry reached:%') = 0,
+    'a live sighting within 10 minutes of publication must not push (the first push already says Enter now)';
+  insert into signal_events (signal_id, kind, price, note, occurred_at) values (sig_id, 'entry_reached', 100, 'live price', now() + interval '30 minutes');
   assert (select count(*) from notification_log where user_id = u1 and ref_id = sig_id and title like 'Entry reached:%') = 1,
-    'entry_reached must queue an Entry reached push for the watcher';
+    'price coming back to the entry later must queue an Entry reached push';
   delete from notification_log where user_id = u1 and title like 'Entry reached:%';
 
   -- 2. TP1 hit -> queues signal_update with "Consider moving your stop to entry."

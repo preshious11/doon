@@ -50,6 +50,31 @@ begin
     insert into signal_events (signal_id, kind, price) values (sid, 'published', 100);
   end loop;
   assert (select count(*) from notification_log where user_id = u1 and title like 'New %') = 2, 'only 2 new-setup pushes are sent per market per day';
-  insert into signal_events (signal_id, kind, price) select ref_id, 'entry_reached', 100 from notification_log where user_id = u1 and title like 'New %' limit 1;
+  insert into signal_events (signal_id, kind, price, note, occurred_at) select ref_id, 'entry_reached', 100, 'live price', now() + interval '30 minutes' from notification_log where user_id = u1 and title like 'New %' limit 1;
   assert (select count(*) from notification_log where user_id = u1 and title like 'Entry reached:%') = 1, 'an entry alert is still sent after the new-setup limit';
+end $$;
+
+-- test: live entry check marks a crypto signal entered only when fresh live price is inside the entry zone
+do $$
+declare a uuid; s_in uuid; s_out uuid; s_stale uuid; n int;
+begin
+  select id into a from assets where symbol = 'DOGE/USDT';
+  update signals set status = 'cancelled', closed_at = now() where asset_id = a and not is_sample and status in ('active', 'tp1_hit', 'tp2_hit');
+  -- risk 3 so 1 ATR is 2 and the zone is 0.25 x 2 = 0.5
+  insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, status, is_sample)
+  values (a, 'buy', '1h', 100, 97, 103, 'active', false) returning id into s_in;
+  update latest_prices set price = 100.4, fetched_at = now(), is_sample = false where asset_id = a;
+  select check_live_entries() into n;
+  assert (select entry_reached_at is not null from signals where id = s_in), 'price inside the zone marks the entry reached';
+  assert (select count(*) from signal_events where signal_id = s_in and kind = 'entry_reached' and note = 'live price') = 1, 'a live entry event is written';
+  update signals set status = 'cancelled', closed_at = now() where id = s_in;
+
+  insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, status, is_sample)
+  values (a, 'buy', '1h', 100, 97, 103, 'active', false) returning id into s_out;
+  update latest_prices set price = 101.5, fetched_at = now() where asset_id = a;
+  perform check_live_entries();
+  assert (select entry_reached_at is null from signals where id = s_out), 'price outside the zone does not mark the entry';
+  update latest_prices set price = 100, fetched_at = now() - interval '1 hour' where asset_id = a;
+  perform check_live_entries();
+  assert (select entry_reached_at is null from signals where id = s_out), 'a stale price is ignored';
 end $$;
