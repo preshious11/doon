@@ -3,6 +3,8 @@ import * as Linking from 'expo-linking';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 
+import { clearNotificationReadState } from '@/data/notification-read-store';
+import { unregisterPushToken } from '@/lib/notifications';
 import { supabase } from '@/lib/supabase';
 
 function getWebBrowser(): typeof import('expo-web-browser') | null {
@@ -40,11 +42,12 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 function friendly(message: string): string {
   const text = message.toLowerCase();
   if (text.includes('provider is not enabled') || text.includes('unsupported provider')) {
-    return 'Google sign-in is not enabled in Supabase yet. Please enable the Google provider in your Supabase Auth dashboard.';
+    return 'Google sign-in is not available right now. Try again later or use your email.';
   }
   if (text.includes('invalid login')) return 'Email or password is incorrect.';
-  if (text.includes('already registered')) return 'An account with this email already exists. Sign in instead.';
-  if (text.includes('password should')) return 'Use a longer password (at least 6 characters).';
+  // One message whether or not the email is already registered, so the form cannot be used to find out who has an account.
+  if (text.includes('already registered')) return 'We could not create that account. Try signing in, or reset your password.';
+  if (text.includes('password should')) return 'Use a stronger password (at least 8 characters).';
   if (text.includes('expired') || text.includes('invalid')) return 'That code is wrong or has expired. Request a new one.';
   if (text.includes('rate limit') || text.includes('seconds')) return 'Too many attempts. Wait a minute and try again.';
   if (text.includes('network') || text.includes('fetch')) return 'No connection. Check your internet and try again.';
@@ -81,15 +84,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const hashError = params.get('error_description') ?? params.get('error');
       if (hashError) return { error: friendly(hashError) };
 
-      const accessToken = params.get('access_token');
-      const refreshToken = params.get('refresh_token');
-      if (accessToken && refreshToken) {
-        const { error } = await supabase.auth.setSession({
-          access_token: accessToken,
-          refresh_token: refreshToken,
-        });
-        return { error: error ? friendly(error.message) : null };
-      }
+      // Tokens in the URL are deliberately not accepted. Sign-in uses PKCE: only a code that matches the verifier saved on
+      // this device is exchanged. Accepting tokens here would let any link or page sign someone into another person's account.
     }
 
     return { error: 'Google did not return an authorization code. Please try again.' };
@@ -200,9 +196,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: null, needsCode: !data.session };
   }, []);
 
+  const signedInUserId = session?.user.id;
   const signOut = useCallback(async () => {
+    // Stop pushes for this account on this device first (it still needs the session to do so), and forget local read state.
+    if (signedInUserId) await unregisterPushToken(signedInUserId).catch(() => undefined);
+    await clearNotificationReadState();
     await supabase.auth.signOut();
-  }, []);
+  }, [signedInUserId]);
 
   const verifyCode = useCallback(async (email: string, code: string, flow: 'signup' | 'reset') => {
     const { error } = await supabase.auth.verifyOtp({ email, token: code, type: flow === 'reset' ? 'recovery' : 'signup' });
@@ -230,7 +230,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const deleteAccount = useCallback(async () => {
     const { error } = await supabase.rpc('delete_my_account');
     if (error) return { error: friendly(error.message) };
-    await supabase.auth.signOut();
+    // The account and its push tokens are already gone on the server; clear this device without calling the server.
+    await clearNotificationReadState();
+    await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
     return { error: null };
   }, []);
 

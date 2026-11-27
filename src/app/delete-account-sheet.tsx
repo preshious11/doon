@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { Alert } from 'react-native';
 
 import { useAuth } from '@/state/auth-context';
 import { SheetButton, SheetFrame } from '@/components/sheet-parts';
@@ -15,7 +16,10 @@ export default function DeleteAccountSheet() {
         icon={require('@/assets/icons/trash.svg')}
         onPress={async () => {
           const { error } = await deleteAccount();
-          if (error) return;
+          if (error) {
+            Alert.alert('Could not delete your account', `${error} Your account was not deleted. Try again in a moment.`);
+            return;
+          }
           router.dismissAll();
           router.replace('/account-deleted');
         }}

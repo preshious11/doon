@@ -1,4 +1,4 @@
-import { Linking, View } from 'react-native';
+import { View } from 'react-native';
 import { useState } from 'react';
 
 import { AppText } from '@/components/app-text';
@@ -7,6 +7,7 @@ import { PressableFeedback } from '@/components/pressable-feedback';
 import type { AssetLink } from '@/data/asset-profiles';
 import { iconSize, radius, spacing, touchTarget } from '@/theme';
 import { createStyles } from '@/theme/theme-context';
+import { openWebUrl } from '@/utils/safe-open';
 
 const COLLAPSED_LINES = 4;
 const COLLAPSED_CHARS = 170;
@@ -49,7 +50,7 @@ export function AssetLinks({ links }: { links: AssetLink[] }) {
           key={link.url}
           accessibilityRole="link"
           accessibilityLabel={`${link.label}, opens in your browser`}
-          onPress={() => Linking.openURL(link.url).catch(() => undefined)}
+          onPress={() => openWebUrl(link.url)}
           style={[styles.linkRow, index > 0 ? styles.linkDivider : null]}>
           <AppText variant="bodyMedium" style={styles.linkLabel} numberOfLines={1}>
             {link.label}

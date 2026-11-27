@@ -22,38 +22,59 @@ function getSecureStore(): typeof import('expo-secure-store') | null {
   }
 }
 
+// The session (with its refresh token) lives in the device's encrypted store. A session can be larger than one secure-store
+// value is meant to hold, so it is split into chunks instead of falling back to plain storage. Plain AsyncStorage is used
+// only on a build that has no secure-store native module at all (an old development build).
+const CHUNK = 1800;
+
 const authStorage = {
   getItem: async (storageKey: string): Promise<string | null> => {
     if (isServer) return null;
     const secure = getSecureStore();
-    if (secure) {
-      try {
-        const value = await secure.getItemAsync(storageKey);
-        if (value !== null) return value;
-      } catch {
-        // Fall through to AsyncStorage if SecureStore is unavailable on this binary.
+    if (!secure) return AsyncStorage.getItem(storageKey);
+    try {
+      const count = Number((await secure.getItemAsync(`${storageKey}.n`)) ?? '0');
+      if (count > 0) {
+        const parts: string[] = [];
+        for (let i = 0; i < count; i += 1) {
+          const part = await secure.getItemAsync(`${storageKey}.${i}`);
+          if (part === null) return null;
+          parts.push(part);
+        }
+        return parts.join('');
       }
+      // A session saved by an older version of the app, as a single value.
+      const legacy = await secure.getItemAsync(storageKey);
+      if (legacy !== null) return legacy;
+    } catch {
+      return null;
     }
+    // A session an older build kept in plain storage: hand it over once, then it is moved into the encrypted store.
     return AsyncStorage.getItem(storageKey);
   },
   setItem: async (storageKey: string, value: string): Promise<void> => {
     if (isServer) return;
     const secure = getSecureStore();
-    if (secure) {
-      try {
-        await secure.setItemAsync(storageKey, value);
-        await AsyncStorage.removeItem(storageKey).catch(() => undefined);
-        return;
-      } catch {
-        // Fall back to AsyncStorage if value exceeds SecureStore limit or module is unavailable.
-      }
+    if (!secure) {
+      await AsyncStorage.setItem(storageKey, value);
+      return;
     }
-    await AsyncStorage.setItem(storageKey, value);
+    const parts: string[] = [];
+    for (let i = 0; i < value.length; i += CHUNK) parts.push(value.slice(i, i + CHUNK));
+    const previous = Number((await secure.getItemAsync(`${storageKey}.n`).catch(() => null)) ?? '0');
+    for (let i = 0; i < parts.length; i += 1) await secure.setItemAsync(`${storageKey}.${i}`, parts[i]);
+    await secure.setItemAsync(`${storageKey}.n`, String(parts.length));
+    for (let i = parts.length; i < previous; i += 1) await secure.deleteItemAsync(`${storageKey}.${i}`).catch(() => undefined);
+    await secure.deleteItemAsync(storageKey).catch(() => undefined);
+    await AsyncStorage.removeItem(storageKey).catch(() => undefined);
   },
   removeItem: async (storageKey: string): Promise<void> => {
     if (isServer) return;
     const secure = getSecureStore();
     if (secure) {
+      const count = Number((await secure.getItemAsync(`${storageKey}.n`).catch(() => null)) ?? '0');
+      for (let i = 0; i < count; i += 1) await secure.deleteItemAsync(`${storageKey}.${i}`).catch(() => undefined);
+      await secure.deleteItemAsync(`${storageKey}.n`).catch(() => undefined);
       await secure.deleteItemAsync(storageKey).catch(() => undefined);
     }
     await AsyncStorage.removeItem(storageKey);

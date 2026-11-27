@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Linking, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { ArticleActionBar } from '@/components/article-action-bar';
@@ -9,6 +9,7 @@ import { Screen } from '@/components/screen';
 import { StateMessage } from '@/components/state-message';
 import { getLessonArticle } from '@/data/articles';
 import { spacing } from '@/theme';
+import { openWebUrl } from '@/utils/safe-open';
 
 export default function LearnArticleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -34,7 +35,7 @@ export default function LearnArticleScreen() {
           <ArticleActionBar
             label={`Read the full lesson on ${lesson.source}`}
             icon={require('@/assets/icons/arrow-up-right.svg')}
-            onPress={() => Linking.openURL(body.sourceUrl as string).catch(() => undefined)}
+            onPress={() => openWebUrl(body.sourceUrl)}
           />
         ) : next ? (
           <ArticleActionBar

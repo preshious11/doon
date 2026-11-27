@@ -61,3 +61,10 @@ function subscribe(listener: () => void) {
 export function useNotificationReadState(): ReadState {
   return useSyncExternalStore(subscribe, () => state);
 }
+
+// Forget which notifications were read, so the next person to sign in on this device starts clean.
+export async function clearNotificationReadState(): Promise<void> {
+  state = { readIds: [], readBefore: 0 };
+  emit();
+  await AsyncStorage.removeItem(STORAGE_KEY).catch(() => undefined);
+}

@@ -7,13 +7,14 @@ import { PressableFeedback } from '@/components/pressable-feedback';
 import type { SignalPlatform } from '@/data/signal-detail-types';
 import { iconSize, radius, spacing, touchTarget } from '@/theme';
 import { createStyles } from '@/theme/theme-context';
+import { isSafeAppUrl, openWebUrl } from '@/utils/safe-open';
 
 export async function openPlatform(platform: SignalPlatform) {
   try {
-    if (!platform.appUrl) throw new Error('no app link');
+    if (!isSafeAppUrl(platform.appUrl)) throw new Error('no usable app link');
     await Linking.openURL(platform.appUrl);
   } catch {
-    Linking.openURL(platform.url).catch(() => undefined);
+    await openWebUrl(platform.url);
   }
 }
 

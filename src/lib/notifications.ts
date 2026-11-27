@@ -103,15 +103,39 @@ export async function requestNotificationPermission(userId?: string): Promise<Pe
   }
 }
 
+// Remove this device's push token for the account that is signing out, so the next person on the device does not
+// receive that account's signals and alerts.
+export async function unregisterPushToken(userId: string): Promise<void> {
+  if (Platform.OS === 'web') return;
+  const { status } = await Notifications.getPermissionsAsync();
+  if (status !== 'granted') return;
+  const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
+  const { data: token } = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
+  if (!token) return;
+  await supabase.from('push_tokens').delete().eq('user_id', userId).eq('token', token);
+}
+
+// A push can only open these screens, and only with plain string parameters. Anything else goes to the notifications list.
+const PUSH_ROUTES = new Set(['/signal/[id]', '/news/[id]', '/asset/[symbol]', '/notifications']);
+
 export function listenNotificationTaps(): () => void {
   if (Platform.OS === 'web') return () => undefined;
   const sub = Notifications.addNotificationResponseReceivedListener((response) => {
     const data = response.notification.request.content.data as
-      | { pathname?: string; params?: Record<string, string> }
+      | { pathname?: unknown; params?: unknown }
       | undefined;
-    if (!data?.pathname) return;
+    if (typeof data?.pathname !== 'string') return;
+    if (!PUSH_ROUTES.has(data.pathname)) {
+      router.navigate('/notifications');
+      return;
+    }
+    const raw = data.params && typeof data.params === 'object' ? (data.params as Record<string, unknown>) : {};
+    const params: Record<string, string> = {};
+    for (const [key, value] of Object.entries(raw)) {
+      if (typeof value === 'string' && value.length <= 80) params[key] = value;
+    }
     try {
-      router.push({ pathname: data.pathname as never, params: data.params });
+      router.push({ pathname: data.pathname as never, params });
     } catch {
       router.navigate('/notifications');
     }

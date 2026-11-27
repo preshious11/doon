@@ -7,3 +7,9 @@ node_modules/
 __pycache__/
 *.md
 .env*.local
+
+# Never upload local secrets to cloud builds (the Firebase file comes from an EAS secret)
+.env
+.env.*
+google-services.json
+*-firebase-adminsdk-*.json

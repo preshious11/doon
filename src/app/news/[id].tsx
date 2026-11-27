@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { Linking, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { ArticleActionBar } from '@/components/article-action-bar';
 import { ArticleHeader } from '@/components/article-header';
@@ -10,6 +10,7 @@ import { Screen } from '@/components/screen';
 import { StateMessage } from '@/components/state-message';
 import { getNewsArticle } from '@/data/articles';
 import { spacing } from '@/theme';
+import { openWebUrl } from '@/utils/safe-open';
 
 export default function NewsArticleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -34,7 +35,7 @@ export default function NewsArticleScreen() {
         <ArticleActionBar
           label={`Read on ${item.source}`}
           icon={require('@/assets/icons/arrow-up-right.svg')}
-          onPress={() => Linking.openURL(body.sourceUrl).catch(() => undefined)}
+          onPress={() => openWebUrl(body.sourceUrl)}
         />
       }>
       <View style={styles.stack}>
