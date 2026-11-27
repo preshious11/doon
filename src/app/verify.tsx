@@ -1,7 +1,7 @@
 import { spacing } from '@/theme';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Keyboard, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
@@ -36,6 +36,7 @@ export default function VerifyScreen() {
     if (flow === 'reset') {
       router.replace('/reset-password');
     } else {
+      Keyboard.dismiss();
       router.push('/account-verified');
     }
   };

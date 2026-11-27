@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Keyboard, Platform, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
@@ -48,6 +48,7 @@ export default function SignUpScreen() {
     if (result.needsCode) {
       router.push({ pathname: '/verify', params: { email: email.trim(), flow: 'signup' } });
     } else {
+      Keyboard.dismiss();
       router.push('/account-verified');
     }
   };
