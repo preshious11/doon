@@ -94,3 +94,24 @@ begin
   assert not passes_confirmation('breakout', 'buy', h, l, c, v), 'with no volume, an ordinary bar is rejected';
   assert not passes_confirmation('breakout', 'sell', h, l, c, v), 'against the trend is rejected with or without volume';
 end $$;
+
+-- test: gate_check names the failed rule, and the weekly gate report stores a replay that is closed to the app
+do $$
+declare h numeric[]; l numeric[]; c numeric[]; v numeric[]; i int; px numeric; before_n int; n int;
+begin
+  assert gate_check('ema_cross', 'buy', h, l, c, v) = 'under 205 bars of history', 'too little history is named';
+  for i in 1..230 loop
+    px := 100 + i * 0.5;
+    h := h || (px + 0.4); l := l || (px - 0.4); c := c || px; v := v || 10::numeric;
+  end loop;
+  assert gate_check('ema_cross', 'sell', h, l, c, v) = 'against the 200-period trend', 'a counter-trend sell is named';
+  assert gate_check('ema_cross', 'buy', h, l, c, v) is null, 'a with-trend buy passes';
+  assert (gate_check('breakout', 'buy', h, l, c, v)) = 'breakout volume under 1.5x average', 'a flat-volume breakout is named';
+
+  select count(*) into before_n from signal_gate_reports;
+  select gate_replay_report() into n;
+  assert n = 2, 'two report rows (last 7 days and all time) are written';
+  assert (select count(*) from signal_gate_reports) = before_n + 2, 'rows are stored';
+  assert (select passed + failed = total from signal_gate_reports where scope = 'all_time' order by created_at desc limit 1), 'pass plus fail equals total';
+  assert not has_table_privilege('authenticated', 'signal_gate_reports', 'select'), 'signed-in users must not read the gate reports';
+end $$;
