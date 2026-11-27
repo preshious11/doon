@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
@@ -12,17 +12,23 @@ export function SocialButtons() {
   const styles = useStyles();
   const { session, signInWithGoogle } = useAuth();
   const [loading, setLoading] = useState(false);
+  const starting = useRef(false);
 
   useEffect(() => {
     if (session) router.replace('/');
   }, [session]);
 
   const handleGoogle = async () => {
+    // A second tap before the first has started would open a second sign-in window.
+    if (starting.current) return;
+    starting.current = true;
     setLoading(true);
-    const { error } = await signInWithGoogle();
-    setLoading(false);
-    if (error) {
-      Alert.alert('Google Sign-In', error);
+    try {
+      const { error } = await signInWithGoogle();
+      if (error) Alert.alert('Google Sign-In', error);
+    } finally {
+      starting.current = false;
+      setLoading(false);
     }
   };
 

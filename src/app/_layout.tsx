@@ -18,6 +18,7 @@ import { DataProvider, useData } from '@/state/data-context';
 import { SetupProvider } from '@/state/setup-context';
 import { sheetRadius } from '@/theme';
 import { AppThemeProvider, useColors, useScheme } from '@/theme/theme-context';
+import '@/utils/navigation-guard';
 
 SplashScreen.preventAutoHideAsync();
 
