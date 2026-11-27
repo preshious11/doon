@@ -7,17 +7,30 @@ import { StateMessage } from '@/components/state-message';
 import { spacing } from '@/theme';
 import { createStyles, useColors, useScheme } from '@/theme/theme-context';
 
-const hosts = ['tradingview.com', 'tradingview-widget.com'];
+const hosts = ['tradingview.com', 'tradingview-widget.com', 's3.tradingview.com'];
+
+function isAllowedChartUrl(url: string): boolean {
+  if (url === 'about:blank') return true;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:') return false;
+    return hosts.some((h) => parsed.hostname === h || parsed.hostname.endsWith(`.${h}`));
+  } catch {
+    return false;
+  }
+}
 // If the widget has not reported ready by then, the connection is too poor to wait on.
 const GIVE_UP_MS = 45000;
 // The widget draws itself a few seconds after its page loads. It does not always say when, so assume ready by then.
 const DRAW_MS = 6000;
 
 function widgetHtml(symbol: string, interval: string, theme: 'light' | 'dark', background: string, grid: string, fullscreen: boolean) {
+  const safeSymbol = symbol.replace(/[^A-Za-z0-9:._/-]/g, '');
+  const safeInterval = interval.replace(/[^A-Za-z0-9]/g, '');
   const config = JSON.stringify({
     autosize: true,
-    symbol,
-    interval,
+    symbol: safeSymbol,
+    interval: safeInterval,
     timezone: 'Etc/UTC',
     theme,
     style: '1',
@@ -97,9 +110,12 @@ export function TradingViewChart({ symbol, interval, fullscreen = false }: Tradi
         key={`${attempt}-${scheme}-${interval}`}
         source={{ html, baseUrl: 'https://www.tradingview.com' }}
         style={[styles.fill, { backgroundColor: background }]}
-        originWhitelist={['*']}
+        originWhitelist={['https://*', 'about:blank']}
         javaScriptEnabled
         domStorageEnabled
+        allowFileAccess={false}
+        allowUniversalAccessFromFileURLs={false}
+        geolocationEnabled={false}
         textZoom={100}
         scrollEnabled={false}
         nestedScrollEnabled
@@ -109,9 +125,7 @@ export function TradingViewChart({ symbol, interval, fullscreen = false }: Tradi
         onMessage={(event) => event.nativeEvent.data === 'ready' && setLoaded(true)}
         onError={() => setFailed(true)}
         onHttpError={() => setFailed(true)}
-        onShouldStartLoadWithRequest={(request) =>
-          request.url === 'about:blank' || hosts.some((host) => request.url.includes(host))
-        }
+        onShouldStartLoadWithRequest={(request) => isAllowedChartUrl(request.url)}
       />
       {loaded ? null : (
         <View style={styles.loading} pointerEvents="none">

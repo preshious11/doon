@@ -1,3 +1,4 @@
+import { classOf } from '@/data/catalogue';
 import { logoPlates } from '@/data/logo-plates';
 import { logos } from '@/data/logos';
 import { store } from '@/data/store';
@@ -31,10 +32,11 @@ export function getPlatformOptions(): { id: PlatformId; label: string; logo: num
 }
 
 // The assets shown first when building a watchlist: the featured ones from the catalogue.
-export function getPopularAssets(): string[] {
+export function getPopularAssets(markets?: readonly MarketId[]): string[] {
+  const classes = markets?.map((market) => classOf[market]);
   return store
     .get()
-    .assets.filter((asset) => asset.featured_rank !== null)
+    .assets.filter((asset) => asset.featured_rank !== null && (classes === undefined || classes.includes(asset.asset_class)))
     .sort((a, b) => (a.featured_rank ?? 0) - (b.featured_rank ?? 0))
     .map((asset) => asset.symbol);
 }

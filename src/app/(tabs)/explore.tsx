@@ -1,3 +1,4 @@
+import { useSetup } from '@/state/setup-context';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -21,6 +22,7 @@ const sections: readonly { id: Section; label: string }[] = [
 
 export default function ExploreScreen() {
   useLive();
+  const { markets: userMarkets } = useSetup();
   const [section, setSection] = useState<Section>('news');
   const refreshControl = useRefresh();
 
@@ -49,11 +51,11 @@ export default function ExploreScreen() {
       </View>
       {section === 'news' ? (
         <View style={styles.list}>
-          <NewsCard items={getMarketNews()} />
+          <NewsCard items={getMarketNews(userMarkets)} />
         </View>
       ) : (
         <View style={styles.list}>
-          {getLessons().map((lesson) => (
+          {getLessons(userMarkets).map((lesson) => (
             <LessonCard key={lesson.id} lesson={lesson} full />
           ))}
         </View>

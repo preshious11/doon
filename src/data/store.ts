@@ -45,6 +45,7 @@ export type SignalRow = {
   published_at: string;
   closed_at: string | null;
   result_r: number | null;
+  result_pct?: number | null;
   highest_tp?: number;
   is_sample: boolean;
 };
@@ -146,8 +147,8 @@ export async function loadCatalogue(): Promise<void> {
   const [assets, platforms, signals, signalEvents, stats, news, alerts, lessons, levels] = await Promise.all([
     supabase.from('assets').select('*, latest_prices(price, change_24h_pct, is_sample, fetched_at)').eq('is_active', true).order('symbol'),
     supabase.from('platforms').select('id, name, slug, logo_url, url, app_url, markets').eq('is_active', true).order('sort_order').order('name'),
-    supabase.from('signals').select('*').order('published_at', { ascending: false }),
-    supabase.from('signal_events').select('*').order('occurred_at', { ascending: false }).limit(50),
+    supabase.from('signals').select('*').order('published_at', { ascending: false }).limit(200),
+    supabase.from('signal_events').select('*').order('occurred_at', { ascending: false }).limit(100),
     supabase.from('signal_stats').select('*'),
     supabase.from('news_articles').select('*, news_article_assets(asset_id)').order('published_at', { ascending: false }).limit(80),
     supabase.from('market_alerts').select('*').order('created_at', { ascending: false }).limit(5),

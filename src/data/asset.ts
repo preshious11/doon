@@ -2,6 +2,7 @@ import { ago, assetBySymbol, getSignals, newsForAsset } from './catalogue';
 import { storedAtOf } from './live';
 import type { AssetRow } from './store';
 import { getAssetProfile, hasAssetProfile, type AssetLink, type AssetStat } from './asset-profiles';
+import { includesMarket } from './market-scope';
 import { getAssetCatalog, marketLabels } from './search';
 import type { Direction, MarketKind, NewsItem, PairIconSpec, Signal, WatchlistItem } from './types';
 
@@ -72,13 +73,14 @@ export function getAssetDetail(symbol: string): AssetDetail | null {
   };
 }
 
-export function getWatchlistItems(symbols: readonly string[]): WatchlistItem[] {
+// Pass the person's markets to keep the list to what they trade; global search and asset pages leave it out.
+export function getWatchlistItems(symbols: readonly string[], markets?: readonly MarketKind[]): WatchlistItem[] {
   const catalog = getAssetCatalog();
   const signals = getSignals();
   const items: WatchlistItem[] = [];
   symbols.forEach((symbol) => {
     const asset = catalog.find((entry) => entry.symbol === symbol);
-    if (!asset) return;
+    if (!asset || !includesMarket(markets, asset.market)) return;
     const active = signals.find((signal) => signal.pair === symbol);
     const isCrypto = asset.market === 'crypto';
     items.push({

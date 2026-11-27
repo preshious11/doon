@@ -1,26 +1,47 @@
+import { useSetup } from '@/state/setup-context';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { BackButton } from '@/components/back-button';
 import { NotificationEmpty } from '@/components/notification-empty';
 import { NotificationRow } from '@/components/notification-row';
+import { PressableFeedback } from '@/components/pressable-feedback';
 import { Screen } from '@/components/screen';
+import { useLive } from '@/data/live';
+import { markAllNotificationsRead, useNotificationReadState } from '@/data/notification-read-store';
 import { getNotificationGroups } from '@/data/notifications';
 import { spacing } from '@/theme';
-import { useLive } from '@/data/live';
 
 export default function NotificationsScreen() {
-  'use no memo'; // prices move every second; the compiler must not cache what this screen reads
+  'use no memo'; // prices and notification read state update dynamically
   useLive();
-  const groups = getNotificationGroups();
+  useNotificationReadState();
+  const { watchlist, markets } = useSetup();
+  const groups = getNotificationGroups(watchlist, markets);
+  const allItems = groups.flatMap((group) => group.items);
+  const hasUnread = allItems.some((item) => item.unread);
+  const latestAt = allItems.reduce((max, item) => Math.max(max, item.at), 0);
 
   return (
     <Screen scroll topOffset={spacing.lg}>
       <View style={styles.header}>
         <BackButton />
-        <AppText variant="title" accessibilityRole="header">
-          Notifications
-        </AppText>
+        <View style={styles.titleRow}>
+          <AppText variant="title" accessibilityRole="header">
+            Notifications
+          </AppText>
+          {hasUnread ? (
+            <PressableFeedback
+              accessibilityRole="button"
+              accessibilityLabel="Mark all notifications as read"
+              onPress={() => markAllNotificationsRead(latestAt)}
+              style={styles.markAll}>
+              <AppText variant="subheadMedium" color="link">
+                Mark all as read
+              </AppText>
+            </PressableFeedback>
+          ) : null}
+        </View>
       </View>
       {groups.length === 0 ? (
         <NotificationEmpty />
@@ -46,6 +67,13 @@ export default function NotificationsScreen() {
 
 const styles = StyleSheet.create({
   header: { gap: spacing.md },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  markAll: { paddingVertical: spacing.xs },
   groups: { marginTop: spacing.xl, gap: spacing.xl },
   group: { gap: spacing.sm },
   list: { gap: spacing.md },

@@ -69,12 +69,43 @@ export default function SignalDetailScreen() {
           </View>
         ) : null}
 
-        {chartAsset?.tv_symbol ? <AssetChart key={detail.id} symbol={chartAsset.tv_symbol} name={chartAsset.name} label={detail.pair} /> : null}
+        {chartAsset?.tv_symbol ? (
+          <AssetChart key={detail.id} symbol={chartAsset.tv_symbol} name={chartAsset.name} label={detail.pair} />
+        ) : (
+          <View style={styles.why} accessible accessibilityLabel={`The price chart for ${detail.pair} is not available`}>
+            <AppText variant="subhead" color="textSecondary">
+              The price chart for this asset is not available right now. The levels below still apply.
+            </AppText>
+          </View>
+        )}
 
         <View style={styles.section}>
           <SectionHeader title="Levels" />
           <SignalDetailLevels detail={detail} />
         </View>
+
+        {detail.status === 'closed' && detail.closeSummary ? (
+          <View style={styles.section}>
+            <SectionHeader title="How it closed" />
+            <View style={styles.why}>
+              <AppText variant="subhead" color="textSecondary">
+                {detail.closeSummary}
+              </AppText>
+              {detail.timeline && detail.timeline.length > 0
+                ? detail.timeline.map((step) => (
+                    <View key={`${step.label}-${step.when}`} style={styles.step}>
+                      <AppText variant="footnote" color="textPrimary">
+                        {step.label}
+                      </AppText>
+                      <AppText variant="footnote" color="textTertiary">
+                        {step.when}
+                      </AppText>
+                    </View>
+                  ))
+                : null}
+            </View>
+          </View>
+        ) : null}
 
         <View style={styles.section}>
           <SectionHeader title="Why this signal" />
@@ -108,6 +139,7 @@ const useStyles = createStyles((colors) => ({
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   section: { gap: spacing.md },
   why: { backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.lg, gap: spacing.md },
+  step: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md },
   chip: { alignSelf: 'flex-start' },
   news: { gap: spacing.md },
 }));

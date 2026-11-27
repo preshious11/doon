@@ -83,7 +83,7 @@ begin
   if not market_open_at('stock', 'spot', now()) then assert why = 'market is closed', 'expected market closed, got ' || coalesce(why, 'pass'); end if;
 end $$;
 
--- test: an existing active signal blocks a new one in either direction; cooldown and the overall cap also block
+-- test: an existing active signal on the same asset and timeframe blocks a new one in either direction; cooldown and the overall cap also block
 do $$
 declare a uuid; c uuid; t timestamptz := date_trunc('hour', now()) - interval '1 hour'; why text; src uuid;
 begin
@@ -94,12 +94,12 @@ begin
   delete from signal_candidates where asset_id = a;
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char(t at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, status, is_sample, published_at)
-  values (a, 'sell', '4h', 100, 103, 97, 'active', false, now());
+  values (a, 'sell', '1h', 100, 103, 97, 'active', false, now());
   insert into signal_candidates (asset_id, direction, entry_price, stop_loss, tp1, tp2, tp3, timeframe, rule, candle_open_time, atr, source_ref)
   values (a, 'buy', 100, 97, 103, 106, 109, '1h', 'ema_cross', t, 2, 'x') returning id into c;
-  assert vet_candidate(c) like 'an active signal already exists%', 'opposite active signal';
+  assert vet_candidate(c) like 'an active signal already exists on this asset and timeframe%', 'opposite active signal: ' || coalesce(vet_candidate(c), 'pass');
   update signals set status = 'stopped', closed_at = now() where asset_id = a and not is_sample;
-  assert vet_candidate(c) = 'asset is in its cooldown period', 'cooldown: ' || coalesce(vet_candidate(c), 'pass');
+  assert vet_candidate(c) like 'asset is in its cooldown period%', 'cooldown: ' || coalesce(vet_candidate(c), 'pass');
   update signals set published_at = now() - interval '2 days' where asset_id = a and not is_sample;
   assert vet_candidate(c) is null, 'passes after the cooldown: ' || coalesce(vet_candidate(c), '');
   update vetting_settings set value = '0' where key = 'max_active_signals';
@@ -191,7 +191,7 @@ begin
   assert (select rejection_reason like 'not published: approved too late%' from signal_candidates where id = c), 'reason recorded';
 end $$;
 
--- test: correlation caps: max 2 active per asset class + direction, max 1 published per class per hour
+-- test: correlation caps still work when they are set (they are deliberately loose in production)
 do $$
 declare a1 uuid; a2 uuid; a3 uuid; c uuid; t timestamptz := date_trunc('hour', now()) - interval '1 hour'; why text;
 begin
@@ -200,6 +200,8 @@ begin
   select id into a3 from assets where symbol = 'DOGE/USDT';
   update assets set is_stale = false where id in (a1, a2, a3);
   update signals set status = 'stopped', closed_at = now(), published_at = now() - interval '2 days' where not is_sample;
+  update vetting_settings set value = '1' where key = 'max_published_per_class_hour';
+  update vetting_settings set value = '2' where key = 'max_active_per_class_dir';
   delete from candles where asset_id = a3 and timeframe = '1h';
   delete from signal_candidates where asset_id = a3;
   perform upsert_candles(a3, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char(t at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));

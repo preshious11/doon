@@ -18,13 +18,14 @@ import { spacing } from '@/theme';
 import { useLive } from '@/data/live';
 import { useRefresh } from '@/hooks/use-refresh';
 
-type Filter = 'all' | Exclude<MarketKind, 'indices'>;
+type Filter = 'all' | MarketKind;
 
 const filters: readonly { id: Filter; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'crypto', label: 'Crypto' },
   { id: 'forex', label: 'Forex' },
   { id: 'stocks', label: 'Stocks' },
+  { id: 'indices', label: 'Indices' },
   { id: 'commodities', label: 'Commodities' },
 ];
 
@@ -36,8 +37,9 @@ export default function SignalsScreen() {
   const { markets: userMarkets, watchlist } = useSetup();
   const alert = getMarketAlert(userMarkets, watchlist);
   const [sort] = useSignalsSort();
-  const signals = sortSignals(getSignals(filter === 'all' ? undefined : filter), sort);
-  const noneAtAll = signals.length === 0 && filter === 'all';
+  const selectedFilter = filter === 'all' || userMarkets.includes(filter) ? filter : 'all';
+  const signals = sortSignals(getSignals(selectedFilter === 'all' ? undefined : selectedFilter, userMarkets), sort);
+  const noneAtAll = signals.length === 0 && selectedFilter === 'all';
 
   return (
     <Screen scroll tabBarClearance topOffset={spacing.sm} refreshControl={refreshControl}>
@@ -70,7 +72,7 @@ export default function SignalsScreen() {
           ) : null}
 
           <View style={styles.pills}>
-            <FilterPills options={filters} selected={filter} onSelect={setFilter} />
+            <FilterPills options={filters.filter((item) => item.id === 'all' || userMarkets.includes(item.id))} selected={selectedFilter} onSelect={setFilter} />
           </View>
 
           <AppText variant="headlineMedium" accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.count}>
@@ -86,7 +88,7 @@ export default function SignalsScreen() {
             icon={require('@/assets/icons/empty-pulse.svg')}
             title="No signals match"
             body="Try a different market, or check back soon. New vetted signals appear here as soon as they are live."
-            actionLabel="Show all markets"
+            actionLabel="Show selected markets"
             onAction={() => setFilter('all')}
           />
         </View>

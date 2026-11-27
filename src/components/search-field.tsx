@@ -1,8 +1,10 @@
 import { Platform, TextInput, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
+import { PressableFeedback } from '@/components/pressable-feedback';
 import { minTouchTarget, radius, spacing, typography, iconSize } from '@/theme';
 import { createStyles, useColors } from '@/theme/theme-context';
+import { hitSlopFor } from '@/utils/hit-slop';
 
 type SearchFieldProps = {
   placeholder: string;
@@ -28,6 +30,18 @@ export function SearchField({ placeholder, value, onChangeText }: SearchFieldPro
         returnKeyType="search"
         style={styles.input}
       />
+      {value.length > 0 ? (
+        <PressableFeedback
+          accessibilityRole="button"
+          accessibilityLabel="Clear search"
+          onPress={() => onChangeText('')}
+          hitSlop={hitSlopFor(iconSize.md)}
+          style={styles.clearBtn}>
+          <View style={styles.clearDisc}>
+            <Icon source={require('@/assets/icons/cancel-x.svg')} size={iconSize.xs} color="onDestructive" />
+          </View>
+        </PressableFeedback>
+      ) : null}
     </View>
   );
 }
@@ -46,9 +60,23 @@ const useStyles = createStyles((colors) => ({
     borderColor: colors.fieldBorder,
   },
   input: {
-    ...typography.footnote,
+    ...typography.body,
     flex: 1,
     color: colors.textPrimary,
-    paddingVertical: spacing.sm,
+    paddingVertical: Platform.select({ ios: spacing.sm, android: spacing.xs }),
+    paddingHorizontal: 0,
+  },
+  clearBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.xs,
+  },
+  clearDisc: {
+    width: iconSize.md,
+    height: iconSize.md,
+    borderRadius: radius.pill,
+    backgroundColor: colors.negative,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 }));

@@ -14,15 +14,21 @@ export function SignalDetailActions({ detail }: { detail: SignalDetail }) {
   const styles = useStyles();
   const colors = useColors();
   const closed = detail.status === 'closed';
+  // Once a target has been hit the entry is gone, so a still-open signal offers no trade link either.
+  const tradeable = !closed && detail.entryOpen;
   const platform = detail.primaryPlatform;
 
   return (
     <View style={styles.wrap}>
       <AppText variant="caption" color="textSecondary" style={styles.note}>
-        {closed ? 'This signal is closed. Not financial advice.' : 'Not financial advice. Trading carries risk.'}
+        {closed
+          ? 'This signal is closed. Not financial advice.'
+          : tradeable
+            ? 'Not financial advice. Trading carries risk.'
+            : 'A target has been hit, so this entry is no longer open. Not financial advice.'}
       </AppText>
       <View style={styles.row}>
-        {closed ? (
+        {!tradeable ? (
           <PressableFeedback
             accessibilityRole="button"
             accessibilityLabel="See active signals"

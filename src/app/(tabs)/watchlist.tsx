@@ -17,14 +17,14 @@ import { useLive } from '@/data/live';
 export default function WatchlistScreen() {
   'use no memo'; // prices move every second; the compiler must not cache what this screen reads
   useLive();
-  const { watchlist, toggleWatch } = useSetup();
+  const { watchlist, markets, toggleWatch } = useSetup();
   const [order, setOrder] = useWatchOrder();
   const [editing, setEditing] = useState(false);
   const rank = (symbol: string) => {
     const position = order.indexOf(symbol);
     return position === -1 ? order.length : position;
   };
-  const items = getWatchlistItems(watchlist).sort((a, b) => rank(a.symbol) - rank(b.symbol));
+  const items = getWatchlistItems(watchlist, markets).sort((a, b) => rank(a.symbol) - rank(b.symbol));
   const openAdd = () => router.push('/add-watchlist');
 
   const moveUp = (symbol: string) => {

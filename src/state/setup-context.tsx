@@ -92,6 +92,8 @@ export function SetupProvider({ children }: { children: ReactNode }) {
         prefs.platformSlugs = saved.platforms;
         prefs.levelLabel = store.get().levels.find((level) => level.id === saved.experience)?.label ?? '';
         prefs.levelId = saved.experience ?? '';
+        prefs.joinedAt = session?.user.created_at ?? '';
+        prefs.markets = saved.markets;
         setState((s) => ({
           ...s,
           email: session?.user.email ?? s.email,
@@ -109,7 +111,7 @@ export function SetupProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [userId, status, refreshVersion, session?.user.email]);
+  }, [userId, status, refreshVersion, session?.user.email, session?.user.created_at]);
 
   const setHapticsOn = useCallback((hapticsOn: boolean) => {
     setHapticsEnabled(hapticsOn);

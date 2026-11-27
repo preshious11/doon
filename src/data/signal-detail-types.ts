@@ -43,6 +43,11 @@ export type SignalDetail = {
   rationale: string;
   proxyNote?: string;
   stopMoveNote?: string;
+  // False once a target has been hit: the entry is no longer open, so there is nothing to trade on.
+  entryOpen: boolean;
+  // For a closed signal: how it ended, in words, and the steps it went through.
+  closeSummary?: string;
+  timeline?: { label: string; when: string }[];
   news: NewsItem[];
   primaryPlatform: SignalPlatform;
   otherPlatforms: SignalPlatform[];

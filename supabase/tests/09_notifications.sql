@@ -4,6 +4,7 @@ declare
   u1 uuid; u2 uuid; a_id uuid; sig_id uuid; cnt int;
 begin
   select id into a_id from assets where symbol = 'DOGE/USDT';
+  update signals set status = 'cancelled', closed_at = now() where asset_id = a_id and not is_sample and status in ('active', 'tp1_hit', 'tp2_hit');
   select id into u1 from auth.users order by created_at limit 1;
   if u1 is null then return; end if;
 
@@ -11,6 +12,8 @@ begin
   delete from notification_log where user_id = u1;
   delete from watchlist_items where user_id = u1;
   insert into watchlist_items (user_id, asset_id) values (u1, a_id);
+  insert into user_markets (user_id, asset_class) values (u1, 'crypto')
+  on conflict (user_id, asset_class) do nothing;
   insert into notification_settings (user_id, new_signals, signal_updates, market_alerts)
   values (u1, true, true, true)
   on conflict (user_id) do update set new_signals = true, signal_updates = true, market_alerts = true;
@@ -40,4 +43,11 @@ begin
   insert into signal_events (signal_id, kind, price) values (sig_id, 'tp3_hit', 109);
   select count(*) into cnt from notification_log where user_id = u1 and status in ('pending', 'sent');
   assert cnt = 2, 'daily_push_cap=2 must block 3rd push, got ' || cnt;
+  -- 5. A watched asset cannot override deselected markets (independent of daily cap).
+  delete from notification_log where user_id = u1;
+  delete from user_markets where user_id = u1 and asset_class = 'crypto';
+  insert into signal_events (signal_id, kind, price) values (sig_id, 'published', 100);
+  insert into signal_events (signal_id, kind, price) values (sig_id, 'tp1_hit', 103);
+  assert (select count(*) from notification_log where user_id = u1) = 0,
+    'deselected crypto must not queue watched-asset pushes';
 end $$;

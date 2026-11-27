@@ -1,12 +1,20 @@
 import type { Session } from '@supabase/supabase-js';
 import * as Linking from 'expo-linking';
-import * as WebBrowser from 'expo-web-browser';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 
 import { supabase } from '@/lib/supabase';
 
-WebBrowser.maybeCompleteAuthSession();
+function getWebBrowser(): typeof import('expo-web-browser') | null {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const mod = require('expo-web-browser') as typeof import('expo-web-browser');
+    mod.maybeCompleteAuthSession();
+    return mod;
+  } catch {
+    return null;
+  }
+}
 
 type AuthResult = { error: string | null };
 type SignUpResult = AuthResult & { needsCode: boolean };
@@ -14,6 +22,7 @@ type SignUpResult = AuthResult & { needsCode: boolean };
 type AuthContextValue = {
   session: Session | null;
   ready: boolean;
+  oauthError: string | null;
   signIn: (email: string, password: string) => Promise<AuthResult>;
   signInWithGoogle: () => Promise<AuthResult>;
   signUp: (email: string, password: string) => Promise<SignUpResult>;
@@ -46,6 +55,60 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
 
+  const [oauthError, setOAuthError] = useState<string | null>(null);
+  const lastCallback = useRef<{ url: string; result: Promise<AuthResult> } | null>(null);
+
+  const exchangeOAuthFromUrl = useCallback(async (url: string): Promise<AuthResult> => {
+    const parsed = Linking.parse(url);
+    const queryError = parsed.queryParams?.error_description ?? parsed.queryParams?.error;
+    if (typeof queryError === 'string' && queryError.length > 0) {
+      return { error: friendly(queryError) };
+    }
+
+    const code = parsed.queryParams?.code;
+    if (typeof code === 'string' && code.length > 0) {
+      const flowId = parsed.queryParams?.sb_flow_id;
+      const { error } = await supabase.auth.exchangeCodeForSession(
+        code,
+        typeof flowId === 'string' ? { flowId } : undefined,
+      );
+      if (__DEV__) console.info('[Google auth] Code exchange:', error ? error.code : 'success');
+      return { error: error ? friendly(error.message) : null };
+    }
+
+    if (url.includes('#')) {
+      const params = new URLSearchParams(url.split('#')[1]);
+      const hashError = params.get('error_description') ?? params.get('error');
+      if (hashError) return { error: friendly(hashError) };
+
+      const accessToken = params.get('access_token');
+      const refreshToken = params.get('refresh_token');
+      if (accessToken && refreshToken) {
+        const { error } = await supabase.auth.setSession({
+          access_token: accessToken,
+          refresh_token: refreshToken,
+        });
+        return { error: error ? friendly(error.message) : null };
+      }
+    }
+
+    return { error: 'Google did not return an authorization code. Please try again.' };
+  }, []);
+
+  // Android delivers the callback to both Linking and openAuthSessionAsync.
+  // PKCE codes are single-use: both callers must await the same exchange.
+  const completeOAuthFromUrl = useCallback((url: string): Promise<AuthResult> => {
+    if (lastCallback.current?.url === url) return lastCallback.current.result;
+    const result = exchangeOAuthFromUrl(url)
+      .catch(() => ({ error: 'Unable to finish Google sign-in. Please try again.' }))
+      .then((result) => {
+        setOAuthError(result.error);
+        return result;
+      });
+    lastCallback.current = { url, result };
+    return result;
+  }, [exchangeOAuthFromUrl]);
+
   useEffect(() => {
     supabase.auth
       .getSession()
@@ -53,8 +116,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .catch(() => setSession(null))
       .finally(() => setReady(true));
     const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
-    return () => data.subscription.unsubscribe();
-  }, []);
+
+    if (Platform.OS === 'web') {
+      return () => data.subscription.unsubscribe();
+    }
+
+    const handleUrl = (url: string | null) => {
+      if (!url?.startsWith('doon://auth/callback')) return;
+      if (__DEV__) console.info('[Google auth] App received callback');
+      void completeOAuthFromUrl(url);
+    };
+    const sub = Linking.addEventListener('url', ({ url }) => handleUrl(url));
+    // A callback may launch a new app process, before the listener exists.
+    Linking.getInitialURL().then(handleUrl).catch(() => undefined);
+
+    return () => {
+      data.subscription.unsubscribe();
+      sub.remove();
+    };
+  }, [completeOAuthFromUrl]);
 
   const signIn = useCallback(async (email: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -75,8 +155,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { error: null };
       }
 
-      // Native (iOS / Android)
-      const redirectUrl = Linking.createURL('(tabs)/home');
+      // Must match the Supabase Auth redirect allow list (doon://auth/callback or exp://.../--/auth/callback).
+      const redirectUrl = Linking.createURL('auth/callback');
+      if (__DEV__) console.log('[OAuth redirectTo]:', redirectUrl);
+      setOAuthError(null);
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
@@ -87,33 +169,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (error) return { error: friendly(error.message) };
       if (!data?.url) return { error: 'Unable to start Google authentication.' };
+      if (__DEV__) console.info('[Google auth] Opening browser; return URL:', redirectUrl);
 
-      const result = await WebBrowser.openAuthSessionAsync(data.url, redirectUrl);
+      const webBrowser = getWebBrowser();
+      if (!webBrowser) {
+        return { error: 'Google sign-in requires a new development build with expo-web-browser installed.' };
+      }
+
+      const result = await webBrowser.openAuthSessionAsync(data.url, redirectUrl);
+      if (__DEV__) console.info('[Google auth] Browser result:', result.type);
 
       if (result.type === 'success' && result.url) {
-        const parsed = Linking.parse(result.url);
-        const code = parsed.queryParams?.code;
-        if (typeof code === 'string') {
-          const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
-          if (exchangeError) return { error: friendly(exchangeError.message) };
-          return { error: null };
-        }
-
-        if (result.url.includes('#')) {
-          const hash = result.url.split('#')[1];
-          const params = new URLSearchParams(hash);
-          const accessToken = params.get('access_token');
-          const refreshToken = params.get('refresh_token');
-          if (accessToken && refreshToken) {
-            const { error: sessionError } = await supabase.auth.setSession({
-              access_token: accessToken,
-              refresh_token: refreshToken,
-            });
-            if (sessionError) return { error: friendly(sessionError.message) };
-            return { error: null };
-          }
-        }
-        return { error: null };
+        return completeOAuthFromUrl(result.url);
       }
 
       if (result.type === 'cancel' || result.type === 'dismiss') {
@@ -125,7 +192,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const message = err instanceof Error ? err.message : 'Google sign-in failed.';
       return { error: friendly(message) };
     }
-  }, []);
+  }, [completeOAuthFromUrl]);
 
   const signUp = useCallback(async (email: string, password: string) => {
     const { data, error } = await supabase.auth.signUp({ email, password });
@@ -171,6 +238,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       session,
       ready,
+      oauthError,
       signIn,
       signInWithGoogle,
       signUp,
@@ -184,6 +252,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [
       session,
       ready,
+      oauthError,
       signIn,
       signInWithGoogle,
       signUp,

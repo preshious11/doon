@@ -1,3 +1,4 @@
+import { contentMarkets, includesContent, includesMarket } from './market-scope';
 import { liveQuote } from './live';
 import { logoPlates } from './logo-plates';
 import { logos } from './logos';
@@ -169,10 +170,10 @@ function quote(asset: AssetRow): MarketQuote {
   };
 }
 
-export function getTopMarkets(): MarketQuote[] {
+export function getTopMarkets(markets?: readonly MarketKind[]): MarketQuote[] {
   return store
     .get()
-    .assets.filter((asset) => asset.featured_rank !== null)
+    .assets.filter((asset) => asset.featured_rank !== null && includesMarket(markets, kindOf[asset.asset_class]))
     .sort((a, b) => (a.featured_rank ?? 0) - (b.featured_rank ?? 0))
     .map(quote);
 }
@@ -238,15 +239,19 @@ function openRows(): SignalRow[] {
   return visibleSignals().filter((row) => OPEN.includes(row.status));
 }
 
-export function getSignals(market?: MarketKind): Signal[] {
+export function getSignals(market?: MarketKind, markets?: readonly MarketKind[]): Signal[] {
   const list = openRows()
+    .filter((row) => {
+      const asset = assetById(row.asset_id);
+      return asset && includesMarket(markets, kindOf[asset.asset_class]);
+    })
     .map(toSignal)
     .filter((signal): signal is Signal => signal !== null);
   return market ? list.filter((signal) => signal.market === market) : list;
 }
 
-export function getActiveSignals(): Signal[] {
-  return getSignals().slice(0, 3);
+export function getActiveSignals(markets?: readonly MarketKind[]): Signal[] {
+  return getSignals(undefined, markets).slice(0, 3);
 }
 
 export function getMarketAlert(userMarkets: readonly MarketKind[] = [], watchlistSymbols: readonly string[] = []): MarketAlert | null {
@@ -254,6 +259,7 @@ export function getMarketAlert(userMarkets: readonly MarketKind[] = [], watchlis
   const active = store.get().alerts.filter(
     (a) =>
       !a.is_internal &&
+      includesContent(userMarkets, a.asset_class ? [kindOf[a.asset_class]] : a.affected_classes?.map((c) => kindOf[c]) ?? contentMarkets(a.headline)) &&
       (!a.is_sample || SHOW_SAMPLES) &&
       (!a.expires_at || new Date(a.expires_at).getTime() > now),
   );
@@ -269,6 +275,7 @@ export function getMarketAlert(userMarkets: readonly MarketKind[] = [], watchlis
         (a.affected_classes?.some((c) => userClasses.has(c)) ?? false) ||
         (a.asset_class ? userClasses.has(a.asset_class) : false),
     ) ?? active[0];
+  if (!row) return null;
   const assetSymbol = row.asset_id ? assetById(row.asset_id)?.symbol : undefined;
   return {
     id: row.id,
@@ -296,8 +303,18 @@ export function getMarketSummaries(): MarketSummary[] {
   ];
 }
 
-export function getMarketNews(): NewsItem[] {
-  return store.get().news.map((row) => ({
+export function newsMatchesMarkets(row: (ReturnType<typeof store.get>['news'])[number], markets?: readonly MarketKind[]): boolean {
+  const categoryMarkets = contentMarkets(row.category ?? '');
+  const linkedMarkets = row.news_article_assets.flatMap((link) => {
+    const asset = assetById(link.asset_id);
+    return asset ? [kindOf[asset.asset_class]] : [];
+  });
+  const relevant = categoryMarkets.length ? categoryMarkets : linkedMarkets.length ? linkedMarkets : contentMarkets(`${row.title} ${row.summary ?? ''} ${row.source_name ?? ''} ${row.url}`);
+  return includesContent(markets, relevant);
+}
+
+export function getMarketNews(markets?: readonly MarketKind[]): NewsItem[] {
+  return store.get().news.filter((row) => newsMatchesMarkets(row, markets)).map((row) => ({
     id: row.id,
     category: row.category ?? 'Markets',
     source: row.source_name ?? 'News',
@@ -316,11 +333,12 @@ export function newsForAsset(assetId: string): NewsItem[] {
   return getMarketNews().filter((item) => ids.has(item.id));
 }
 
-export function getLessons(): Lesson[] {
+export function getLessons(markets?: readonly MarketKind[]): Lesson[] {
   // A person only sees the lessons written for their own experience level.
   const { levels, lessons } = store.get();
   return lessons
     .filter((row) => !prefs.levelId || row.level === prefs.levelId)
+    .filter((row) => includesContent(markets, contentMarkets(`${row.title} ${row.body} ${row.url ?? ''} ${row.source_name ?? ''}`)))
     .map((row) => ({
       id: row.id,
       title: row.title,
@@ -336,9 +354,18 @@ export function getLessonRow(id: string) {
   return store.get().lessons.find((row) => row.id === id);
 }
 
-function closedRows(realOnly = false): SignalRow[] {
+// A person's record starts the day they joined: earlier signals are not theirs, and neither are markets they do not trade.
+function theirs(row: SignalRow): boolean {
+  if (prefs.joinedAt && new Date(row.published_at).getTime() < new Date(prefs.joinedAt).getTime()) return false;
+  const asset = assetById(row.asset_id);
+  return !!asset && (prefs.markets.length === 0 || prefs.markets.includes(kindOf[asset.asset_class]));
+}
+
+function closedRows(realOnly = false, scoped = true): SignalRow[] {
   // Cancelled signals never traded, so they stay out of results and the record.
-  return (realOnly ? store.get().signals.filter((row) => !row.is_sample) : visibleSignals()).filter((row) => !OPEN.includes(row.status) && row.status !== 'cancelled' && row.closed_at);
+  return (realOnly ? store.get().signals.filter((row) => !row.is_sample) : visibleSignals())
+    .filter((row) => !OPEN.includes(row.status) && row.status !== 'cancelled' && row.closed_at)
+    .filter((row) => !scoped || theirs(row));
 }
 
 function whenLabel(days: number): string {
@@ -347,8 +374,9 @@ function whenLabel(days: number): string {
   return `${days} days ago`;
 }
 
-export function getClosedSignals(): ClosedSignal[] {
-  return closedRows(true)
+// scoped = false finds any closed signal, for opening one directly; the record itself is always scoped to the person.
+export function getClosedSignals(scoped = true): ClosedSignal[] {
+  return closedRows(true, scoped)
     .map((row): ClosedSignal | null => {
       const asset = assetById(row.asset_id);
       if (!asset || !row.closed_at) return null;
@@ -385,6 +413,7 @@ export function getClosedSignals(): ClosedSignal[] {
         numbers: { entry: row.entry_price, sl: row.stop_loss, tp1: row.tp1, tp2: row.tp2, tp3: row.tp3 },
         reason: row.reason ?? undefined,
         closedAt: row.closed_at,
+        movePct: row.result_pct == null ? undefined : `${row.result_pct > 0 ? '+' : row.result_pct < 0 ? '−' : ''}${Math.abs(row.result_pct).toFixed(2)}%`,
       };
     })
     .filter((item): item is ClosedSignal => item !== null);
@@ -396,12 +425,13 @@ export function getRecordSummary(period: StatsPeriod, assetClass = 'all'): Recor
     (s) => s.period === period && s.asset_class === assetClass && s.symbol === 'all',
   );
   if (!row || row.closed_count === 0) {
-    return { winRate: '-', netResult: '0.0R', avgResult: '0.0R', closed: 0, targets: 0, stops: 0, expired: 0 };
+    return { winRate: '-', net: 0, netResult: '0.0R', avgResult: '0.0R', closed: 0, targets: 0, stops: 0, expired: 0 };
   }
   const net = Number(row.net_r ?? 0);
   const avg = Number(row.avg_r ?? 0);
   return {
     winRate: row.win_rate === null ? '-' : `${Math.round(Number(row.win_rate))}%`,
+    net,
     netResult: `${net > 0 ? '+' : net < 0 ? '−' : ''}${Math.abs(net).toFixed(1)}R`,
     avgResult: `${avg > 0 ? '+' : avg < 0 ? '−' : ''}${Math.abs(avg).toFixed(2)}R`,
     closed: row.closed_count,

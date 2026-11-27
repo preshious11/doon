@@ -122,12 +122,16 @@ export type ClosedSignal = {
   numbers?: LevelNumbers;
   reason?: string;
   closedAt: string;
+  // How far price moved from entry to the exit, as a percentage, when it was recorded.
+  movePct?: string;
 };
 
 export type StatsPeriod = '7d' | '30d' | 'all';
 
 export type RecordSummary = {
   winRate: string;
+  // Net result in R, as a number, so the screen can colour it by sign.
+  net: number;
   netResult: string;
   avgResult: string;
   closed: number;

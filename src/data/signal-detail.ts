@@ -1,4 +1,4 @@
-import { classOf, getClosedSignals, getMarketNews, getSignals } from './catalogue';
+import { ago, classOf, getClosedSignals, getMarketNews, getSignals } from './catalogue';
 import { logoPlates } from './logo-plates';
 import { logos } from './logos';
 import { prefs } from './prefs';
@@ -120,10 +120,43 @@ function activeDetail(signal: Signal): SignalDetail {
     rationale: signal.reason ?? '',
     proxyNote: signal.proxyNote,
     stopMoveNote: hasRealTp1 ? 'Consider moving your stop to entry' : undefined,
+    entryOpen: !signal.statusLabel || !/TP\s?\d/i.test(signal.statusLabel),
     news: newsFor(signal.market),
     primaryPlatform: primary,
     otherPlatforms: others,
   };
+}
+
+const EVENT_LABELS: Record<string, string> = {
+  published: 'Signal published',
+  entry_reached: 'Entry reached',
+  tp1_hit: 'TP1 hit',
+  tp2_hit: 'TP2 hit',
+  tp3_hit: 'TP3 hit',
+  stopped: 'Stop loss hit',
+  expired: 'Signal expired',
+  cancelled: 'Cancelled before entry',
+  manual_closed: 'Closed by Doon',
+};
+
+function timelineFor(signalId: string): { label: string; when: string }[] {
+  return store
+    .get()
+    .signalEvents.filter((event) => event.signal_id === signalId && EVENT_LABELS[event.kind])
+    .sort((a, b) => new Date(a.occurred_at).getTime() - new Date(b.occurred_at).getTime())
+    .map((event) => ({ label: EVENT_LABELS[event.kind], when: ago(event.occurred_at) }));
+}
+
+// One plain sentence on how the signal ended. R is the result measured in units of the risk taken (entry to stop).
+function closeSummaryFor(item: ClosedSignal): string {
+  const result = item.resultLabel;
+  if (item.outcome === 'target') {
+    return `${item.outcomeLabel}. The signal closed with a result of ${result}, where 1R is the distance from entry to the stop loss.`;
+  }
+  if (item.outcome === 'expired') {
+    return `The signal ran out of time before reaching a target or its stop, and was closed at the last price with a result of ${result}.`;
+  }
+  return `Price reached the stop loss and the signal closed with a result of ${result}, where 1R is the distance from entry to the stop loss.`;
 }
 
 function closedDetail(item: ClosedSignal): SignalDetail {
@@ -153,9 +186,12 @@ function closedDetail(item: ClosedSignal): SignalDetail {
     progressLabel: item.outcomeLabel,
     progressTone: won ? 'positive' : 'negative',
     summaryLabel: 'Final result',
-    summaryValue: `${item.resultLabel} (${item.outcomeLabel})`,
+    summaryValue: `${item.resultLabel}${item.movePct ? ` · ${item.movePct} price move` : ''} (${item.outcomeLabel})`,
     rationaleChip: rationaleChip(),
     rationale: item.reason ?? '',
+    entryOpen: false,
+    closeSummary: closeSummaryFor(item),
+    timeline: timelineFor(item.id),
     news: newsFor(item.market),
     primaryPlatform: primary,
     otherPlatforms: others,
@@ -165,6 +201,6 @@ function closedDetail(item: ClosedSignal): SignalDetail {
 export function getSignalDetail(id: string): SignalDetail | null {
   const active = getSignals().find((s) => s.id === id);
   if (active) return activeDetail(active);
-  const closed = getClosedSignals().find((c) => c.id === id);
+  const closed = getClosedSignals(false).find((c) => c.id === id);
   return closed ? closedDetail(closed) : null;
 }

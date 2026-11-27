@@ -26,24 +26,37 @@ export async function getNotificationPermission(): Promise<PermissionState> {
   return 'undetermined';
 }
 
-export async function registerPushToken(userId: string): Promise<void> {
-  if (Platform.OS === 'web') return;
+export async function registerPushToken(userId: string): Promise<{ ok: boolean; reason?: string }> {
+  if (Platform.OS === 'web') return { ok: false, reason: 'Push notifications are not supported on web.' };
+  if (Constants.appOwnership === 'expo' && Platform.OS === 'android') {
+    return {
+      ok: false,
+      reason: 'Android remote push notifications require an EAS/APK build with google-services.json (not supported in Expo Go).',
+    };
+  }
   try {
     const { status } = await Notifications.getPermissionsAsync();
-    if (status !== 'granted') return;
+    if (status !== 'granted') return { ok: false, reason: 'Notification permission not granted.' };
     const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
     const tokenRes = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
     const token = tokenRes.data;
-    if (!token) return;
+    if (!token) return { ok: false, reason: 'Unable to retrieve Expo push token.' };
     const device_platform = Platform.OS === 'ios' ? 'ios' : 'android';
-    await supabase
+    const { error } = await supabase
       .from('push_tokens')
       .upsert(
         { user_id: userId, token, device_platform, last_seen_at: new Date().toISOString() },
         { onConflict: 'user_id,token' },
       );
-  } catch {
-    // Simulator or missing EAS projectId in local dev; app continues normally.
+    if (error) {
+      if (__DEV__) console.warn('[push_tokens upsert error]:', error.message);
+      return { ok: false, reason: error.message };
+    }
+    return { ok: true };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : 'Push registration failed.';
+    if (__DEV__) console.warn('[registerPushToken error]:', msg);
+    return { ok: false, reason: msg };
   }
 }
 

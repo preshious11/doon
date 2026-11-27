@@ -50,7 +50,7 @@ export default function ProfileScreen() {
           <SettingsRow
             label="Statistics"
             icon={require('@/assets/icons/analytics-01.svg')}
-            value={`${getRecordSummary('30d').winRate} win rate · 30D`}
+            value={getRecordSummary('30d').closed === 0 ? 'No results yet' : `${getRecordSummary('30d').winRate} win rate · 30D`}
             onPress={() => router.push('/stats')}
           />
           <SettingsRow

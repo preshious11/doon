@@ -109,7 +109,7 @@ export default function StatsScreen() {
           <StateMessage
             kind="empty"
             title="No closed signals yet"
-            body="Your signal record appears here after the first signals close with a target hit or a stop out."
+            body="No closed signals yet. Once a signal closes, your results will appear here."
           />
           <AppText variant="caption" color="textTertiary">
             Not financial advice. Trading carries risk.
@@ -154,13 +154,18 @@ export default function StatsScreen() {
           style={styles.card}>
           <View style={styles.metrics}>
             <Metric label="Win rate" value={summary.winRate} />
-            <Metric label="Net result" value={summary.netResult} color="positive" />
+            <Metric label="Net result" value={summary.netResult} color={summary.net > 0 ? 'positive' : summary.net < 0 ? 'negative' : 'textPrimary'} />
             <Metric label="Closed" value={String(summary.closed)} align="flex-end" />
           </View>
           <View style={styles.split}>
             <View style={[styles.splitWon, { flex: winShare }]} />
             <View style={[styles.splitLost, { flex: 1 - winShare }]} />
           </View>
+          {summary.closed < 30 ? (
+            <AppText variant="caption" color="textTertiary">
+              {`Based on only ${summary.closed} closed ${summary.closed === 1 ? 'signal' : 'signals'}. That is too few to say how the signals perform.`}
+            </AppText>
+          ) : null}
           <View style={styles.splitLabels}>
             <AppText variant="caption" color="textTertiary">{`${summary.targets} won · ${summary.stops} lost${summary.expired ? ` · ${summary.expired} expired` : ''}`}</AppText>
             <AppText variant="caption" color="textTertiary">{`Avg ${summary.avgResult}`}</AppText>
@@ -171,7 +176,7 @@ export default function StatsScreen() {
             How we count
           </AppText>
           <AppText variant="caption" color="textTertiary">
-            A signal is a win when it reaches TP1 (scored at the highest TP hit before any stop), a loss when stopped before TP1 (-1R), and expired (0R) if it closes after entry without hitting TP1 or stop. Signals are counted once and never edited after the fact.
+            R is the result measured in units of risk: 1R is the distance from entry to the stop loss, so +2R means the signal gained twice what it risked and -1R means it lost what it risked. A signal is a win when it reaches TP1 (scored at the highest TP hit before any stop), a loss when stopped before TP1 (-1R), and expired (0R) if it closes after entry without hitting TP1 or stop. Your record counts signals published after you joined, in your markets, and they are never edited after the fact.
           </AppText>
         </View>
         <AppText variant="caption" color="textTertiary">
@@ -229,7 +234,7 @@ function Metric({
 }: {
   label: string;
   value: string;
-  color?: 'textPrimary' | 'positive';
+  color?: 'textPrimary' | 'positive' | 'negative';
   align?: 'flex-start' | 'flex-end';
 }) {
   const styles = useStyles();

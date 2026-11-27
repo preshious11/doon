@@ -12,6 +12,7 @@ import { PressableFeedback } from '@/components/pressable-feedback';
 import { Screen } from '@/components/screen';
 import { SearchField } from '@/components/search-field';
 import { StateMessage } from '@/components/state-message';
+import { includesMarket } from '@/data/market-scope';
 import { getAssetCatalog, marketLabels } from '@/data/search';
 import type { MarketKind } from '@/data/types';
 import { useSetup } from '@/state/setup-context';
@@ -36,10 +37,12 @@ export default function AddWatchlistScreen() {
   'use no memo'; // prices move every second; the compiler must not cache what this screen reads
   useLive();
   const styles = useStyles();
-  const { watchlist, toggleWatch } = useSetup();
+  const { watchlist, markets: userMarkets, toggleWatch } = useSetup();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
-  const catalog = useMemo(() => getAssetCatalog().filter((asset) => asset.icon), []);
+  // Only the markets the person trades; everything else stays reachable through global search.
+  const catalog = useMemo(() => getAssetCatalog().filter((asset) => asset.icon && includesMarket(userMarkets, asset.market)), [userMarkets]);
+  const shownFilters = filters.filter((item) => item.id === 'all' || userMarkets.includes(item.id));
 
   const visible = catalog.filter(
     (asset) =>
@@ -69,7 +72,7 @@ export default function AddWatchlistScreen() {
       </View>
 
       <View style={styles.block}>
-        <FilterPills options={filters} selected={filter} onSelect={setFilter} />
+        <FilterPills options={shownFilters} selected={shownFilters.some((item) => item.id === filter) ? filter : 'all'} onSelect={setFilter} />
       </View>
 
       <View style={styles.block}>

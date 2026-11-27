@@ -15,11 +15,12 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": true,
+      "allowBackup": false,
       "package": "com.preshious11.doon"
     },
     "web": {
       "output": "server",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/images/icon.png"
     },
     "plugins": [
       "expo-router",
@@ -39,7 +40,9 @@
         }
       ],
       "./plugins/withCMakeVersion",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-secure-store",
+      "expo-image"
     ],
     "experiments": {
       "typedRoutes": true,

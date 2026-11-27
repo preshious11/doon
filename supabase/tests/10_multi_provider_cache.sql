@@ -26,11 +26,13 @@ begin
   assert not record_provider_call('freecryptoapi', 0, 'FREECRYPTO_API_KEY missing'), 'alert must return false';
   assert exists (select 1 from provider_alerts where provider = 'freecryptoapi' and message like '%missing%'), 'warning must be logged';
 
-  -- 3. External quote + candidate creation flows cleanly through vet_candidate
+  -- 3. An external reading may refresh a reference price but must never create a signal candidate: levels come only from
+  --    the transparent candle rules, never from a third party's verdict or an invented ATR.
   update assets set is_stale = false where id = c_id;
   delete from signal_candidates where asset_id = c_id;
   update signals set status = 'stopped', closed_at = now(), published_at = now() - interval '2 days' where not is_sample;
   cand := upsert_external_quote_and_candidate(c_id, 0.26, 2.5, 'buy', 'freecryptoapi', 'FreeCryptoAPI BUY signal');
-  assert cand is not null, 'candidate must be created';
-  assert (select abs(tp2 - entry_price) / abs(entry_price - stop_loss) >= 1.5 from signal_candidates where id = cand), 'R:R at TP2 must be >= 1.5';
+  assert cand is null, 'an external reading must not create a candidate';
+  assert not exists (select 1 from signal_candidates where asset_id = c_id), 'no candidate rows from external readings';
+  assert (select price = 0.26 from latest_prices where asset_id = c_id), 'the reference price is still refreshed';
 end $$;

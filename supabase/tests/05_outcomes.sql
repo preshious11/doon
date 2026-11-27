@@ -45,6 +45,7 @@ do $$
 declare a uuid; sid uuid; t0 timestamptz := date_trunc('hour', now()) - interval '10 hours'; r record; n int;
 begin
   select id into a from assets where symbol = 'DOGE/USDT';
+  update signals set status = 'cancelled', closed_at = now() where asset_id = a and not is_sample and status in ('active', 'tp1_hit', 'tp2_hit');
   delete from candles where asset_id = a and timeframe = '1h';
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, tp2, tp3, status, is_sample, published_at, expires_at)
   values (a, 'buy', '1h', 100, 97, 103, 106, 109, 'active', false, t0, now() + interval '1 day') returning id into sid;
@@ -67,6 +68,7 @@ do $$
 declare a uuid; sid uuid; t0 timestamptz := date_trunc('hour', now()) - interval '10 hours'; r record;
 begin
   select id into a from assets where symbol = 'DOGE/USDT';
+  update signals set status = 'cancelled', closed_at = now() where asset_id = a and not is_sample and status in ('active', 'tp1_hit', 'tp2_hit');
   delete from candles where asset_id = a and timeframe = '1h';
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, tp2, tp3, status, is_sample, published_at, expires_at)
   values (a, 'buy', '1h', 100, 97, 103, 106, 109, 'active', false, t0, now() + interval '1 day') returning id into sid;
@@ -85,6 +87,7 @@ do $$
 declare a uuid; sid uuid; t0 timestamptz := date_trunc('hour', now()) - interval '10 hours'; r record;
 begin
   select id into a from assets where symbol = 'DOGE/USDT';
+  update signals set status = 'cancelled', closed_at = now() where asset_id = a and not is_sample and status in ('active', 'tp1_hit', 'tp2_hit');
   delete from candles where asset_id = a and timeframe = '1h';
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, tp2, tp3, status, is_sample, published_at, expires_at)
   values (a, 'buy', '1h', 100, 97, 103, 106, 109, 'active', false, t0, now() - interval '1 minute') returning id into sid;
@@ -101,6 +104,7 @@ do $$
 declare a uuid; sid uuid; t0 timestamptz := date_trunc('hour', now()) - interval '10 hours'; r record;
 begin
   select id into a from assets where symbol = 'DOGE/USDT';
+  update signals set status = 'cancelled', closed_at = now() where asset_id = a and not is_sample and status in ('active', 'tp1_hit', 'tp2_hit');
   delete from candles where asset_id = a and timeframe = '1h';
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, tp2, tp3, status, is_sample, published_at, expires_at)
   values (a, 'buy', '1h', 100, 97, 103, 106, 109, 'active', false, t0, now() - interval '1 minute') returning id into sid;
@@ -117,6 +121,7 @@ do $$
 declare a uuid; s1 uuid; s2 uuid; t0 timestamptz := date_trunc('hour', now()) - interval '10 hours'; r1 record; r2 record;
 begin
   select id into a from assets where symbol = 'DOGE/USDT';
+  update signals set status = 'cancelled', closed_at = now() where asset_id = a and not is_sample and status in ('active', 'tp1_hit', 'tp2_hit');
   delete from candles where asset_id = a and timeframe = '1h';
 
   -- Signal 1: entry -> TP1 -> stop -> must be WIN at +1R
@@ -146,7 +151,7 @@ begin
     'TP2 then stop must be +2R win: ' || r2.status || ' tp=' || r2.highest_tp || ' r=' || coalesce(r2.result_r::text, 'null');
 end $$;
 
--- test: signal_stats view computes wins, losses, expired, win_rate, net_r and avg_r from real signals only
+-- test: signal_stats_global (the platform-wide view) computes wins, losses, expired, win_rate, net_r and avg_r from real signals only
 do $$
 declare a1 uuid; a2 uuid; st record;
 begin
@@ -174,12 +179,12 @@ begin
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, status, highest_tp, result_r, is_sample, closed_at)
   values (a1, 'buy', '1h', 100, 97, 103, 'tp3_hit', 3, 3.00, true, now() - interval '1 day');
 
-  select * into st from signal_stats where period = '7d' and asset_class = 'all' and symbol = 'all';
+  select * into st from signal_stats_global where period = '7d' and asset_class = 'all' and symbol = 'all';
   assert st.closed_count = 4 and st.wins = 2 and st.losses = 1 and st.expired_count = 1
     and st.win_rate = 66.7 and st.net_r = 3.00 and st.avg_r = 0.75,
     'overall 7d stats mismatch: ' || row_to_json(st)::text;
 
-  select * into st from signal_stats where period = '30d' and asset_class = 'forex' and symbol = 'all';
+  select * into st from signal_stats_global where period = '30d' and asset_class = 'forex' and symbol = 'all';
   assert st.closed_count = 2 and st.wins = 1 and st.losses = 0 and st.expired_count = 1 and st.win_rate = 100.0 and st.net_r = 3.00,
     'forex 30d stats mismatch: ' || row_to_json(st)::text;
 end $$;
@@ -189,6 +194,7 @@ do $$
 declare a uuid; sid uuid; r record;
 begin
   select id into a from assets where symbol = 'DOGE/USDT';
+  update signals set status = 'cancelled', closed_at = now() where asset_id = a and not is_sample and status in ('active', 'tp1_hit', 'tp2_hit');
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, tp2, tp3, status, is_sample, entry_reached_at)
   values (a, 'sell', '4h', 100, 103, 97, 94, 91, 'active', false, now() - interval '1 hour') returning id into sid;
   perform close_signal_manual(sid, 98, 'tester', 'news risk');
@@ -201,4 +207,36 @@ begin
   exception when others then
     assert sqlerrm like '%is not open%', sqlerrm;
   end;
+end $$;
+
+-- test: a person's record counts only signals published after they joined, in the markets they trade
+do $$
+declare u uuid := gen_random_uuid(); u_new uuid := gen_random_uuid(); a1 uuid; a2 uuid; n int; st record;
+begin
+  select id into a1 from assets where symbol = 'DOGE/USDT';
+  select id into a2 from assets where symbol = 'EUR/USD';
+  update signals set is_sample = true where not is_sample;
+  insert into auth.users (id, email, instance_id, aud, role) values (u, 'stats-a@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated'),
+                                                              (u_new, 'stats-b@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated');
+  update profiles set created_at = now() - interval '3 days' where id = u;
+  update profiles set created_at = now() where id = u_new;
+  insert into user_markets (user_id, asset_class) values (u, 'crypto'), (u_new, 'crypto');
+
+  -- Published before u joined: not theirs. Published after, crypto: theirs. Published after, forex: not their market.
+  insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, status, highest_tp, result_r, is_sample, published_at, closed_at)
+  values (a1, 'buy', '1h', 100, 97, 103, 'stopped', 0, -1.00, false, now() - interval '5 days', now() - interval '4 days'),
+         (a1, 'buy', '4h', 100, 97, 103, 'stopped', 1, 1.00, false, now() - interval '2 days', now() - interval '1 day'),
+         (a2, 'buy', '1h', 1.10, 1.09, 1.11, 'stopped', 0, -1.00, false, now() - interval '2 days', now() - interval '1 day');
+
+  perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
+  select * into st from signal_stats where period = 'all' and asset_class = 'all' and symbol = 'all';
+  assert st.closed_count = 1 and st.wins = 1 and st.net_r = 1.00, 'joined user sees only their own crypto signal: ' || coalesce(row_to_json(st)::text, 'no row');
+
+  perform set_config('request.jwt.claims', json_build_object('sub', u_new, 'role', 'authenticated')::text, true);
+  select count(*) into n from signal_stats;
+  assert n = 0, 'a brand new user has no statistics, found ' || n || ' rows';
+
+  perform set_config('request.jwt.claims', '', true);
+  select count(*) into n from signal_stats;
+  assert n = 0, 'no signed-in user means no statistics';
 end $$;

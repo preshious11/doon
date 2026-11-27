@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, FlatList, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +11,7 @@ import { PageDots } from '@/components/page-dots';
 import { PressableFeedback } from '@/components/pressable-feedback';
 import { onboardingSlides } from '@/content/setup-options';
 import { useLayout } from '@/hooks/use-layout';
+import { useAuth } from '@/state/auth-context';
 import { layout, logoSize, minTouchTarget, spacing } from '@/theme';
 import { createStyles, useScheme } from '@/theme/theme-context';
 import { haptics } from '@/utils/haptics';
@@ -18,6 +19,7 @@ import { haptics } from '@/utils/haptics';
 const linkHeight = Platform.select({ ios: minTouchTarget.ios, default: minTouchTarget.android });
 
 export default function OnboardingScreen() {
+  const { session } = useAuth();
   const styles = useStyles();
   const scheme = useScheme();
   const { width } = useWindowDimensions();
@@ -50,6 +52,9 @@ export default function OnboardingScreen() {
   };
 
   const heroOpacity = scrollX.interpolate({ inputRange: [0, width], outputRange: [1, 0], extrapolate: 'clamp' });
+
+  // A signed-in person has no use for the welcome slides, even when Back leads here.
+  if (session) return <Redirect href="/" />;
 
   return (
     <View style={styles.root}>

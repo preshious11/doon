@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
@@ -9,8 +10,12 @@ import { createStyles } from '@/theme/theme-context';
 
 export function SocialButtons() {
   const styles = useStyles();
-  const { signInWithGoogle } = useAuth();
+  const { session, signInWithGoogle } = useAuth();
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (session) router.replace('/');
+  }, [session]);
 
   const handleGoogle = async () => {
     setLoading(true);

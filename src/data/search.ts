@@ -1,4 +1,4 @@
-import { formatPrice, getActiveSignals, getMarketNews, iconFor, quoteOf } from '@/data/catalogue';
+import { formatPrice, getSignals, getMarketNews, iconFor, quoteOf } from '@/data/catalogue';
 import { store, type AssetRow } from '@/data/store';
 import type { Direction, MarketKind, NewsItem, PairIconSpec, Signal } from '@/data/types';
 
@@ -110,7 +110,7 @@ export function searchAll(query: string): SearchResults {
   if (text.length === 0) return { assets: [], signals: [], news: [] };
   return {
     assets: findAssets(text),
-    signals: getActiveSignals().filter((signal) => matches(signal.pair, text)),
+    signals: getSignals().filter((signal) => matches(signal.pair, text)),
     news: getMarketNews().filter((item) =>
       expand(text).some((term) => matches(item.headline, term) || matches(item.category, term)),
     ),

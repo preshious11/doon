@@ -1,0 +1,36 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const ts = require('typescript');
+function load(file, dependencies = {}) {
+  const exports = {};
+  const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  vm.runInNewContext(code, { exports, require: (name) => {
+    if (!(name in dependencies)) throw new Error(`Unexpected dependency: ${name}`);
+    return dependencies[name];
+  }, Date, Set, Map, console, process });
+  return exports;
+}
+const scope = load('src/data/market-scope.ts');
+const assets = ['crypto', 'forex', 'stock'].map((asset_class, i) => ({ id: String(i), symbol: ['BTC/USDT','EUR/USD','AAPL'][i], name: asset_class, asset_class, featured_rank: i, price_decimals: 2, latest_prices: { price: 100, change_24h_pct: 0 } }));
+const cache = {
+  assets,
+  signals: assets.map((a) => ({ id: a.id, asset_id: a.id, status: 'active', published_at: new Date().toISOString(), entry_price: 100, stop_loss: 90, tp1: 110, tp2: 120, tp3: 130, direction: 'buy', is_sample: false })),
+  news: assets.map((a) => ({ id: a.id, title: a.name, category: a.asset_class === 'stock' ? 'Stocks' : a.asset_class, news_article_assets: [], published_at: new Date().toISOString() })),
+  lessons: [{ id:'crypto', title:'Blockchain basics', body:'Crypto', url:'https://academy.binance.com', level:'starting' }, { id:'forex', title:'Pipsology', body:'Forex', url:'https://babypips.com', level:'starting' }, { id:'general', title:'Managing risk', body:'Position sizing', level:'starting' }],
+  levels: [], alerts: [{ id:'crypto', asset_class:'crypto', headline:'Bitcoin moves', created_at:new Date().toISOString() }],
+};
+const catalogue = load('src/data/catalogue.ts', {
+  './market-scope': scope, './live': { liveQuote: () => null }, './logo-plates': { logoPlates: {} }, './logos': { logos: {} }, './prefs': { prefs: {levelId:'starting'} }, './store': { store: { get: () => cache } },
+});
+assert.equal(catalogue.getSignals(undefined, ['forex']).length, 1);
+assert.equal(catalogue.getSignals(undefined, ['forex'])[0].pair, 'EUR/USD');
+assert.equal(catalogue.getSignals(undefined, []).length, 0);
+assert.equal(catalogue.getSignals().length, 3, 'global search keeps all markets');
+assert.equal(catalogue.getTopMarkets(['forex']).length, 1);
+assert.equal(catalogue.getMarketNews(['forex']).length, 1);
+assert.equal(catalogue.getMarketNews().length, 3);
+assert.equal(catalogue.getLessons(['forex']).length, 2, 'forex and general education only');
+assert.equal(catalogue.getMarketAlert(['forex'], ['BTC/USDT']), null, 'watchlist cannot override market selections');
+assert.equal(catalogue.getSignals(undefined, ['crypto']).length, 1, 'changed selections take effect immediately');
+console.log('Market personalization checks passed');

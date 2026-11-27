@@ -44,6 +44,7 @@ export default function SignInScreen() {
     }
     haptics.success();
     saveEmail(email.trim());
+    if (router.canGoBack()) router.dismissAll();
     router.replace('/');
   };
 

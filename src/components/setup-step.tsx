@@ -1,3 +1,4 @@
+import { Redirect } from 'expo-router';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -6,6 +7,7 @@ import { Button } from '@/components/button';
 import { PressableFeedback } from '@/components/pressable-feedback';
 import { Screen } from '@/components/screen';
 import { StepIndicator } from '@/components/step-indicator';
+import { useSetup } from '@/state/setup-context';
 import { spacing, touchTarget } from '@/theme';
 
 type SetupStepProps = {
@@ -29,6 +31,9 @@ export function SetupStep({
   onSkip,
   children,
 }: SetupStepProps) {
+  const { loaded, onboardingDone } = useSetup();
+  // A person who has finished setup never sees these steps again, even by pressing Back.
+  if (loaded && onboardingDone) return <Redirect href="/home" />;
   return (
     <Screen
       glow="top"

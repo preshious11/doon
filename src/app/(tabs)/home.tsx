@@ -32,10 +32,10 @@ export default function HomeScreen() {
 
   const { markets: userMarkets, watchlist } = useSetup();
   const alert = getMarketAlert(userMarkets, watchlist);
-  const markets = getTopMarkets();
-  const signals = getActiveSignals();
-  const news = getMarketNews().slice(0, 3);
-  const lessons = getLessons().slice(0, 3);
+  const markets = getTopMarkets(userMarkets);
+  const signals = getActiveSignals(userMarkets);
+  const news = getMarketNews(userMarkets).slice(0, 3);
+  const lessons = getLessons(userMarkets).slice(0, 3);
 
   return (
     <Screen
