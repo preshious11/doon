@@ -50,9 +50,20 @@ begin
   -- 4. Daily cap blocks pushes once daily_push_cap is reached
   update notification_settings set signal_updates = true where user_id = u1;
   update alert_settings set value = '2' where key = 'daily_push_cap';
+  -- the cap holds back assets that are not on the watchlist; watched assets are never held back
+  delete from watchlist_items where user_id = u1;
   insert into signal_events (signal_id, kind, price) values (sig_id, 'tp3_hit', 109);
   select count(*) into cnt from notification_log where user_id = u1 and status in ('pending', 'sent');
-  assert cnt = 2, 'daily_push_cap=2 must block 3rd push, got ' || cnt;
+  assert cnt = 2, 'daily_push_cap=2 must block a 3rd push, got ' || cnt;
+  -- 4b. The watchlist plays no part: a person who watches nothing still hears about every signal in their markets
+  update alert_settings set value = '300' where key = 'daily_push_cap';
+  delete from notification_log where user_id = u1;
+  insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, status, is_sample)
+  values (a_id, 'sell', '1h', 200, 206, 194, 'cancelled', false) returning id into sig_id;
+  insert into signal_events (signal_id, kind, price) values (sig_id, 'published', 200);
+  assert (select count(*) from notification_log where user_id = u1 and ref_id = sig_id and kind = 'new_signal') = 1,
+    'a person who does not watch the asset must still be notified for their markets';
+  insert into watchlist_items (user_id, asset_id) values (u1, a_id);
   -- 5. A watched asset cannot override deselected markets (independent of daily cap).
   delete from notification_log where user_id = u1;
   delete from user_markets where user_id = u1 and asset_class = 'crypto';
