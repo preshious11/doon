@@ -12,6 +12,7 @@ import { StateMessage } from '@/components/state-message';
 import { getMarketAlert, getSignals } from '@/data/catalogue';
 import { sortSignals } from '@/data/sort-signals';
 import { useSignalsSort } from '@/data/sort-store';
+import { marketPills } from '@/data/market-pills';
 import type { MarketKind } from '@/data/types';
 import { useSetup } from '@/state/setup-context';
 import { spacing } from '@/theme';
@@ -20,14 +21,7 @@ import { useRefresh } from '@/hooks/use-refresh';
 
 type Filter = 'all' | MarketKind;
 
-const filters: readonly { id: Filter; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'crypto', label: 'Crypto' },
-  { id: 'forex', label: 'Forex' },
-  { id: 'stocks', label: 'Stocks' },
-  { id: 'indices', label: 'Indices' },
-  { id: 'commodities', label: 'Commodities' },
-];
+const pillLabel: Record<Filter, string> = { all: 'All', crypto: 'Crypto', forex: 'Forex', stocks: 'Stocks', indices: 'Indices', commodities: 'Commodities' };
 
 export default function SignalsScreen() {
   'use no memo'; // prices move every second; the compiler must not cache what this screen reads
@@ -37,6 +31,7 @@ export default function SignalsScreen() {
   const { markets: userMarkets, watchlist } = useSetup();
   const alert = getMarketAlert(userMarkets, watchlist);
   const [sort] = useSignalsSort();
+  const pills = marketPills<MarketKind>(userMarkets);
   const selectedFilter = filter === 'all' || userMarkets.includes(filter) ? filter : 'all';
   const signals = sortSignals(getSignals(selectedFilter === 'all' ? undefined : selectedFilter, userMarkets), sort);
   const noneAtAll = signals.length === 0 && selectedFilter === 'all';
@@ -71,9 +66,11 @@ export default function SignalsScreen() {
             </View>
           ) : null}
 
-          <View style={styles.pills}>
-            <FilterPills options={filters.filter((item) => item.id === 'all' || userMarkets.includes(item.id))} selected={selectedFilter} onSelect={setFilter} />
-          </View>
+          {pills.length > 0 ? (
+            <View style={styles.pills}>
+              <FilterPills options={pills.map((id) => ({ id, label: pillLabel[id] }))} selected={selectedFilter} onSelect={setFilter} />
+            </View>
+          ) : null}
 
           <AppText variant="headlineMedium" accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.count}>
             {signals.length === 1 ? '1 signal' : `${signals.length} signals`}

@@ -7,7 +7,7 @@ import { TypeChip } from '@/components/type-chip';
 import { mediaAspect, spacing } from '@/theme';
 
 type ArticleHeaderProps = {
-  chip: string;
+  chip?: string;
   byline: string;
   title: string;
   image?: string | null;
@@ -19,7 +19,7 @@ export function ArticleHeader({ chip, byline, title, image }: ArticleHeaderProps
       <BackButton />
       <MediaImage uri={image} style={styles.image} />
       <View style={styles.meta}>
-        <TypeChip label={chip} />
+        {chip ? <TypeChip label={chip} /> : null}
         <AppText variant="caption" color="articleMeta" style={styles.byline}>
           {byline}
         </AppText>

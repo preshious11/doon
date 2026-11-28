@@ -12,6 +12,7 @@ import { PressableFeedback } from '@/components/pressable-feedback';
 import { Screen } from '@/components/screen';
 import { SearchField } from '@/components/search-field';
 import { StateMessage } from '@/components/state-message';
+import { marketPills } from '@/data/market-pills';
 import { includesMarket } from '@/data/market-scope';
 import { getAssetCatalog, marketLabels } from '@/data/search';
 import type { MarketKind } from '@/data/types';
@@ -21,15 +22,9 @@ import { createStyles } from '@/theme/theme-context';
 import { hitSlopFor } from '@/utils/hit-slop';
 import { useLive } from '@/data/live';
 
-type Filter = 'all' | Exclude<MarketKind, 'indices'>;
+type Filter = 'all' | MarketKind;
 
-const filters: readonly { id: Filter; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'crypto', label: 'Crypto' },
-  { id: 'forex', label: 'Forex' },
-  { id: 'stocks', label: 'Stocks' },
-  { id: 'commodities', label: 'Commodities' },
-];
+const pillLabel: Record<Filter, string> = { all: 'All', crypto: 'Crypto', forex: 'Forex', stocks: 'Stocks', indices: 'Indices', commodities: 'Commodities' };
 
 const TOGGLE_SIZE = spacing.xxxl;
 
@@ -42,7 +37,7 @@ export default function AddWatchlistScreen() {
   const [filter, setFilter] = useState<Filter>('all');
   // Only the markets the person trades; everything else stays reachable through global search.
   const catalog = useMemo(() => getAssetCatalog().filter((asset) => asset.icon && includesMarket(userMarkets, asset.market)), [userMarkets]);
-  const shownFilters = filters.filter((item) => item.id === 'all' || userMarkets.includes(item.id));
+  const shownFilters = marketPills<MarketKind>(userMarkets).map((id) => ({ id, label: pillLabel[id] }));
 
   const visible = catalog.filter(
     (asset) =>
@@ -72,7 +67,7 @@ export default function AddWatchlistScreen() {
       </View>
 
       <View style={styles.block}>
-        <FilterPills options={shownFilters} selected={shownFilters.some((item) => item.id === filter) ? filter : 'all'} onSelect={setFilter} />
+        {shownFilters.length > 0 ? <FilterPills options={shownFilters} selected={shownFilters.some((item) => item.id === filter) ? filter : 'all'} onSelect={setFilter} /> : null}
       </View>
 
       <View style={styles.block}>

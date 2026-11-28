@@ -52,7 +52,7 @@ const assetIdOf = (symbol: string) => store.get().assets.find((asset) => asset.s
 export async function loadUserState(userId: string): Promise<UserState> {
   const [profile, markets, platforms, watchlist, settings] = await Promise.all([
     supabase.from('profiles').select('experience_level, onboarding_completed_at').eq('id', userId).maybeSingle(),
-    supabase.from('user_markets').select('asset_class').eq('user_id', userId),
+    supabase.from('user_markets').select('asset_class, position, created_at').eq('user_id', userId).order('position').order('created_at'),
     supabase.from('user_platforms').select('platform_id').eq('user_id', userId),
     supabase.from('watchlist_items').select('asset_id, created_at').eq('user_id', userId).order('created_at'),
     supabase.from('notification_settings').select('*').eq('user_id', userId).maybeSingle(),
@@ -95,7 +95,7 @@ async function writeMarkets(userId: string, markets: MarketId[]) {
     return;
   }
   const added = await write('markets', () =>
-    supabase.from('user_markets').upsert(classes.map((asset_class) => ({ user_id: userId, asset_class })), { onConflict: 'user_id,asset_class' }),
+    supabase.from('user_markets').upsert(classes.map((asset_class, position) => ({ user_id: userId, asset_class, position })), { onConflict: 'user_id,asset_class' }),
   );
   if (!added) return;
   await write('markets cleanup', () => supabase.from('user_markets').delete().eq('user_id', userId).not('asset_class', 'in', `(${classes.join(',')})`));

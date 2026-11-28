@@ -47,8 +47,7 @@ export default function LearnArticleScreen() {
       }>
       <View style={styles.stack}>
         <ArticleHeader
-          chip={lesson.level}
-          byline={`${lesson.source}${lesson.minutes ? ` · ${lesson.minutes} min` : ''}`}
+          byline={`${lesson.source}${lesson.minutes ? ` · ${lesson.minutes} min read` : ''}`}
           title={lesson.title}
           image={lesson.cover}
         />

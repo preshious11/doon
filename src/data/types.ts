@@ -89,7 +89,7 @@ export type RecentSearch = {
 };
 
 export type MarketSummary = {
-  market: Exclude<MarketKind, 'indices'>;
+  market: MarketKind;
   label: string;
   activeSignals: number;
 };

@@ -1,14 +1,13 @@
 import { router } from 'expo-router';
-import { View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { MediaImage } from '@/components/media-image';
 import { PressableFeedback } from '@/components/pressable-feedback';
-import { TypeChip } from '@/components/type-chip';
 import type { Lesson } from '@/data/types';
 import { useLayout } from '@/hooks/use-layout';
 import { mediaAspect, radius, spacing } from '@/theme';
 import { createStyles } from '@/theme/theme-context';
+import { trimToSentence } from '@/utils/text';
 
 function useLessonCardWidth() {
   const { columnWidth, padding } = useLayout();
@@ -26,19 +25,21 @@ export function LessonCard({ lesson, full = false }: LessonCardProps) {
   return (
     <PressableFeedback
       accessibilityRole="button"
-      accessibilityLabel={`${lesson.level} lesson: ${lesson.title}, ${lesson.source}${lesson.minutes ? `, ${lesson.minutes} minutes` : ''}`}
+      accessibilityLabel={`${lesson.title}, ${lesson.source}${lesson.minutes ? `, ${lesson.minutes} minute read` : ''}`}
       onPress={() => router.push({ pathname: '/learn/[id]', params: { id: lesson.id } })}
       style={[styles.card, full ? null : { width: railWidth }]}>
       <MediaImage uri={lesson.cover} style={full ? styles.imageFull : styles.imageRail} />
-      <View style={styles.meta}>
-        <TypeChip label={lesson.level} />
-        <AppText variant="caption" color="textTertiary" numberOfLines={1} style={styles.source}>
-          {lesson.source}
-          {lesson.minutes ? ` · ${lesson.minutes} min` : ''}
-        </AppText>
-      </View>
-      <AppText variant="headline" numberOfLines={3}>
+      <AppText variant="headline" numberOfLines={2}>
         {lesson.title}
+      </AppText>
+      {lesson.summary ? (
+        <AppText variant="footnote" color="textSecondary" numberOfLines={2}>
+          {trimToSentence(lesson.summary, 110)}
+        </AppText>
+      ) : null}
+      <AppText variant="caption" color="textTertiary" numberOfLines={1} style={styles.source}>
+        {lesson.source}
+        {lesson.minutes ? ` · ${lesson.minutes} min read` : ''}
       </AppText>
     </PressableFeedback>
   );

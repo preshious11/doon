@@ -17,6 +17,7 @@ import { iconSize, radius, spacing, touchTarget, typography } from '@/theme';
 import { createStyles, useColors } from '@/theme/theme-context';
 import { hitSlopFor } from '@/utils/hit-slop';
 import { useLive } from '@/data/live';
+import { useSetup } from '@/state/setup-context';
 
 const rowHeight = touchTarget;
 
@@ -27,7 +28,8 @@ export default function SearchScreen() {
   const colors = useColors();
   const [query, setQuery] = useState('');
   const [recents, setRecents] = useState(getRecentSearches);
-  const markets = getMarketSummaries();
+  const { markets: userMarkets } = useSetup();
+  const markets = getMarketSummaries(userMarkets);
   const [results, setResults] = useState<SearchResultsData | null>(null);
   const [failed, setFailed] = useState(false);
   const searching = query.trim().length > 0;

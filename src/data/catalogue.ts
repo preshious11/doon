@@ -4,6 +4,7 @@ import { logoPlates } from './logo-plates';
 import { logos } from './logos';
 import { prefs } from './prefs';
 import { store, type AssetRow, type SignalRow } from './store';
+import { lessonRank } from './market-pills';
 import { tradeResult } from './trade-result';
 import type {
   ClosedSignal,
@@ -272,15 +273,12 @@ export function getRecentSearches(): RecentSearch[] {
   return [];
 }
 
-export function getMarketSummaries(): MarketSummary[] {
-  const open = getSignals();
-  const count = (market: MarketKind) => open.filter((signal) => signal.market === market).length;
-  return [
-    { market: 'crypto', label: 'Crypto', activeSignals: count('crypto') },
-    { market: 'forex', label: 'Forex', activeSignals: count('forex') },
-    { market: 'stocks', label: 'Stocks', activeSignals: count('stocks') },
-    { market: 'commodities', label: 'Commodities', activeSignals: count('commodities') },
-  ];
+// Only the markets the person chose, in the order they chose them.
+export function getMarketSummaries(markets?: readonly MarketKind[]): MarketSummary[] {
+  const open = getSignals(undefined, markets);
+  const labels: Record<MarketKind, string> = { crypto: 'Crypto', forex: 'Forex', stocks: 'Stocks', indices: 'Indices', commodities: 'Commodities' };
+  const shown = markets ?? (Object.keys(labels) as MarketKind[]);
+  return shown.map((market) => ({ market, label: labels[market], activeSignals: open.filter((signal) => signal.market === market).length }));
 }
 
 export function newsMatchesMarkets(row: (ReturnType<typeof store.get>['news'])[number], markets?: readonly MarketKind[]): boolean {
@@ -316,10 +314,13 @@ export function newsForAsset(assetId: string): NewsItem[] {
 export function getLessons(markets?: readonly MarketKind[]): Lesson[] {
   // A person only sees the lessons written for their own experience level.
   const { levels, lessons } = store.get();
+  const order = levels.map((level) => level.id);
   return lessons
-    .filter((row) => !prefs.levelId || row.level === prefs.levelId)
-    .filter((row) => includesContent(markets, contentMarkets(`${row.title} ${row.body} ${row.url ?? ''} ${row.source_name ?? ''}`)))
-    .map((row) => ({
+    .map((row) => ({ row, rank: lessonRank(order, prefs.levelId, row.level) }))
+    .filter((entry): entry is { row: (typeof lessons)[number]; rank: number } => entry.rank !== null)
+    .filter(({ row }) => includesContent(markets, contentMarkets(`${row.title} ${row.body} ${row.url ?? ''} ${row.source_name ?? ''}`)))
+    .sort((a, b) => a.rank - b.rank || a.row.sort_order - b.row.sort_order)
+    .map(({ row }) => ({
       id: row.id,
       title: row.title,
       level: levels.find((level) => level.id === row.level)?.label ?? '',
