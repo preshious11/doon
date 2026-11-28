@@ -7,15 +7,16 @@ import { iconSize } from '@/theme';
 type DirectionArrowProps = {
   direction: Direction;
   size?: number;
+  neutral?: boolean; // Buy or Sell, not profit or loss
 };
 
-export function DirectionArrow({ direction, size = iconSize.xs }: DirectionArrowProps) {
+export function DirectionArrow({ direction, size = iconSize.xs, neutral = false }: DirectionArrowProps) {
   return (
     <View style={direction === 'down' ? styles.down : undefined}>
       <Icon
         source={require('@/assets/icons/arrow-up-right.svg')}
         size={size}
-        color={direction === 'up' ? 'positive' : 'negative'}
+        color={neutral ? 'textSecondary' : direction === 'up' ? 'positive' : 'negative'}
       />
     </View>
   );

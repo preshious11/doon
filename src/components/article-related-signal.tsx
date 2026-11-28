@@ -3,6 +3,7 @@ import { View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { PressableFeedback } from '@/components/pressable-feedback';
+import { SidePill } from '@/components/side-pill';
 import type { RelatedSignal } from '@/data/article-types';
 import { radius, spacing } from '@/theme';
 import { createStyles } from '@/theme/theme-context';
@@ -22,9 +23,12 @@ export function ArticleRelatedSignal({ signal }: { signal: RelatedSignal }) {
         style={styles.row}>
         <View style={styles.left}>
           <AppText variant="bodyMedium">{signal.pair}</AppText>
-          <AppText variant="footnote" color={signal.side === 'buy' ? 'positive' : 'negative'}>
-            {sideLabel} · {signal.timeframe}
-          </AppText>
+          <View style={styles.sideRow}>
+            <SidePill side={signal.side} />
+            <AppText variant="footnote" color="textSecondary">
+              {signal.timeframe}
+            </AppText>
+          </View>
         </View>
         <View style={styles.right}>
           <AppText variant="bodyBold" tabular>
@@ -52,5 +56,6 @@ const useStyles = createStyles((colors) => ({
     paddingVertical: spacing.md,
   },
   left: { gap: spacing.xs, flexShrink: 1 },
+  sideRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   right: { gap: spacing.xs, alignItems: 'flex-end' },
 }));

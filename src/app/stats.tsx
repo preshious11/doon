@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { BackButton } from '@/components/back-button';
-import { DirectionArrow } from '@/components/direction-badge';
+import { SidePill } from '@/components/side-pill';
 import { Icon } from '@/components/icon';
 import { PairIcon } from '@/components/pair-icon';
 import { Pill } from '@/components/pill';
@@ -249,7 +249,6 @@ function Metric({
 function ResultCard({ item }: { item: ClosedSignal }) {
   const won = item.outcome === 'target';
   const expired = item.outcome === 'expired';
-  const sideColor = item.side === 'buy' ? 'positive' : 'negative';
   const resultColor = won ? 'positive' : expired ? 'textSecondary' : 'negativeText';
   const styles = useStyles();
   const sideWord = item.side === 'buy' ? 'Buy' : 'Sell';
@@ -267,9 +266,9 @@ function ResultCard({ item }: { item: ClosedSignal }) {
           </AppText>
         </View>
         <View style={styles.sideRow}>
-          <DirectionArrow direction={item.side === 'buy' ? 'up' : 'down'} size={iconSize.xs} />
-          <AppText variant="caption" color={sideColor}>
-            {`${sideWord} · ${item.timeframe} · ${item.whenLabel}`}
+          <SidePill side={item.side} />
+          <AppText variant="caption" color="textTertiary">
+            {`${item.timeframe} · ${item.whenLabel}`}
           </AppText>
         </View>
       </View>

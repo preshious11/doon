@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
-import { DirectionArrow } from '@/components/direction-badge';
+import { SidePill } from '@/components/side-pill';
 import { LevelGrid } from '@/components/level-grid';
 import { PairIcon } from '@/components/pair-icon';
 import { PressableFeedback } from '@/components/pressable-feedback';
@@ -14,8 +14,6 @@ export function SignalCard({ signal }: { signal: Signal }) {
   const styles = useStyles();
   const colors = useColors();
   const sideWord = signal.side === 'buy' ? 'Buy' : 'Sell';
-  const sideDirection = signal.side === 'buy' ? 'up' : 'down';
-  const sideColor = signal.side === 'buy' ? 'positive' : 'negative';
   const resultColor = signal.resultTone === 'positive' ? 'positive' : signal.resultTone === 'negative' ? 'negative' : 'textTertiary';
   const barColor = signal.progressTone === 'positive' ? colors.positive : signal.progressTone === 'negative' ? colors.negative : colors.textTertiary;
   const topRight = signal.price ?? '\u2014';
@@ -36,10 +34,7 @@ export function SignalCard({ signal }: { signal: Signal }) {
             <AppText variant="bodyMedium">{signal.pair}</AppText>
           </View>
           <View style={styles.metaRow}>
-            <DirectionArrow direction={sideDirection} />
-            <AppText variant="footnote" color={sideColor}>
-              {sideWord}
-            </AppText>
+            <SidePill side={signal.side} />
             <View style={styles.dot} />
             <AppText variant="caption" color="textTertiary">
               {signal.postedAgo}

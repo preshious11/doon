@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
-import { DirectionArrow } from '@/components/direction-badge';
+import { SidePill } from '@/components/side-pill';
 import { PairIcon } from '@/components/pair-icon';
 import { toneColor } from '@/components/signal-detail-tone';
 import type { SignalDetail } from '@/data/signal-detail-types';
@@ -9,7 +9,6 @@ import { iconSize, spacing } from '@/theme';
 
 export function SignalDetailHeader({ detail }: { detail: SignalDetail }) {
   const sideWord = detail.side === 'buy' ? 'Buy' : 'Sell';
-  const sideColor = detail.side === 'buy' ? 'positive' : 'negative';
 
   return (
     <View
@@ -25,9 +24,9 @@ export function SignalDetailHeader({ detail }: { detail: SignalDetail }) {
           </AppText>
         </View>
         <View style={styles.sideRow}>
-          <DirectionArrow direction={detail.side === 'buy' ? 'up' : 'down'} size={iconSize.xs} />
-          <AppText variant="footnote" color={sideColor}>
-            {sideWord} · {detail.timeframe}
+          <SidePill side={detail.side} />
+          <AppText variant="footnote" color="textSecondary">
+            {detail.timeframe}
           </AppText>
           <AppText variant="footnote" color="textSecondary" numberOfLines={1} style={styles.meta}>
             · {detail.metaLabel}
