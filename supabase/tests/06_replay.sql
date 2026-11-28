@@ -32,6 +32,8 @@ begin
 
   -- 2. Collector
   perform collect_candidates();
+  -- the collector marks new candidates as waiting for generated text; this test does not generate any
+  update signal_candidates set ai_status = 'skipped' where asset_id = a;
   select id into c_id from signal_candidates where asset_id = a and status = 'pending' order by created_at desc limit 1;
   assert c_id is not null, 'collector must produce a candidate';
 

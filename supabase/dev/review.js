@@ -28,19 +28,25 @@ function env(name) {
   await client.connect();
   try {
     if (command === 'list') {
-      const { rows } = await client.query('select * from review_queue');
+      const { rows } = await client.query(
+        'select q.*, c.ai_text, c.ai_status, c.ai_version, c.ai_edited_by from review_queue q join signal_candidates c on c.id = q.id',
+      );
       if (rows.length === 0) console.log('Nothing is waiting for review.');
       rows.forEach((r) =>
-        console.log(`${r.id}\n  ${r.symbol} ${r.timeframe} ${r.direction.toUpperCase()} (${r.rule})  entry ${r.entry_price}  SL ${r.stop_loss}  TP ${r.tp1} / ${r.tp2} / ${r.tp3}  R:R at TP2 ${r.reward_to_risk_tp2}\n  ${r.rationale}\n`),
+        console.log(`${r.id}\n  ${r.symbol} ${r.timeframe} ${r.direction.toUpperCase()} (${r.rule})  entry ${r.entry_price}  SL ${r.stop_loss}  TP ${r.tp1} / ${r.tp2} / ${r.tp3}  R:R at TP2 ${r.reward_to_risk_tp2}\n  Text (${r.ai_status}${r.ai_version ? `, prompt v${r.ai_version}` : ''}${r.ai_edited_by ? `, edited by ${r.ai_edited_by}` : ''}):\n  ${r.ai_text || r.rationale}\n`),
       );
     } else if (command === 'approve' && id && who) {
       await client.query('select approve_candidate($1, $2)', [id, who]);
       console.log('Approved. The publisher turns it into an active signal within a minute.');
+    } else if (command === 'edit' && id && who && reason.length) {
+      // The words after the name are the new explanation. It is saved as written and published with the signal.
+      await client.query("update signal_candidates set ai_text = $1, ai_status = 'done', ai_edited_by = $2 where id = $3 and status = 'pending'", [reason.join(' '), who, id]);
+      console.log('Text saved. Approve the candidate to publish it.');
     } else if (command === 'reject' && id && who && reason.length) {
       await client.query('select reject_candidate($1, $2, $3)', [id, who, reason.join(' ')]);
       console.log('Rejected.');
     } else {
-      console.log('Usage: list | approve <id> <name> | reject <id> <name> <reason>');
+      console.log('Usage: list | approve <id> <name> | reject <id> <name> <reason> | edit <id> <name> <new text>');
       process.exitCode = 1;
     }
   } catch (e) {
