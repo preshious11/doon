@@ -19,7 +19,7 @@ function env(name) {
     port: 5432,
     user: env('SUPABASE_DB_USER') || 'postgres.etiqisoxcvfiokptdfyd',
     password: env('SUPABASE_DB_PASSWORD'),
-    database: 'postgres',
+    database: process.env.DOON_DB || 'postgres',
     ssl: { rejectUnauthorized: false },
   });
   await client.connect();
