@@ -15,7 +15,7 @@ const marketOfClass = Object.fromEntries(Object.entries(classOfMarket).map(([mar
   MarketId
 >;
 
-export type NotificationPrefsRow = { signals: boolean; updates: boolean; alerts: boolean };
+export type NotificationPrefsRow = { signals: boolean; updates: boolean; alerts: boolean; news: boolean };
 
 export type UserState = {
   experience: ExperienceId | null;
@@ -74,6 +74,7 @@ export async function loadUserState(userId: string): Promise<UserState> {
       signals: settings.data?.new_signals ?? true,
       updates: settings.data?.signal_updates ?? true,
       alerts: settings.data?.market_alerts ?? false,
+      news: settings.data?.news ?? false,
     },
     onboardingDone: Boolean(profile.data?.onboarding_completed_at),
   };
@@ -135,7 +136,7 @@ export async function saveNotifications(userId: string, prefs: NotificationPrefs
   await write('notification settings', () =>
     supabase
       .from('notification_settings')
-      .upsert({ user_id: userId, new_signals: prefs.signals, signal_updates: prefs.updates, market_alerts: prefs.alerts }),
+      .upsert({ user_id: userId, new_signals: prefs.signals, signal_updates: prefs.updates, market_alerts: prefs.alerts, news: prefs.news }),
   );
 }
 

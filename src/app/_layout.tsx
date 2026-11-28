@@ -25,6 +25,8 @@ SplashScreen.preventAutoHideAsync();
 const compactSheetRoutes = [
   'theme-sheet',
   'notifications-sheet',
+  'notification-permission-sheet',
+  'notification-settings-sheet',
   'trading-level-sheet',
   'markets-sheet',
   'sign-out-sheet',

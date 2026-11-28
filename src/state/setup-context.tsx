@@ -32,7 +32,7 @@ type SetupState = {
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 
-export type NotificationPrefs = { signals: boolean; updates: boolean; alerts: boolean };
+export type NotificationPrefs = { signals: boolean; updates: boolean; alerts: boolean; news: boolean };
 
 type SetupContextValue = SetupState & {
   setExperience: (id: ExperienceId) => void;
@@ -61,7 +61,7 @@ const initial: SetupState = {
   platforms: [],
   watchlist: [],
   theme: 'system',
-  notifications: { signals: true, updates: true, alerts: false },
+  notifications: { signals: true, updates: true, alerts: false, news: false },
   hapticsOn: true,
   loaded: false,
   onboardingDone: false,

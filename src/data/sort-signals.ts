@@ -19,10 +19,6 @@ function minutesAgo(label: string): number {
   return amount;
 }
 
-function percentMove(label: string): number {
-  return Math.abs(Number.parseFloat(label.replace(/[^\d.+-]/g, '')) || 0);
-}
-
 function resultValue(label: string): number {
   return Number.parseFloat(label.replace('−', '-')) || 0;
 }

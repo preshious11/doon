@@ -8,21 +8,17 @@ import { Icon } from '@/components/icon';
 import { SearchField } from '@/components/search-field';
 import { SetupStep } from '@/components/setup-step';
 import { getPopularAssets } from '@/content/setup-options';
-import { requestNotificationPermission } from '@/lib/notifications';
-import { useAuth } from '@/state/auth-context';
 import { useSetup } from '@/state/setup-context';
 import { haptics } from '@/utils/haptics';
 import { spacing, iconSize } from '@/theme';
 
 export default function WatchlistSetupScreen() {
-  const { session } = useAuth();
   const { watchlist, markets, toggleWatch, finishOnboarding } = useSetup();
   const [query, setQuery] = useState('');
   const matches = getPopularAssets(markets).filter((symbol) => symbol.toLowerCase().includes(query.trim().toLowerCase()));
 
   const finish = async () => {
     haptics.success();
-    await requestNotificationPermission(session?.user.id);
     finishOnboarding();
     // Clear the sign-up and setup screens from the stack so Back from Home leaves the app instead of returning to them.
     if (router.canGoBack()) router.dismissAll();

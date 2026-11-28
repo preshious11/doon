@@ -4,8 +4,9 @@ import { AppState } from 'react-native';
 import { applyStored, startLive, stopLive, touch } from '@/data/live';
 import {
   ensureNotificationChannels,
+  getPermissionDetails,
   listenNotificationTaps,
-  promptForNotifications,
+  registerPushToken,
 } from '@/lib/notifications';
 import { supabase } from '@/lib/supabase';
 import { loadCatalogue, store } from '@/data/store';
@@ -50,10 +51,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!ready || !session?.user.id) return;
     const userId = session.user.id;
-    // Ask for notifications, at launch and again whenever the app comes back to the front (for example after the person
-    // switched them on in settings). A granted permission just registers this device.
+    // Register this device whenever notifications are allowed (also after the person switches them on in their phone's
+    // settings). Asking for permission is not done here: Home shows Doon's own sheet once.
     const check = () => {
-      void ensureNotificationChannels().then(() => promptForNotifications(userId)).catch(() => undefined);
+      void ensureNotificationChannels()
+        .then(getPermissionDetails)
+        .then((os) => (os.status === 'granted' ? registerPushToken(userId) : undefined))
+        .catch(() => undefined);
     };
     check();
     const appState = AppState.addEventListener('change', (next) => {
