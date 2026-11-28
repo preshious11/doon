@@ -28,9 +28,10 @@ export function stepHide(
   contentHeight: number,
   viewHeight: number,
   max: number,
-  threshold: number = HIDE_THRESHOLD,
+  threshold?: number,
 ): HideStep {
   'worklet';
+  const limit = threshold ?? HIDE_THRESHOLD;
   const maxY = contentHeight - viewHeight;
   // Content that fits on screen never scrolls, so the bar stays put.
   if (maxY <= 0) return { state: { translate: 0, lastY: 0, direction: 0, run: 0 }, forceShow: state.translate !== 0 };
@@ -45,7 +46,7 @@ export function stepHide(
   const sameRun = direction === state.direction;
   const run = (sameRun ? state.run : 0) + Math.abs(delta);
   // The first `threshold` points of a run do nothing; after that the bar follows the finger one to one.
-  const counted = run <= threshold ? 0 : Math.min(Math.abs(delta), run - threshold);
+  const counted = run <= limit ? 0 : Math.min(Math.abs(delta), run - limit);
   const translate = clamp(state.translate + direction * counted, 0, max);
   return { state: { translate, lastY: y, direction, run }, forceShow: false };
 }
