@@ -15,6 +15,7 @@ module.exports = [
   { key: 'legal.declined.signUp', screen: 'Sign up', file: 'src/app/sign-up.tsx', old: '', text: 'To create an account, you need to accept the Terms and Privacy policy.', max: 100 },
   { key: 'legal.saveError', screen: 'Terms', file: 'src/components/terms-gate.tsx', old: 'We could not save that. Check your connection and try again.', text: 'We couldn’t save that. Check your connection and try again.', max: 100 },
   { key: 'legal.loadError', screen: 'Terms', file: 'src/components/terms-gate.tsx', old: '', text: 'We couldn’t load the documents. Check your connection and try again.', max: 100 },
+  { key: 'legal.close', screen: 'Terms', file: 'src/components/terms-modal.tsx', old: '', text: 'Close', max: 20 },
   { key: 'legal.retry', screen: 'Terms', file: 'src/components/terms-gate.tsx', old: '', text: 'Try again', max: 20 },
   { key: 'legal.signOut', screen: 'Terms', file: 'src/components/terms-gate.tsx', old: 'Sign out', text: 'Sign out', max: 20 },
 ];

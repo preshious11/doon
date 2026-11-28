@@ -16,8 +16,9 @@ export default function ExperienceScreen() {
   return (
     <SetupStep
       step={0}
-      hint={t('setup.pickOne')}
-      title="What’s your trading experience?"
+      hint={t('setup.experience.line')}
+      title={t('setup.experience.title')}
+      nextLabel={t('setup.experience.button')}
       nextDisabled={experience === null}
       onNext={() => router.push('/setup/markets')}>
       {rows.map((row, i) => (

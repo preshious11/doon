@@ -2,7 +2,6 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText } from '@/components/app-text';
 import { SheetButton, SheetFrame } from '@/components/sheet-parts';
 import { spacing } from '@/theme';
 import { useCopy } from '@/lib/copy';
@@ -34,9 +33,6 @@ export default function AccountVerifiedScreen() {
           contentFit="contain"
           accessible={false}
         />
-        <AppText variant="footnote" color="sheetSubtitle" style={styles.center}>
-          {t('verified.body')}
-        </AppText>
       </View>
     </SheetFrame>
   );

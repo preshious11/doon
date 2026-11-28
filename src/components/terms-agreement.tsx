@@ -12,6 +12,8 @@ import { createStyles } from '@/theme/theme-context';
 
 type Props = {
   mode: 'signUp' | 'returning';
+  // The modal has its own header with the title, so the title is not repeated in the text.
+  showTitle?: boolean;
   busy: boolean;
   error?: string;
   // Called with the version that was shown, so the account records exactly what was read.
@@ -21,7 +23,7 @@ type Props = {
 
 // Terms of use and Privacy policy, read to the end before Accept turns on. Used for a new sign-up and, once, for someone who has an
 // account but never accepted the current version.
-export function TermsAgreement({ mode, busy, error, onAccept, onDecline }: Props) {
+export function TermsAgreement({ mode, showTitle = true, busy, error, onAccept, onDecline }: Props) {
   const t = useCopy();
   const styles = useStyles();
   const { state, reload } = useLegalForAccepting();
@@ -50,9 +52,11 @@ export function TermsAgreement({ mode, busy, error, onAccept, onDecline }: Props
         onLayout={onLayout}
         onContentSizeChange={onContentSizeChange}
         showsVerticalScrollIndicator>
-        <AppText variant="title" accessibilityRole="header">
-          {mode === 'returning' ? t('legal.returning.title') : t('legal.modal.title')}
-        </AppText>
+        {showTitle ? (
+          <AppText variant="title" accessibilityRole="header">
+            {mode === 'returning' ? t('legal.returning.title') : t('legal.modal.title')}
+          </AppText>
+        ) : null}
         <AppText variant="subheadMedium" color="textSecondary">
           {mode === 'returning' ? t('legal.returning.intro') : t('legal.modal.intro')}
         </AppText>

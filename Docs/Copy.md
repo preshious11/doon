@@ -13,14 +13,14 @@ The strings not listed here have not been rewritten yet (see the report).
 | Onboarding | onboarding.slide3.body | Stay ahead with daily market breakdowns and bite-sized trading lessons. | Short lessons and daily market notes, written for your level. | 90 |
 | Setup | setup.pickOne | Please choose one | Pick one | 40 |
 | Setup | setup.pickAll | Please select all that apply | Pick all that apply | 40 |
-| Setup | setup.watchlist.title | Build your watchlist | Pick assets to follow | 40 |
+| Setup: watchlist | setup.watchlist.title | Pick assets to follow | What do you want to follow? | 40 |
 | Setup | setup.watchlist.note | Notifications cover watchlist signals, target and stop updates, and major market alerts. | Alerts come from your markets. Following an asset keeps it handy. | 90 |
 | Sign in | signIn.subtitle | Sign in to access all signals across stocks, crypto, and forex. | Sign in to see today’s signals. | 90 |
 | Sign up | signUp.subtitle | Real-time setups and market insights for stocks, currencies, and crypto. | Create an account to get signals for your markets. | 90 |
-| Account verified | verified.title | Account verified | Email confirmed | 40 |
-| Account verified | verified.subtitle | Congratulations! Your account has been verified successfully. | Your account is ready. | 90 |
+| Email confirmed | verified.title | Email confirmed | Email confirmed | 40 |
+| Email confirmed | verified.subtitle | Your account is ready. | Next, set up your account so we can show you the signals you care about. | 100 |
 | Account verified | verified.body | You are all set to customize your experience, pick your preferred markets, and build your watchlist. | Next, tell us what you trade. | 90 |
-| Account verified | verified.button | Setup account | Continue | 20 |
+| Email confirmed | verified.button | Continue | Set up account | 30 |
 | Account deleted | deleted.title | Account deleted | Account deleted | 40 |
 | Account deleted | deleted.body | Your account, watchlist and settings have been removed. You can create a new account at any time. | Your account and data are gone. You can sign up again any time. | 90 |
 | Account deleted | deleted.button | Back to start | Back to start | 20 |
@@ -116,6 +116,7 @@ The strings not listed here have not been rewritten yet (see the report).
 | Sign up | legal.declined.signUp |  | To create an account, you need to accept the Terms and Privacy policy. | 100 |
 | Terms | legal.saveError | We could not save that. Check your connection and try again. | We couldn’t save that. Check your connection and try again. | 100 |
 | Terms | legal.loadError |  | We couldn’t load the documents. Check your connection and try again. | 100 |
+| Terms | legal.close |  | Close | 20 |
 | Terms | legal.retry |  | Try again | 20 |
 | Terms | legal.signOut | Sign out | Sign out | 20 |
 | Name sheet | profile.name.title |  | Your name | 30 |
@@ -125,3 +126,14 @@ The strings not listed here have not been rewritten yet (see the report).
 | Name sheet | profile.name.tooLong |  | Use 50 characters or fewer. | 60 |
 | Name sheet | profile.name.failed |  | We couldn’t save your name. Check your connection and try again. | 100 |
 | Profile details | profile.name.add | Add your name | Add your name | 30 |
+| Setup: markets | setup.markets.title | Which markets do you trade? | What do you trade? | 40 |
+| Setup: markets | setup.markets.line | Pick all that apply | Pick the markets you want signals for. You can change this later. | 90 |
+| Setup: markets | setup.markets.button | Next | Continue | 20 |
+| Setup: experience | setup.experience.title | What’s your trading experience? | How long have you been trading? | 40 |
+| Setup: experience | setup.experience.line | Pick one | This helps us explain things at the right level. | 90 |
+| Setup: experience | setup.experience.button | Next | Continue | 20 |
+| Setup: platforms | setup.platforms.title | Where do you place your trades? | Where do you trade? | 40 |
+| Setup: platforms | setup.platforms.line | Please select all that apply | Pick the platforms you use. Signals link out to them. | 90 |
+| Setup: platforms | setup.platforms.button | Next | Continue | 20 |
+| Setup: watchlist | setup.watchlist.line | Please select all that apply | Pick assets to keep an eye on. You can change this later. | 90 |
+| Setup: watchlist | setup.watchlist.button | Complete | Finish setup | 20 |

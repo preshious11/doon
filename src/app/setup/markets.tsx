@@ -16,8 +16,9 @@ export default function MarketsScreen() {
   return (
     <SetupStep
       step={1}
-      hint={t('setup.pickAll')}
-      title="Which markets do you trade?"
+      hint={t('setup.markets.line')}
+      title={t('setup.markets.title')}
+      nextLabel={t('setup.markets.button')}
       nextDisabled={markets.length === 0}
       onNext={() => router.push('/setup/platforms')}>
       {rows.map((row, i) => (

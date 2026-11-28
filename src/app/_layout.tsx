@@ -38,7 +38,6 @@ const compactSheetRoutes = [
   'stats-assets-sheet',
   'signals-sort-sheet',
   'chart-interval-sheet',
-  'account-verified',
 ] as const;
 
 const scrollableSheetRoutes = [
@@ -93,6 +92,8 @@ function ThemedStack() {
         {compactSheetRoutes.map((name) => (
           <Stack.Screen key={name} name={name} options={compactSheetOptions} />
         ))}
+        {/* Email confirmed: a short sheet, not a full screen. */}
+        <Stack.Screen name="account-verified" options={{ ...compactSheetOptions, sheetAllowedDetents: [0.55] }} />
         {scrollableSheetRoutes.map((name) => (
           <Stack.Screen key={name} name={name} options={scrollableSheetOptions} />
         ))}

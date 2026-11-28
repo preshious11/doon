@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { TermsAgreement } from '@/components/terms-agreement';
+import { TermsModal } from '@/components/terms-modal';
 import { store } from '@/data/store';
 import { useCopy } from '@/lib/copy';
 import { supabase } from '@/lib/supabase';
@@ -51,7 +50,6 @@ export function TermsGate({ children }: { children: ReactNode }) {
 function GateScreen({ mode, onAccepted }: { mode: Exclude<TermsGateMode, 'none'>; onAccepted: () => void }) {
   const t = useCopy();
   const styles = useStyles();
-  const insets = useSafeAreaInsets();
   const { signOut, deleteAccount } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
@@ -86,8 +84,8 @@ function GateScreen({ mode, onAccepted }: { mode: Exclude<TermsGateMode, 'none'>
   }, [busy, mode, deleteAccount, signOut]);
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-      <TermsAgreement mode={mode === 'new' ? 'signUp' : 'returning'} busy={busy} error={error} onAccept={accept} onDecline={decline} />
+    <View style={styles.root}>
+      <TermsModal visible mode={mode === 'new' ? 'signUp' : 'returning'} busy={busy} error={error} onAccept={accept} onDecline={decline} />
     </View>
   );
 }

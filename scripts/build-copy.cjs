@@ -7,7 +7,10 @@ const base = require('./copy-source.cjs');
 // Later batches live in scripts/copy-source-<name>.cjs. Each batch is seeded by its own migration (scripts/copy-migration.cjs),
 // so a migration that has already been applied is never rewritten.
 const extraFiles = fs.readdirSync(__dirname).filter((f) => /^copy-source-.+\.cjs$/.test(f)).sort();
-const rows = [...base, ...extraFiles.flatMap((f) => require(`./${f}`))];
+// A later batch replaces an earlier row with the same key.
+const byKey = new Map();
+for (const row of [...base, ...extraFiles.flatMap((f) => require(`./${f}`))]) byKey.set(row.key, { ...byKey.get(row.key), ...row });
+const rows = [...byKey.values()];
 
 const esc = (s) => s.replace(/'/g, "''");
 const q = (s) => `'${esc(s)}'`;
