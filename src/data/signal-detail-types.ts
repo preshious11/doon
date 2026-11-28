@@ -40,7 +40,7 @@ export type SignalDetail = {
   progressTone: 'positive' | 'negative' | 'neutral';
   summaryLabel: string;
   summaryValue: string;
-  rationale: string;
+  explanation: ExplanationView;
   proxyNote?: string;
   stopMoveNote?: string;
   // False once a target has been hit: the entry is no longer open, so there is nothing to trade on.
@@ -52,3 +52,7 @@ export type SignalDetail = {
   primaryPlatform: SignalPlatform;
   otherPlatforms: SignalPlatform[];
 };
+
+// What "Why this signal" shows: the written text when it has passed every check, otherwise lines of measured facts (with a caption while
+// the text is still being prepared).
+export type ExplanationView = { text?: string; lines: string[]; caption?: string };

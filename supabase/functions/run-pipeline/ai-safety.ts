@@ -43,7 +43,7 @@ export function numbersInFacts(facts: unknown): Set<string> {
     if (Number.isFinite(n)) out.add(n.toPrecision(10));
   }
   // A number written in words inside the facts ("about two hours") may be repeated in words.
-  for (const match of JSON.stringify(facts).toLowerCase().matchAll(/(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|fifty|hundred)/g)) {
+  for (const match of JSON.stringify(facts).toLowerCase().matchAll(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|fifty|hundred)\b/g)) {
     out.add(NUMBER_WORDS[match[1]].toPrecision(10));
   }
   return out;

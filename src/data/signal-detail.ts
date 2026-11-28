@@ -1,15 +1,19 @@
+import { plainResultLine } from '@/lib/close-line';
+import { copy } from '@/lib/copy';
+import { explanationView } from '@/lib/fact-lines';
 import { ago, classOf, getClosedSignals, getMarketNews, getSignals } from './catalogue';
 import { logoPlates } from './logo-plates';
 import { logos } from './logos';
 import { prefs } from './prefs';
 import { store, type PlatformRow } from './store';
 import type {
+  ExplanationView,
   SignalDetail,
   SignalDetailLevel,
   SignalDetailTone,
   SignalPlatform,
 } from './signal-detail-types';
-import type { ClosedSignal, MarketKind, NewsItem, Signal } from './types';
+import type { ClosedSignal, ExplanationData, MarketKind, NewsItem, Signal } from './types';
 
 const TIMEFRAMES = ['15m', '1H', '4H', '1D'] as const;
 
@@ -114,7 +118,7 @@ function activeDetail(signal: Signal): SignalDetail {
     progressTone: signal.progressTone,
     summaryLabel: 'Risk to reward',
     summaryValue: riskReward(values),
-    rationale: signal.reason ?? '',
+    explanation: explanationFor(signal.explanation),
     proxyNote: signal.proxyNote,
     stopMoveNote: hasRealTp1 ? 'Consider moving your stop to entry' : undefined,
     entryOpen: !signal.statusLabel || !/TP\s?\d/i.test(signal.statusLabel),
@@ -146,15 +150,13 @@ function timelineFor(signalId: string): { label: string; when: string }[] {
 
 // One plain sentence on how the signal ended. R is the result measured in units of the risk taken (entry to stop).
 function closeSummaryFor(item: ClosedSignal): string {
+  // A written text only when it has passed every check; otherwise a plain line built from the real numbers.
   if (item.closeText) return item.closeText;
-  const result = item.resultLabel;
-  if (item.outcome === 'target') {
-    return `${item.outcomeLabel}. The signal closed with a result of ${result}, where 1R is the distance from entry to the stop loss.`;
-  }
-  if (item.outcome === 'expired') {
-    return `The signal ran out of time before reaching a target or its stop, and was closed at the last price with a result of ${result}.`;
-  }
-  return `Price reached the stop loss and the signal closed with a result of ${result}, where 1R is the distance from entry to the stop loss.`;
+  return plainResultLine(item.outcome === 'target' ? 'target' : item.outcome === 'expired' ? 'expired' : 'stopped', item.highestTp, item.resultR ?? 0, copy);
+}
+
+function explanationFor(data: ExplanationData | undefined): ExplanationView {
+  return explanationView(data, copy);
 }
 
 function closedDetail(item: ClosedSignal): SignalDetail {
@@ -185,7 +187,7 @@ function closedDetail(item: ClosedSignal): SignalDetail {
     progressTone: won ? 'positive' : 'negative',
     summaryLabel: 'Final result',
     summaryValue: `${item.resultLabel}${item.movePct ? ` · ${item.movePct} price move` : ''} (${item.outcomeLabel})`,
-    rationale: item.reason ?? '',
+    explanation: explanationFor(item.explanation),
     entryOpen: false,
     closeSummary: closeSummaryFor(item),
     timeline: timelineFor(item.id),

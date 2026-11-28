@@ -54,6 +54,8 @@ export type Signal = {
   timeframe?: string;
   numbers?: LevelNumbers;
   reason?: string;
+  /** What "Why this signal" shows: the written explanation once it has passed every check, otherwise the measured facts. */
+  explanation?: ExplanationData;
   isSample?: boolean;
   // For markets without a streamed price: when the last candle behind the progress figure was stored.
   asOf?: string;
@@ -136,6 +138,10 @@ export type ClosedSignal = {
   levelValues: { entry: string; sl: string; tp1: string; tp2: string; tp3: string };
   numbers?: LevelNumbers;
   reason?: string;
+  explanation?: ExplanationData;
+  /** The highest target reached (0 to 3) and the result in R, for the plain result line. */
+  highestTp?: number;
+  resultR?: number;
   closedAt: string;
   // How far price moved from entry to the exit, as a percentage, when it was recorded.
   movePct?: string;
@@ -154,3 +160,5 @@ export type RecordSummary = {
   stops: number;
   expired: number;
 };
+
+export type ExplanationData = { status: 'none' | 'pending' | 'ready' | 'gave_up'; text?: string; facts?: unknown };

@@ -1,7 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-import { generateCandidateTexts, generateCloseTexts } from './ai-text.ts';
+import { generateExplanations, generateCloseTexts } from './ai-text.ts';
 import { ingestExternalProviders } from './providers.ts';
 
 const corsHeaders = {
@@ -103,11 +103,12 @@ serve(async (req: Request) => {
     // 2. Evaluate rule engine on freshly closed candles (EMA cross, 20-bar breakout)
     await runRpc('collect_candidates', 'collect_candidates');
 
-    // 2b. Write the explanation for each new candidate (it waits for this, up to 10 minutes, before it is vetted).
+    // 2b. Facts are already stored with each candidate. Try to write the explanation for new signals now, then retry the ones that are due.
+    //     A signal is never held back for its text: vetting and publishing below do not wait.
     try {
-      results['ai_candidate_text'] = { status: 'success', data: await generateCandidateTexts(supabase, geminiKey) };
+      results['ai_explanations'] = { status: 'success', data: await generateExplanations(supabase, geminiKey) };
     } catch (aiErr: unknown) {
-      results['ai_candidate_text'] = { status: 'failed', error: aiErr instanceof Error ? aiErr.message : String(aiErr) };
+      results['ai_explanations'] = { status: 'failed', error: aiErr instanceof Error ? aiErr.message : String(aiErr) };
     }
 
     // 3. Vet pending candidates (auto-promotes to 'accepted' and calls publish_approved when auto_publish = true)

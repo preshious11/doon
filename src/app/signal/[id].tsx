@@ -108,14 +108,29 @@ export default function SignalDetailScreen() {
           </View>
         ) : null}
 
-        <View style={styles.section}>
-          <SectionHeader title="Why this signal" />
-          <View style={styles.why}>
-            <AppText variant="subhead" color="textSecondary">
-              {detail.rationale}
-            </AppText>
+        {detail.explanation.text || detail.explanation.lines.length > 0 ? (
+          <View style={styles.section}>
+            <SectionHeader title="Why this signal" />
+            <View style={styles.why}>
+              {detail.explanation.text ? (
+                <AppText variant="subhead" color="textSecondary">
+                  {detail.explanation.text}
+                </AppText>
+              ) : (
+                detail.explanation.lines.map((line) => (
+                  <AppText key={line} variant="subhead" color="textSecondary">
+                    {line}
+                  </AppText>
+                ))
+              )}
+              {detail.explanation.caption ? (
+                <AppText variant="footnote" color="textTertiary">
+                  {detail.explanation.caption}
+                </AppText>
+              ) : null}
+            </View>
           </View>
-        </View>
+        ) : null}
 
         {detail.news.length > 0 ? (
           <View style={styles.section}>

@@ -346,3 +346,24 @@ update signals set close_text = null, close_text_draft = null, close_text_note =
        close_text_until = case when closed_at > now() - interval '48 hours' then now() + interval '24 hours' else closed_at + interval '24 hours' end
 where closed_at is not null and not is_sample;
 update signals set close_text_status = 'gave_up' where close_text_status = 'none' and close_text_until is not null and close_text_until <= now();
+
+-- 10. Wording for the measured facts and the plain result line.
+
+insert into app_copy (key, locale, text, version, max_len) values
+  ('facts.rule.ema_cross.buy', 'en', 'Rule: EMA 20 crossed above EMA 50 on the {timeframe} chart.', 1, 100),
+  ('facts.rule.ema_cross.sell', 'en', 'Rule: EMA 20 crossed below EMA 50 on the {timeframe} chart.', 1, 100),
+  ('facts.rule.breakout.buy', 'en', 'Rule: the {timeframe} candle closed above the highest high of the previous 20 candles.', 1, 110),
+  ('facts.rule.breakout.sell', 'en', 'Rule: the {timeframe} candle closed below the lowest low of the previous 20 candles.', 1, 110),
+  ('facts.measured.ema', 'en', 'On the last closed candle, EMA 20 was {ema20} and EMA 50 was {ema50}.', 1, 110),
+  ('facts.measured.breakout.buy', 'en', 'The close was {close}. The highest high of the previous 20 candles was {level}.', 1, 110),
+  ('facts.measured.breakout.sell', 'en', 'The close was {close}. The lowest low of the previous 20 candles was {level}.', 1, 110),
+  ('facts.trend', 'en', 'The close was {vs} EMA 50, and EMA 50 was {slope}.', 1, 90),
+  ('facts.levels.entryStop', 'en', 'Entry {entry}. Stop {stop}.', 1, 70),
+  ('facts.levels.targets', 'en', 'Targets {tp1}, {tp2} and {tp3}.', 1, 70),
+  ('facts.distance', 'en', 'The stop is {distance} from the entry. Targets are 1, 2 and 3 times that distance.', 1, 110),
+  ('facts.atr', 'en', 'ATR(14), the typical candle size, was {atr}.', 1, 80),
+  ('facts.caption.pending', 'en', 'The written explanation is still being prepared.', 1, 80),
+  ('closed.line.target', 'en', 'Closed at target {n}. Result: {result}.', 1, 70),
+  ('closed.line.stopped', 'en', 'Stopped out. Result: {result}.', 1, 70),
+  ('closed.line.expired', 'en', 'Expired before reaching its stop or a target. Result: {result}.', 1, 90)
+on conflict (key, locale) do update set text = excluded.text, max_len = excluded.max_len, version = app_copy.version + 1, updated_at = now();

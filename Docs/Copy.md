@@ -85,6 +85,22 @@ The strings not listed here have not been rewritten yet (see the report).
 | Offline | offline.body | Signals and prices need a connection. Check your network and try again. | Signals and prices need a connection. | 90 |
 | App start | boot.title | Couldn't load Doon | Couldn’t load Doon | 40 |
 | App start | boot.body | Check your connection and try again. | Check your connection and try again. | 90 |
+| Signal detail | facts.rule.ema_cross.buy |  | Rule: EMA 20 crossed above EMA 50 on the {timeframe} chart. | 100 |
+| Signal detail | facts.rule.ema_cross.sell |  | Rule: EMA 20 crossed below EMA 50 on the {timeframe} chart. | 100 |
+| Signal detail | facts.rule.breakout.buy |  | Rule: the {timeframe} candle closed above the highest high of the previous 20 candles. | 110 |
+| Signal detail | facts.rule.breakout.sell |  | Rule: the {timeframe} candle closed below the lowest low of the previous 20 candles. | 110 |
+| Signal detail | facts.measured.ema |  | On the last closed candle, EMA 20 was {ema20} and EMA 50 was {ema50}. | 110 |
+| Signal detail | facts.measured.breakout.buy |  | The close was {close}. The highest high of the previous 20 candles was {level}. | 110 |
+| Signal detail | facts.measured.breakout.sell |  | The close was {close}. The lowest low of the previous 20 candles was {level}. | 110 |
+| Signal detail | facts.trend |  | The close was {vs} EMA 50, and EMA 50 was {slope}. | 90 |
+| Signal detail | facts.levels.entryStop |  | Entry {entry}. Stop {stop}. | 70 |
+| Signal detail | facts.levels.targets |  | Targets {tp1}, {tp2} and {tp3}. | 70 |
+| Signal detail | facts.distance |  | The stop is {distance} from the entry. Targets are 1, 2 and 3 times that distance. | 110 |
+| Signal detail | facts.atr |  | ATR(14), the typical candle size, was {atr}. | 80 |
+| Signal detail | facts.caption.pending |  | The written explanation is still being prepared. | 80 |
+| Signal detail | closed.line.target | The signal closed with a result of {result}, where 1R is the distance from entry to the stop loss. | Closed at target {n}. Result: {result}. | 70 |
+| Signal detail | closed.line.stopped | Price reached the stop loss and the signal closed with a result of {result}. | Stopped out. Result: {result}. | 70 |
+| Signal detail | closed.line.expired | The signal ran out of time before reaching a target or its stop. | Expired before reaching its stop or a target. Result: {result}. | 90 |
 | Sign up | legal.line.signUp | By signing up you accept the Terms of use. Not financial advice. | By clicking Sign up, you agree to Doon's {terms} and {privacy}. | 110 |
 | Sign in | legal.line.signIn |  | By clicking Sign in, you agree to Doon's {terms} and {privacy}. | 110 |
 | Terms | legal.terms.link | Terms of use | Terms of use | 30 |
