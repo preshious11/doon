@@ -10,7 +10,7 @@ import { useCopy } from '@/lib/copy';
 export default function NotificationsSheet() {
   const t = useCopy();
   const { session } = useAuth();
-  const { notifications, setNotification } = useSetup();
+  const { notifications, setNotification, setNotifications } = useSetup();
   const userId = session?.user.id;
 
   // A switch keeps the person's choice either way. If the phone has notifications off, the switch also asks the system (when it
@@ -35,10 +35,7 @@ export default function NotificationsSheet() {
           icon={require('@/assets/icons/zap.svg')}
           value={notifications.signals}
           onChange={(value) =>
-            onSwitch(() => {
-              setNotification('signals', value);
-              setNotification('updates', value);
-            })
+            onSwitch(() => setNotifications({ signals: value, updates: value }))
           }
         />
         <SheetSwitchRow

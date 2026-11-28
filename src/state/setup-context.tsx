@@ -43,6 +43,8 @@ type SetupContextValue = SetupState & {
   setPlatforms: (ids: PlatformId[]) => void;
   setTheme: (theme: ThemePreference) => void;
   setNotification: (key: keyof NotificationPrefs, value: boolean) => void;
+  // Several switches at once, saved together (one switch can control more than one setting).
+  setNotifications: (patch: Partial<NotificationPrefs>) => void;
   setHapticsOn: (value: boolean) => void;
   finishOnboarding: () => void;
 };
@@ -156,14 +158,17 @@ export function SetupProvider({ children }: { children: ReactNode }) {
 
   const setEmail = useCallback((email: string) => setState((s) => ({ ...s, email })), []);
   const setTheme = useCallback((theme: ThemePreference) => setState((s) => ({ ...s, theme })), []);
-  const setNotification = useCallback(
-    (key: keyof NotificationPrefs, value: boolean) => {
-      const next = { ...latest.current.notifications, [key]: value };
+  const setNotifications = useCallback(
+    (patch: Partial<NotificationPrefs>) => {
+      const next = { ...latest.current.notifications, ...patch };
+      // Keep the latest value at once so a second change made straight away starts from this one, not from the old state.
+      latest.current = { ...latest.current, notifications: next };
       setState((s) => ({ ...s, notifications: next }));
       if (userId) saveNotifications(userId, next);
     },
     [userId],
   );
+  const setNotification = useCallback((key: keyof NotificationPrefs, value: boolean) => setNotifications({ [key]: value }), [setNotifications]);
 
   const value = useMemo(
     () => ({
@@ -177,10 +182,11 @@ export function SetupProvider({ children }: { children: ReactNode }) {
       setPlatforms,
       setTheme,
       setNotification,
+      setNotifications,
       setHapticsOn,
       finishOnboarding,
     }),
-    [state, setExperience, toggleMarket, togglePlatform, toggleWatch, setEmail, setMarkets, setPlatforms, setTheme, setNotification, setHapticsOn, finishOnboarding],
+    [state, setExperience, toggleMarket, togglePlatform, toggleWatch, setEmail, setMarkets, setPlatforms, setTheme, setNotification, setNotifications, setHapticsOn, finishOnboarding],
   );
 
   return <SetupContext.Provider value={value}>{children}</SetupContext.Provider>;
