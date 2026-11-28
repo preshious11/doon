@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 35 35">
+  <!-- The arch has more ink below its geometric centre. Raise it one design
+       unit so its visual centre matches the centre of the launcher container. -->
+  <g transform="translate(0 -1)">
+    <path fill="#000" fill-rule="evenodd" d="M10.6094 29.75C7.64948 29.75 5.25 27.3505 5.25 24.3906V17.5C5.25 10.7345 10.7345 5.25 17.5 5.25C24.2655 5.25 29.75 10.7345 29.75 17.5V24.3906C29.75 27.3505 27.3505 29.75 24.3906 29.75H10.6094ZM12.25 22.75H22.75V17.5C22.75 14.6005 20.3995 12.25 17.5 12.25C14.6005 12.25 12.25 14.6005 12.25 17.5V22.75Z"/>
+  </g>
+</svg>
