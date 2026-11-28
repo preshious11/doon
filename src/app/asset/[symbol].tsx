@@ -16,9 +16,11 @@ import { getAssetDetail } from '@/data/asset';
 import { spacing } from '@/theme';
 import { createStyles } from '@/theme/theme-context';
 import { useLive } from '@/data/live';
+import { useCopy } from '@/lib/copy';
 
 export default function AssetScreen() {
   'use no memo'; // prices move every second; the compiler must not cache what this screen reads
+  const t = useCopy();
   useLive();
   const styles = useStyles();
   const { symbol } = useLocalSearchParams<{ symbol: string }>();
@@ -32,9 +34,9 @@ export default function AssetScreen() {
         </View>
         <StateMessage
           kind="error"
-          title="Asset not found"
-          body="This asset is no longer available."
-          actionLabel="Search assets"
+          title={t('asset.notFound.title')}
+          body={t('asset.notFound.body')}
+          actionLabel={t('asset.notFound.action')}
           onAction={() => router.navigate('/search')}
         />
       </Screen>

@@ -11,8 +11,10 @@ import { StateMessage } from '@/components/state-message';
 import { getNewsArticle } from '@/data/articles';
 import { spacing } from '@/theme';
 import { openWebUrl } from '@/utils/safe-open';
+import { useCopy } from '@/lib/copy';
 
 export default function NewsArticleScreen() {
+  const t = useCopy();
   const { id } = useLocalSearchParams<{ id: string }>();
   const article = getNewsArticle(id);
 
@@ -20,7 +22,7 @@ export default function NewsArticleScreen() {
     return (
       <Screen topOffset={spacing.lg}>
         <BackButton />
-        <StateMessage kind="empty" title="Article not found" body="This story is no longer available." />
+        <StateMessage kind="empty" title={t('news.notFound.title')} body={t('news.notFound.body')} />
       </Screen>
     );
   }

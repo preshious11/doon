@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 
 import { SheetFrame, SheetGroup, SheetOption } from '@/components/sheet-parts';
 import { useSetup, type ThemePreference } from '@/state/setup-context';
+import { useCopy } from '@/lib/copy';
 
 const options: readonly { id: ThemePreference; label: string; icon: number }[] = [
   { id: 'light', label: 'Light', icon: require('@/assets/icons/sun.svg') },
@@ -10,9 +11,10 @@ const options: readonly { id: ThemePreference; label: string; icon: number }[] =
 ];
 
 export default function ThemeSheet() {
+  const t = useCopy();
   const { theme, setTheme } = useSetup();
   return (
-    <SheetFrame title="Theme" subtitle="Choose how Doon looks on this device.">
+    <SheetFrame title="Theme" subtitle={t('theme.sheet.subtitle')}>
       <SheetGroup>
         {options.map((option) => (
           <SheetOption

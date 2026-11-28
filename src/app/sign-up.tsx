@@ -14,10 +14,12 @@ import { isValidEmail } from '@/utils/email';
 import { useAuth } from '@/state/auth-context';
 import { useSetup } from '@/state/setup-context';
 import { haptics } from '@/utils/haptics';
+import { useCopy } from '@/lib/copy';
 
 const MIN_PASSWORD = 8;
 
 export default function SignUpScreen() {
+  const t = useCopy();
   const { setEmail: saveEmail } = useSetup();
   const [email, setEmail] = useState('');
   const { signUp } = useAuth();
@@ -78,7 +80,7 @@ export default function SignUpScreen() {
             One App. All <AppText variant="largeTitle" color="brandText">Assets</AppText>
           </AppText>
           <AppText variant="footnote" color="textSecondary">
-            Real-time setups and market insights for stocks, currencies, and crypto.
+            {t('signUp.subtitle')}
           </AppText>
         </View>
       </View>

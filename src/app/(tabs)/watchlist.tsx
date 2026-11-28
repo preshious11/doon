@@ -12,9 +12,11 @@ import { useWatchOrder } from '@/data/sort-store';
 import { useSetup } from '@/state/setup-context';
 import { spacing } from '@/theme';
 import { useLive } from '@/data/live';
+import { useCopy } from '@/lib/copy';
 
 export default function WatchlistScreen() {
   'use no memo'; // prices move every second; the compiler must not cache what this screen reads
+  const t = useCopy();
   useLive();
   const { watchlist, markets, toggleWatch } = useSetup();
   const [order, setOrder] = useWatchOrder();
@@ -63,8 +65,8 @@ export default function WatchlistScreen() {
           <StateMessage
             kind="empty"
             icon={require('@/assets/icons/empty-star.svg')}
-            title="Your watchlist is empty"
-            body="Add the assets you follow to see their prices and signals here."
+            title={t('watchlist.empty.title')}
+            body={t('watchlist.empty.body')}
             actionLabel="Add assets"
             onAction={openAdd}
           />

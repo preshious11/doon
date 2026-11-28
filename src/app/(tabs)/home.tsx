@@ -20,12 +20,14 @@ import { maybeShowPermissionSheet } from '@/lib/notifications';
 import { useAuth } from '@/state/auth-context';
 import { useSetup } from '@/state/setup-context';
 import { spacing } from '@/theme';
+import { useCopy } from '@/lib/copy';
 
 const dateLabel = () =>
   new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
 export default function HomeScreen() {
   'use no memo'; // prices move every second; the compiler must not cache what this screen reads
+  const t = useCopy();
   useLive();
   const { session } = useAuth();
   const userId = session?.user.id;
@@ -87,9 +89,9 @@ export default function HomeScreen() {
             icon={require('@/assets/icons/empty-bolt.svg')}
             iconSize="sm"
             iconFill="surfaceAlt"
-            title="No active signals right now"
-            body="The market is quiet now. We'll notify you when the next one is live."
-            actionLabel="See recent results"
+            title={t('home.empty.title')}
+            body={t('home.empty.body')}
+            actionLabel={t('home.empty.action')}
             actionStyle="link"
             onAction={() => router.push('/stats')}
           />

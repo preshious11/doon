@@ -2,6 +2,7 @@ import { classOf } from '@/data/catalogue';
 import { logoPlates } from '@/data/logo-plates';
 import { logos } from '@/data/logos';
 import { store } from '@/data/store';
+import { copy } from '@/lib/copy';
 
 export type ExperienceId = 'starting' | 'consistent' | 'experienced' | 'expert';
 export type MarketId = 'forex' | 'crypto' | 'stocks' | 'indices' | 'commodities';
@@ -41,23 +42,24 @@ export function getPopularAssets(markets?: readonly MarketId[]): string[] {
     .map((asset) => asset.symbol);
 }
 
-export const onboardingSlides = [
+// A function, so the wording follows app_copy once it has loaded.
+export const getOnboardingSlides = () => [
   {
     id: 'trust',
-    title: 'Signals you can trust',
-    body: 'Clear entries, stop-losses, and targets for every setup—built for disciplined execution.',
+    title: copy('onboarding.slide1.title'),
+    body: copy('onboarding.slide1.body'),
   },
   {
     id: 'feed',
-    title: 'Every market in one feed',
-    body: 'Get actionable setups across stocks, forex, crypto, and major currencies',
+    title: copy('onboarding.slide2.title'),
+    body: copy('onboarding.slide2.body'),
   },
   {
     id: 'learn',
-    title: 'Learn while you trade',
-    body: 'Stay ahead with daily market breakdowns and bite-sized trading lessons.',
+    title: copy('onboarding.slide3.title'),
+    body: copy('onboarding.slide3.body'),
   },
-] as const;
+];
 
 export const marketShortLabels: Record<MarketId, string> = {
   forex: 'Forex',

@@ -4,8 +4,10 @@ import { AppText } from '@/components/app-text';
 import { Icon } from '@/components/icon';
 import { badgeSize, radius, spacing } from '@/theme';
 import { createStyles } from '@/theme/theme-context';
+import { useCopy } from '@/lib/copy';
 
 export function NotificationEmpty() {
+  const t = useCopy();
   const styles = useStyles();
   return (
     <View style={styles.wrap} accessibilityLiveRegion="polite">
@@ -13,10 +15,10 @@ export function NotificationEmpty() {
         <Icon source={require('@/assets/icons/notification-empty.svg')} size={badgeSize.glyph} color="textSecondary" />
       </View>
       <AppText variant="headline" style={styles.center}>
-        You&apos;re all caught up
+        {t('notifications.empty.title')}
       </AppText>
       <AppText variant="subheadMedium" color="textSecondary" style={styles.center}>
-        New signals, results and market alerts will show up here.
+        {t('notifications.empty.body')}
       </AppText>
     </View>
   );

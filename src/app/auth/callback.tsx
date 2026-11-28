@@ -4,8 +4,10 @@ import { View } from 'react-native';
 
 import { StateMessage } from '@/components/state-message';
 import { useAuth } from '@/state/auth-context';
+import { useCopy } from '@/lib/copy';
 
 export default function AuthCallback() {
+  const t = useCopy();
   const { session, oauthError } = useAuth();
   const [timedOut, setTimedOut] = useState(false);
 
@@ -21,9 +23,9 @@ export default function AuthCallback() {
       {oauthError || timedOut ? (
         <StateMessage
           kind="error"
-          title="Couldn't finish Google sign-in"
-          body={oauthError ?? 'Sign-in took too long. Please try again.'}
-          actionLabel="Back to sign in"
+          title={t('callback.title')}
+          body={oauthError ?? t('callback.body')}
+          actionLabel={t('callback.button')}
           onAction={() => router.replace('/sign-in')}
         />
       ) : (

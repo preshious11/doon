@@ -18,6 +18,7 @@ import { useSetup } from '@/state/setup-context';
 import { spacing } from '@/theme';
 import { useLive } from '@/data/live';
 import { useRefresh } from '@/hooks/use-refresh';
+import { useCopy } from '@/lib/copy';
 
 type Filter = 'all' | MarketKind;
 
@@ -25,6 +26,7 @@ const pillLabel: Record<Filter, string> = { all: 'All', crypto: 'Crypto', forex:
 
 export default function SignalsScreen() {
   'use no memo'; // prices move every second; the compiler must not cache what this screen reads
+  const t = useCopy();
   useLive();
   const [filter, setFilter] = useState<Filter>('all');
   const refreshControl = useRefresh();
@@ -83,9 +85,9 @@ export default function SignalsScreen() {
           <StateMessage
             kind="empty"
             icon={require('@/assets/icons/empty-pulse.svg')}
-            title="No signals match"
-            body="Try a different market, or check back soon. New vetted signals appear here as soon as they are live."
-            actionLabel="Show selected markets"
+            title={t('signals.empty.title')}
+            body={t('signals.empty.body')}
+            actionLabel={t('signals.empty.action')}
             onAction={() => setFilter('all')}
           />
         </View>

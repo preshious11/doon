@@ -10,6 +10,7 @@ import { getPlatformOptions, type PlatformId } from '@/content/setup-options';
 import { useSetup } from '@/state/setup-context';
 import { iconSize, radius, spacing, touchTarget, typography } from '@/theme';
 import { createStyles, useColors } from '@/theme/theme-context';
+import { useCopy } from '@/lib/copy';
 
 const LOGO = spacing.xxxl - spacing.xs;
 
@@ -23,6 +24,7 @@ function Logo({ source, plate }: { source: number; plate?: 'light' | 'dark' }) {
 }
 
 export default function PlatformsSheet() {
+  const t = useCopy();
   const styles = useStyles();
   const colors = useColors();
   const { platforms, setPlatforms } = useSetup();
@@ -36,7 +38,7 @@ export default function PlatformsSheet() {
   return (
     <SheetFrame
       title="Trading platforms"
-      subtitle="Where you place your trades. Used to match signal formats."
+      subtitle={t('platforms.sheet.subtitle')}
       fill
       footer={
         <SheetButton

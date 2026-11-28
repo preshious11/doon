@@ -3,15 +3,17 @@ import { Alert } from 'react-native';
 
 import { useAuth } from '@/state/auth-context';
 import { SheetButton, SheetFrame } from '@/components/sheet-parts';
+import { useCopy } from '@/lib/copy';
 
 export default function DeleteAccountSheet() {
+  const t = useCopy();
   const { deleteAccount } = useAuth();
   return (
     <SheetFrame
-      title="Delete account?"
-      subtitle="This permanently deletes your account, watchlist and preferences. It can't be undone.">
+      title={t('deleteAccount.title')}
+      subtitle={t('deleteAccount.subtitle')}>
       <SheetButton
-        label="Delete account"
+        label={t('deleteAccount.button')}
         tone="destructive"
         icon={require('@/assets/icons/trash.svg')}
         onPress={async () => {

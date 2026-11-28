@@ -19,6 +19,7 @@ import type { ClosedSignal, StatsPeriod } from '@/data/types';
 import { iconSize, radius, spacing, touchTarget } from '@/theme';
 import { createStyles } from '@/theme/theme-context';
 import { hitSlopFor } from '@/utils/hit-slop';
+import { useCopy } from '@/lib/copy';
 
 const periods: readonly { id: StatsPeriod; label: string }[] = [
   { id: '7d', label: '7D' },
@@ -60,6 +61,7 @@ const assetClassMap: Record<StatsAsset, string> = {
 };
 
 export default function StatsScreen() {
+  const t = useCopy();
   const styles = useStyles();
   const [period, setPeriod] = useState<StatsPeriod>('30d');
   const [outcome, setOutcome] = useState<Outcome>('all');
@@ -108,8 +110,8 @@ export default function StatsScreen() {
           </View>
           <StateMessage
             kind="empty"
-            title="No closed signals yet"
-            body="No closed signals yet. Once a signal closes, your results will appear here."
+            title={t('stats.empty.title')}
+            body={t('stats.empty.body')}
           />
         </View>
       </Screen>
@@ -207,7 +209,7 @@ export default function StatsScreen() {
         </View>
 
         {results.length === 0 ? (
-          <StateMessage kind="empty" title="No results" body="Closed signals for this filter appear here." />
+          <StateMessage kind="empty" title="No results" body={t('stats.filterEmpty')} />
         ) : (
           <View style={styles.list}>
             {results.map((item) => (

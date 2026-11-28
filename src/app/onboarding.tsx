@@ -9,7 +9,8 @@ import { GlowBackground } from '@/components/glow-background';
 import { Logo } from '@/components/logo';
 import { PageDots } from '@/components/page-dots';
 import { PressableFeedback } from '@/components/pressable-feedback';
-import { onboardingSlides } from '@/content/setup-options';
+import { getOnboardingSlides } from '@/content/setup-options';
+import { useCopy } from '@/lib/copy';
 import { useLayout } from '@/hooks/use-layout';
 import { useAuth } from '@/state/auth-context';
 import { layout, logoSize, minTouchTarget, spacing } from '@/theme';
@@ -24,6 +25,8 @@ export default function OnboardingScreen() {
   const scheme = useScheme();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  useCopy(); // redraw when new wording arrives
+  const onboardingSlides = getOnboardingSlides();
   const { padding } = useLayout();
   const column = { width: '100%', maxWidth: layout.contentMaxWidth + padding * 2, alignSelf: 'center', paddingHorizontal: padding } as const;
   const listRef = useRef<FlatList>(null);

@@ -11,8 +11,10 @@ import { getPopularAssets } from '@/content/setup-options';
 import { useSetup } from '@/state/setup-context';
 import { haptics } from '@/utils/haptics';
 import { spacing, iconSize } from '@/theme';
+import { useCopy } from '@/lib/copy';
 
 export default function WatchlistSetupScreen() {
+  const t = useCopy();
   const { watchlist, markets, toggleWatch, finishOnboarding } = useSetup();
   const [query, setQuery] = useState('');
   const matches = getPopularAssets(markets).filter((symbol) => symbol.toLowerCase().includes(query.trim().toLowerCase()));
@@ -29,7 +31,7 @@ export default function WatchlistSetupScreen() {
     <SetupStep
       step={3}
       hint="Please select all that apply"
-      title="Build your watchlist"
+      title={t('setup.watchlist.title')}
       nextLabel="Complete"
       nextDisabled={watchlist.length === 0}
       onNext={finish}
@@ -42,7 +44,7 @@ export default function WatchlistSetupScreen() {
         </AppText>
       </View>
       <AppText variant="caption" color="textTertiary">
-        Notifications cover watchlist signals, target and stop updates, and major market alerts.
+        {t('setup.watchlist.note')}
       </AppText>
       {matches.length === 0 ? (
         <AppText variant="footnote" color="textSecondary" accessibilityLiveRegion="polite">

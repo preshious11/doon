@@ -6,15 +6,17 @@ import { SetupStep } from '@/components/setup-step';
 import { experienceOptions } from '@/content/setup-options';
 import { useSetup } from '@/state/setup-context';
 import { spacing } from '@/theme';
+import { useCopy } from '@/lib/copy';
 
 export default function ExperienceScreen() {
+  const t = useCopy();
   const { experience, setExperience } = useSetup();
   const rows = [experienceOptions.slice(0, 2), experienceOptions.slice(2, 4)];
 
   return (
     <SetupStep
       step={0}
-      hint="Please choose one"
+      hint={t('setup.pickOne')}
       title="What’s your trading experience?"
       nextDisabled={experience === null}
       onNext={() => router.push('/setup/markets')}>

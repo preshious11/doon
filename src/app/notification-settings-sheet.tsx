@@ -2,20 +2,22 @@ import { router } from 'expo-router';
 
 import { SheetButton, SheetFrame } from '@/components/sheet-parts';
 import { openNotificationSettings } from '@/lib/notifications';
+import { useCopy } from '@/lib/copy';
 
 // Shown only from Profile > Notifications, when a switch is tapped while the phone has notifications off.
 export default function NotificationSettingsSheet() {
+  const t = useCopy();
   return (
-    <SheetFrame title="Notifications are off" subtitle="Turn them on for Doon in your phone settings.">
+    <SheetFrame title={t('notifications.off.title')} subtitle={t('notifications.off.subtitle')}>
       <SheetButton
-        label="Open Settings"
+        label={t('notifications.off.open')}
         tone="primary"
         onPress={() => {
           router.back();
           void openNotificationSettings();
         }}
       />
-      <SheetButton label="Not now" tone="neutral" onPress={() => router.back()} />
+      <SheetButton label={t('notifications.off.later')} tone="neutral" onPress={() => router.back()} />
     </SheetFrame>
   );
 }

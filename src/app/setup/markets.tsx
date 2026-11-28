@@ -6,15 +6,17 @@ import { SetupStep } from '@/components/setup-step';
 import { marketOptions } from '@/content/setup-options';
 import { useSetup } from '@/state/setup-context';
 import { spacing } from '@/theme';
+import { useCopy } from '@/lib/copy';
 
 export default function MarketsScreen() {
+  const t = useCopy();
   const { markets, toggleMarket } = useSetup();
   const rows = [marketOptions.slice(0, 2), marketOptions.slice(2, 4), marketOptions.slice(4, 5)];
 
   return (
     <SetupStep
       step={1}
-      hint="Please select all that apply"
+      hint={t('setup.pickAll')}
       title="Which markets do you trade?"
       nextDisabled={markets.length === 0}
       onNext={() => router.push('/setup/platforms')}>

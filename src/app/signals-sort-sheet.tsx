@@ -1,5 +1,6 @@
 import { SortOptionsSheet, type SortOption } from '@/components/sort-options-sheet';
 import { useSignalsSort, type SignalsSort } from '@/data/sort-store';
+import { useCopy } from '@/lib/copy';
 
 const options: readonly SortOption<SignalsSort>[] = [
   { id: 'newest', label: 'Newest first', icon: require('@/assets/icons/sort-newest-first.svg') },
@@ -9,11 +10,12 @@ const options: readonly SortOption<SignalsSort>[] = [
 ];
 
 export default function SignalsSortSheet() {
+  const t = useCopy();
   const [sort, setSort] = useSignalsSort();
   return (
     <SortOptionsSheet
       title="Sort signals"
-      subtitle="Choose how active signals are ordered."
+      subtitle={t('sort.signals.subtitle')}
       options={options}
       selected={sort}
       onSelect={setSort}

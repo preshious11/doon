@@ -18,9 +18,11 @@ import { getSignalDetail } from '@/data/signal-detail';
 import { radius, spacing } from '@/theme';
 import { createStyles } from '@/theme/theme-context';
 import { useLive } from '@/data/live';
+import { useCopy } from '@/lib/copy';
 
 export default function SignalDetailScreen() {
   'use no memo'; // prices move every second; the compiler must not cache what this screen reads
+  const t = useCopy();
   useLive();
   const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -34,9 +36,9 @@ export default function SignalDetailScreen() {
         </View>
         <StateMessage
           kind="error"
-          title="Signal not found"
-          body="This signal is no longer available."
-          actionLabel="See active signals"
+          title={t('signal.notFound.title')}
+          body={t('signal.notFound.body')}
+          actionLabel={t('signal.notFound.action')}
           onAction={() => router.navigate('/signals')}
         />
       </Screen>
@@ -74,7 +76,7 @@ export default function SignalDetailScreen() {
         ) : (
           <View style={styles.why} accessible accessibilityLabel={`The price chart for ${detail.pair} is not available`}>
             <AppText variant="subhead" color="textSecondary">
-              The price chart for this asset is not available right now. The levels below still apply.
+              {t('signal.chartMissing')}
             </AppText>
           </View>
         )}

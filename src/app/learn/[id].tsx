@@ -10,8 +10,10 @@ import { StateMessage } from '@/components/state-message';
 import { getLessonArticle } from '@/data/articles';
 import { spacing } from '@/theme';
 import { openWebUrl } from '@/utils/safe-open';
+import { useCopy } from '@/lib/copy';
 
 export default function LearnArticleScreen() {
+  const t = useCopy();
   const { id } = useLocalSearchParams<{ id: string }>();
   const article = getLessonArticle(id);
 
@@ -19,7 +21,7 @@ export default function LearnArticleScreen() {
     return (
       <Screen topOffset={spacing.lg}>
         <BackButton />
-        <StateMessage kind="empty" title="Lesson not found" body="This lesson is no longer available." />
+        <StateMessage kind="empty" title={t('lesson.notFound.title')} body={t('lesson.notFound.body')} />
       </Screen>
     );
   }

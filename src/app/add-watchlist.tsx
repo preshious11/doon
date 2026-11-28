@@ -21,6 +21,7 @@ import { iconSize, radius, spacing } from '@/theme';
 import { createStyles } from '@/theme/theme-context';
 import { hitSlopFor } from '@/utils/hit-slop';
 import { useLive } from '@/data/live';
+import { useCopy } from '@/lib/copy';
 
 type Filter = 'all' | MarketKind;
 
@@ -30,6 +31,7 @@ const TOGGLE_SIZE = spacing.xxxl;
 
 export default function AddWatchlistScreen() {
   'use no memo'; // prices move every second; the compiler must not cache what this screen reads
+  const t = useCopy();
   useLive();
   const styles = useStyles();
   const { watchlist, markets: userMarkets, toggleWatch } = useSetup();
@@ -75,7 +77,7 @@ export default function AddWatchlistScreen() {
           Popular
         </AppText>
         {visible.length === 0 ? (
-          <StateMessage kind="empty" title="No matching assets" body="Try a different name or market." />
+          <StateMessage kind="empty" title={t('addWatchlist.empty.title')} body={t('addWatchlist.empty.body')} />
         ) : (
           <View style={styles.card}>
             {visible.map((asset, index) => {

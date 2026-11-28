@@ -5,8 +5,10 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { SheetButton, SheetFrame } from '@/components/sheet-parts';
 import { spacing } from '@/theme';
+import { useCopy } from '@/lib/copy';
 
 export default function AccountVerifiedScreen() {
+  const t = useCopy();
   const setUp = () => {
     router.dismiss();
     // The sign-up and code screens are done with; setup starts a fresh stack.
@@ -16,11 +18,11 @@ export default function AccountVerifiedScreen() {
 
   return (
     <SheetFrame
-      title="Account verified"
-      subtitle="Congratulations! Your account has been verified successfully."
+      title={t('verified.title')}
+      subtitle={t('verified.subtitle')}
       footer={
         <SheetButton
-          label="Setup account"
+          label={t('verified.button')}
           tone="primary"
           onPress={setUp}
         />
@@ -33,7 +35,7 @@ export default function AccountVerifiedScreen() {
           accessible={false}
         />
         <AppText variant="footnote" color="sheetSubtitle" style={styles.center}>
-          You are all set to customize your experience, pick your preferred markets, and build your watchlist.
+          {t('verified.body')}
         </AppText>
       </View>
     </SheetFrame>

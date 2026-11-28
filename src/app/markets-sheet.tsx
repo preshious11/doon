@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { SheetButton, SheetFrame, SheetGroup, SheetOption } from '@/components/sheet-parts';
 import type { MarketId } from '@/content/setup-options';
 import { useSetup } from '@/state/setup-context';
+import { useCopy } from '@/lib/copy';
 
 const options: readonly { id: MarketId; label: string; icon: number }[] = [
   { id: 'forex', label: 'Forex & currencies', icon: require('@/assets/icons/arrows-swap.svg') },
@@ -14,6 +15,7 @@ const options: readonly { id: MarketId; label: string; icon: number }[] = [
 ];
 
 export default function MarketsSheet() {
+  const t = useCopy();
   const { markets, setMarkets } = useSetup();
   const [draft, setDraft] = useState<MarketId[]>(markets);
 
@@ -23,7 +25,7 @@ export default function MarketsSheet() {
   return (
     <SheetFrame
       title="Markets"
-      subtitle="Signals and alerts follow the markets you pick."
+      subtitle={t('markets.sheet.subtitle')}
       footer={
         <SheetButton
           label="Save"

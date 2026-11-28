@@ -14,8 +14,10 @@ import { isValidEmail } from '@/utils/email';
 import { useAuth } from '@/state/auth-context';
 import { useSetup } from '@/state/setup-context';
 import { haptics } from '@/utils/haptics';
+import { useCopy } from '@/lib/copy';
 
 export default function SignInScreen() {
+  const t = useCopy();
   const { setEmail: saveEmail } = useSetup();
   const { signIn } = useAuth();
   const [busy, setBusy] = useState(false);
@@ -67,7 +69,7 @@ export default function SignInScreen() {
           <AppText variant="largeTitle" accessibilityRole="header" style={styles.heading}>back</AppText>
           
           <AppText variant="footnote" color="textSecondary">
-            Sign in to access all signals across stocks, crypto, and forex.
+            {t('signIn.subtitle')}
           </AppText>
         </View>
       </View>

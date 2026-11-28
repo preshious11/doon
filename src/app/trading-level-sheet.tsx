@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { SheetFrame, SheetGroup, SheetOption } from '@/components/sheet-parts';
 import type { ExperienceId } from '@/content/setup-options';
 import { useSetup } from '@/state/setup-context';
+import { useCopy } from '@/lib/copy';
 
 const options: readonly { id: ExperienceId; label: string; icon: number }[] = [
   { id: 'starting', label: 'Just getting started', icon: require('@/assets/icons/sprout.svg') },
@@ -12,9 +13,10 @@ const options: readonly { id: ExperienceId; label: string; icon: number }[] = [
 ];
 
 export default function TradingLevelSheet() {
+  const t = useCopy();
   const { experience, setExperience } = useSetup();
   return (
-    <SheetFrame title="Trading level" subtitle="This changes the explanations you see, not the signals.">
+    <SheetFrame title="Trading level" subtitle={t('level.sheet.subtitle')}>
       <SheetGroup>
         {options.map((option) => (
           <SheetOption

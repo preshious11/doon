@@ -6,13 +6,15 @@ import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
 import { Screen } from '@/components/screen';
 import { spacing } from '@/theme';
+import { useCopy } from '@/lib/copy';
 
 const BADGE_SIZE = spacing.xxxl * 3;
 const CHECK_SIZE = spacing.xxxl + spacing.sm;
 
 export default function AccountDeletedScreen() {
+  const t = useCopy();
   return (
-    <Screen footer={<Button label="Back to start" onPress={() => router.replace('/onboarding')} />}>
+    <Screen footer={<Button label={t('deleted.button')} onPress={() => router.replace('/onboarding')} />}>
       <Stack.Screen options={{ gestureEnabled: false }} />
       <View style={styles.center}>
         <View style={styles.badge}>
@@ -23,10 +25,10 @@ export default function AccountDeletedScreen() {
         </View>
         <View style={styles.copy}>
           <AppText variant="titleSans" style={styles.text} accessibilityRole="header">
-            Account deleted
+            {t('deleted.title')}
           </AppText>
           <AppText variant="subhead" color="textSecondary" style={styles.text}>
-            Your account, watchlist and settings have been removed. You can create a new account at any time.
+            {t('deleted.body')}
           </AppText>
         </View>
       </View>

@@ -2,11 +2,13 @@ import { router } from 'expo-router';
 
 import { useAuth } from '@/state/auth-context';
 import { SheetButton, SheetFrame } from '@/components/sheet-parts';
+import { useCopy } from '@/lib/copy';
 
 export default function SignOutSheet() {
+  const t = useCopy();
   const { signOut } = useAuth();
   return (
-    <SheetFrame title="Sign out?" subtitle="You can sign back in with your email.">
+    <SheetFrame title="Sign out?" subtitle={t('signOut.subtitle')}>
       <SheetButton
         label="Sign out"
         tone="destructive"

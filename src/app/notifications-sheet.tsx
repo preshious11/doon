@@ -5,8 +5,10 @@ import { getPermissionDetails, requestNotificationPermission } from '@/lib/notif
 import { switchStep } from '@/lib/notification-permission';
 import { useAuth } from '@/state/auth-context';
 import { useSetup } from '@/state/setup-context';
+import { useCopy } from '@/lib/copy';
 
 export default function NotificationsSheet() {
+  const t = useCopy();
   const { session } = useAuth();
   const { notifications, setNotification } = useSetup();
   const userId = session?.user.id;
@@ -25,11 +27,11 @@ export default function NotificationsSheet() {
   };
 
   return (
-    <SheetFrame title="Notifications" subtitle="Choose what Doon sends you.">
+    <SheetFrame title="Notifications" subtitle={t('notifications.sheet.subtitle')}>
       <SheetGroup>
         <SheetSwitchRow
-          label="Signal alerts"
-          caption="New setups, entries, targets and stops"
+          label={t('notifications.signals.label')}
+          caption={t('notifications.signals.caption')}
           icon={require('@/assets/icons/zap.svg')}
           value={notifications.signals}
           onChange={(value) =>
@@ -41,14 +43,14 @@ export default function NotificationsSheet() {
         />
         <SheetSwitchRow
           label="Market alerts"
-          caption="Big moves in the markets you trade"
+          caption={t('notifications.market.caption')}
           icon={require('@/assets/icons/bell-sheet.svg')}
           value={notifications.alerts}
           onChange={(value) => onSwitch(() => setNotification('alerts', value))}
         />
         <SheetSwitchRow
           label="News"
-          caption="Headlines for your markets"
+          caption={t('notifications.news.caption')}
           icon={require('@/assets/icons/notification-news.svg')}
           value={notifications.news}
           onChange={(value) => onSwitch(() => setNotification('news', value))}

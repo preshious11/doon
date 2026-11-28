@@ -6,8 +6,10 @@ import { Screen } from '@/components/screen';
 import { StateMessage } from '@/components/state-message';
 import { getHelpArticle } from '@/data/help';
 import { spacing } from '@/theme';
+import { useCopy } from '@/lib/copy';
 
 export default function HelpTopicScreen() {
+  const t = useCopy();
   const { topic } = useLocalSearchParams<{ topic: string }>();
   const article = getHelpArticle(topic);
 
@@ -15,7 +17,7 @@ export default function HelpTopicScreen() {
     return (
       <Screen topOffset={spacing.lg}>
         <BackButton />
-        <StateMessage kind="error" title="Topic not found" body="This help topic is not available." />
+        <StateMessage kind="error" title={t('help.notFound.title')} body={t('help.notFound.body')} />
       </Screen>
     );
   }

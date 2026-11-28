@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Screen } from '@/components/screen';
 import { StateMessage } from '@/components/state-message';
+import { useCopy } from '@/lib/copy';
 
 type ConnectionStateProps = {
   onRetry: () => void;
@@ -10,18 +11,14 @@ type ConnectionStateProps = {
   embedded?: boolean;
 };
 
-export function ConnectionState({
-  onRetry,
-  title = "You're offline",
-  body = 'Signals and prices need a connection. Check your network and try again.',
-  embedded = false,
-}: ConnectionStateProps) {
+export function ConnectionState({ onRetry, title, body, embedded = false }: ConnectionStateProps) {
+  const t = useCopy();
   const message = (
     <StateMessage
       kind="error"
       icon={require('@/assets/icons/empty-offline.svg')}
-      title={title}
-      body={body}
+      title={title ?? t('offline.title')}
+      body={body ?? t('offline.body')}
       actionLabel="Try again"
       onAction={onRetry}
     />

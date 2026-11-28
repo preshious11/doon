@@ -18,11 +18,13 @@ import { createStyles, useColors } from '@/theme/theme-context';
 import { hitSlopFor } from '@/utils/hit-slop';
 import { useLive } from '@/data/live';
 import { useSetup } from '@/state/setup-context';
+import { useCopy } from '@/lib/copy';
 
 const rowHeight = touchTarget;
 
 export default function SearchScreen() {
   'use no memo'; // prices move every second; the compiler must not cache what this screen reads
+  const t = useCopy();
   useLive();
   const styles = useStyles();
   const colors = useColors();
@@ -132,8 +134,8 @@ export default function SearchScreen() {
           {failed ? (
             <ConnectionState
               embedded
-              title="No connection"
-              body="You're offline. Connect to the internet to search, then try again."
+              title={t('search.offline.title')}
+              body={t('search.offline.body')}
               onRetry={() => runSearch(query)}
             />
           ) : hasResults && results ? (
@@ -143,7 +145,7 @@ export default function SearchScreen() {
               kind="empty"
               icon={require('@/assets/icons/empty-search.svg')}
               title={`No results for “${query.trim()}”`}
-              body="Check the spelling or try a symbol like BTC/USDT, EUR/USD or NVDA."
+              body={t('search.noResults.body')}
             />
           )}
         </View>

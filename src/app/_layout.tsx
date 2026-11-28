@@ -18,6 +18,7 @@ import { DataProvider, useData } from '@/state/data-context';
 import { SetupProvider } from '@/state/setup-context';
 import { sheetRadius } from '@/theme';
 import { AppThemeProvider, useColors, useScheme } from '@/theme/theme-context';
+import { loadCopy, useCopy } from '@/lib/copy';
 import '@/utils/navigation-guard';
 
 SplashScreen.preventAutoHideAsync();
@@ -100,6 +101,7 @@ function ThemedStack() {
 
 // Holds the app back until the signed-in user's catalogue has loaded, and offers a retry if it can't.
 function DataGate({ children }: { children: ReactNode }) {
+  const t = useCopy();
   const { session, ready } = useAuth();
   const { status, reload } = useData();
   const colors = useColors();
@@ -110,8 +112,8 @@ function DataGate({ children }: { children: ReactNode }) {
       {status === 'error' ? (
         <StateMessage
           kind="error"
-          title="Couldn't load Doon"
-          body="Check your connection and try again."
+          title={t('boot.title')}
+          body={t('boot.body')}
           actionLabel="Try again"
           onAction={reload}
         />
@@ -130,6 +132,11 @@ export default function RootLayout() {
     Inter_700Bold,
     SpecialGothicExpandedOne_400Regular,
   });
+
+  // Load the saved wording at once and refresh it from the backend in the background.
+  useEffect(() => {
+    void loadCopy();
+  }, []);
 
   useEffect(() => {
     if (fontsLoaded || fontError) {

@@ -42,3 +42,19 @@ begin
   assert get_secret('twelvedata_api_key') is not null, 'the market data key is available from the Vault';
   assert get_secret('no_such_secret') is null, 'an unknown secret is null';
 end $$;
+
+-- test: app_copy is readable by everyone, writable by nobody from the app, and enforces each text's length limit
+do $$
+declare too_long int;
+begin
+  assert has_table_privilege('anon', 'app_copy', 'SELECT'), 'anonymous users can read the copy (it is needed before sign-in)';
+  assert not has_table_privilege('anon', 'app_copy', 'INSERT') and not has_table_privilege('anon', 'app_copy', 'UPDATE') and not has_table_privilege('anon', 'app_copy', 'DELETE'), 'anonymous users cannot change the copy';
+  assert not has_table_privilege('authenticated', 'app_copy', 'INSERT') and not has_table_privilege('authenticated', 'app_copy', 'UPDATE') and not has_table_privilege('authenticated', 'app_copy', 'DELETE'), 'signed-in users cannot change the copy';
+  select count(*) into too_long from app_copy where char_length(text) > max_len;
+  assert too_long = 0, too_long || ' copy text(s) are longer than their limit';
+  begin
+    insert into app_copy (key, text, max_len) values ('test.too_long', 'this text is too long', 5);
+    assert false, 'a text longer than max_len must be refused';
+  exception when check_violation then null;
+  end;
+end $$;
