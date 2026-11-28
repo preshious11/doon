@@ -152,3 +152,20 @@ begin
   why := vet_candidate(c_wait);
   assert why is null, 'passes when nothing is queued and there is room: ' || coalesce(why, '');
 end $$;
+
+-- test: the nightly trim keeps deep hourly history for forex and gold, and 300 candles for other series
+do $$
+declare fx uuid; cr uuid; n_fx int; n_cr int; base timestamptz := date_trunc('hour', now()) - interval '4000 hours';
+begin
+  select id into fx from assets where symbol = 'EUR/USD';
+  select id into cr from assets where symbol = 'DOGE/USDT';
+  delete from candles where asset_id in (fx, cr) and timeframe = '1h';
+  insert into candles (asset_id, timeframe, open_time, open, high, low, close, volume, source, is_final)
+  select a, '1h', base + i * interval '1 hour', 1, 1.1, 0.9, 1, 1, 'test', true
+  from unnest(array[fx, cr]) a, generate_series(0, 1599) i;
+  perform trim_old_candles();
+  select count(*) into n_fx from candles where asset_id = fx and timeframe = '1h';
+  select count(*) into n_cr from candles where asset_id = cr and timeframe = '1h';
+  assert n_fx = 1500, 'forex hourly history keeps 1500, got ' || n_fx;
+  assert n_cr = 300, 'other hourly history keeps 300, got ' || n_cr;
+end $$;
