@@ -5,6 +5,7 @@ import { prefs } from '@/data/prefs';
 import {
   completeOnboarding,
   loadUserState,
+  saveDisplayName,
   saveExperience,
   saveMarkets,
   saveNotifications,
@@ -17,6 +18,7 @@ import { setHapticsEnabled } from '@/utils/haptics';
 
 type SetupState = {
   email: string;
+  displayName: string;
   experience: ExperienceId | null;
   markets: MarketId[];
   platforms: PlatformId[];
@@ -39,6 +41,7 @@ type SetupContextValue = SetupState & {
   togglePlatform: (id: PlatformId) => void;
   toggleWatch: (symbol: string) => void;
   setEmail: (email: string) => void;
+  setDisplayName: (name: string) => Promise<boolean>;
   setMarkets: (ids: MarketId[]) => void;
   setPlatforms: (ids: PlatformId[]) => void;
   setTheme: (theme: ThemePreference) => void;
@@ -57,6 +60,7 @@ function toggle<T>(list: T[], item: T): T[] {
 
 const initial: SetupState = {
   email: '',
+  displayName: '',
   experience: null,
   markets: [],
   platforms: [],
@@ -97,6 +101,7 @@ export function SetupProvider({ children }: { children: ReactNode }) {
         setState((s) => ({
           ...s,
           email: session?.user.email ?? s.email,
+          displayName: saved.displayName,
           experience: saved.experience,
           markets: saved.markets,
           platforms: saved.platforms,
@@ -156,6 +161,15 @@ export function SetupProvider({ children }: { children: ReactNode }) {
     if (userId) completeOnboarding(userId);
   }, [userId]);
 
+  const setDisplayName = useCallback(
+    async (name: string) => {
+      if (!userId) return false;
+      const saved = await saveDisplayName(userId, name);
+      if (saved) setState((s) => ({ ...s, displayName: name }));
+      return saved;
+    },
+    [userId],
+  );
   const setEmail = useCallback((email: string) => setState((s) => ({ ...s, email })), []);
   const setTheme = useCallback((theme: ThemePreference) => setState((s) => ({ ...s, theme })), []);
   const setNotifications = useCallback(
@@ -178,6 +192,7 @@ export function SetupProvider({ children }: { children: ReactNode }) {
       togglePlatform,
       toggleWatch,
       setEmail,
+      setDisplayName,
       setMarkets,
       setPlatforms,
       setTheme,
@@ -186,7 +201,7 @@ export function SetupProvider({ children }: { children: ReactNode }) {
       setHapticsOn,
       finishOnboarding,
     }),
-    [state, setExperience, toggleMarket, togglePlatform, toggleWatch, setEmail, setMarkets, setPlatforms, setTheme, setNotification, setNotifications, setHapticsOn, finishOnboarding],
+    [state, setExperience, toggleMarket, togglePlatform, toggleWatch, setEmail, setMarkets, setPlatforms, setTheme, setDisplayName, setNotification, setNotifications, setHapticsOn, finishOnboarding],
   );
 
   return <SetupContext.Provider value={value}>{children}</SetupContext.Provider>;

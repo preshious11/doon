@@ -24,6 +24,7 @@ export type UserState = {
   watchlist: string[];
   notifications: NotificationPrefsRow;
   onboardingDone: boolean;
+  displayName: string;
 };
 
 // Saves run one after another, so quick taps can't interleave their delete and insert steps.
@@ -51,7 +52,7 @@ const assetIdOf = (symbol: string) => store.get().assets.find((asset) => asset.s
 
 export async function loadUserState(userId: string): Promise<UserState> {
   const [profile, markets, platforms, watchlist, settings] = await Promise.all([
-    supabase.from('profiles').select('experience_level, onboarding_completed_at').eq('id', userId).maybeSingle(),
+    supabase.from('profiles').select('experience_level, onboarding_completed_at, display_name').eq('id', userId).maybeSingle(),
     supabase.from('user_markets').select('asset_class, position, created_at').eq('user_id', userId).order('position').order('created_at'),
     supabase.from('user_platforms').select('platform_id').eq('user_id', userId),
     supabase.from('watchlist_items').select('asset_id, created_at').eq('user_id', userId).order('created_at'),
@@ -77,7 +78,13 @@ export async function loadUserState(userId: string): Promise<UserState> {
       news: settings.data?.news ?? false,
     },
     onboardingDone: Boolean(profile.data?.onboarding_completed_at),
+    displayName: profile.data?.display_name ?? '',
   };
+}
+
+// Saved through the same profile update as the other choices. Returns whether it was saved, so the sheet can say so.
+export async function saveDisplayName(userId: string, name: string): Promise<boolean> {
+  return write('display name', () => supabase.from('profiles').update({ display_name: name === '' ? null : name }).eq('id', userId));
 }
 
 export async function saveExperience(userId: string, id: ExperienceId) {

@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
@@ -5,6 +6,7 @@ import { BackButton } from '@/components/back-button';
 import { Icon } from '@/components/icon';
 import { Screen } from '@/components/screen';
 import { SettingsRow, SettingsSection } from '@/components/settings-list';
+import { useCopy } from '@/lib/copy';
 import { useSetup } from '@/state/setup-context';
 import { iconSize, radius, spacing } from '@/theme';
 import { createStyles } from '@/theme/theme-context';
@@ -14,7 +16,8 @@ const AVATAR = spacing.xxxl * 2.75;
 
 export default function ProfileDetailsScreen() {
   const styles = useStyles();
-  const { email } = useSetup();
+  const t = useCopy();
+  const { email, displayName } = useSetup();
   return (
     <Screen scroll topOffset={spacing.lg}
       header={
@@ -32,7 +35,7 @@ export default function ProfileDetailsScreen() {
 
       <View style={styles.stack}>
         <SettingsSection title="Details">
-          <SettingsRow label="Name" icon={require('@/assets/icons/user-name.svg')} value="Add your name" onPress={noop} />
+          <SettingsRow label="Name" icon={require('@/assets/icons/user-name.svg')} value={displayName || t('profile.name.add')} onPress={() => router.push('/name-sheet')} />
           <SettingsRow
             label="Email"
             icon={require('@/assets/icons/mail.svg')}

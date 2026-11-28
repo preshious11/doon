@@ -114,4 +114,11 @@ export const copyDefaults: Record<string, string> = {
   "legal.loadError": "We couldn’t load the documents. Check your connection and try again.",
   "legal.retry": "Try again",
   "legal.signOut": "Sign out",
+  "profile.name.title": "Your name",
+  "profile.name.line": "This is how we address you in the app.",
+  "profile.name.label": "Name",
+  "profile.name.save": "Save",
+  "profile.name.tooLong": "Use 50 characters or fewer.",
+  "profile.name.failed": "We couldn’t save your name. Check your connection and try again.",
+  "profile.name.add": "Add your name",
 };

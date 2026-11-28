@@ -118,3 +118,10 @@ The strings not listed here have not been rewritten yet (see the report).
 | Terms | legal.loadError |  | We couldn’t load the documents. Check your connection and try again. | 100 |
 | Terms | legal.retry |  | Try again | 20 |
 | Terms | legal.signOut | Sign out | Sign out | 20 |
+| Name sheet | profile.name.title |  | Your name | 30 |
+| Name sheet | profile.name.line |  | This is how we address you in the app. | 80 |
+| Name sheet | profile.name.label |  | Name | 20 |
+| Name sheet | profile.name.save |  | Save | 20 |
+| Name sheet | profile.name.tooLong |  | Use 50 characters or fewer. | 60 |
+| Name sheet | profile.name.failed |  | We couldn’t save your name. Check your connection and try again. | 100 |
+| Profile details | profile.name.add | Add your name | Add your name | 30 |
