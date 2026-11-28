@@ -88,3 +88,11 @@ test('near the middle the scroll direction at release decides', () => {
   assert.equal(core.settleTarget(48, MAX, 1), MAX);
   assert.equal(core.settleTarget(50, MAX, 1), MAX);
 });
+
+test('the bar must show whenever the content is not taller than the screen', () => {
+  assert.equal(core.fitsOnScreen(700, 800), true);
+  assert.equal(core.fitsOnScreen(800, 800), true);
+  assert.equal(core.fitsOnScreen(801, 800), false);
+  // before the screen is measured nothing is decided
+  assert.equal(core.fitsOnScreen(0, 0), false);
+});

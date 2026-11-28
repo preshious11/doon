@@ -51,6 +51,12 @@ export function stepHide(
   return { state: { translate, lastY: y, direction, run }, forceShow: false };
 }
 
+// True when everything fits on screen, so there is nothing to scroll and the bar must be shown.
+export function fitsOnScreen(contentHeight: number, viewHeight: number): boolean {
+  'worklet';
+  return viewHeight > 0 && contentHeight <= viewHeight;
+}
+
 // Where the bar should come to rest when the finger lifts or the scroll stops.
 export function settleTarget(translate: number, max: number, direction: -1 | 0 | 1): number {
   'worklet';

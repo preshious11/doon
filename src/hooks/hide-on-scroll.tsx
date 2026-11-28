@@ -1,7 +1,9 @@
+import type { LayoutChangeEvent } from 'react-native';
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { useAnimatedScrollHandler, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 
-import { initialHideState, settleTarget, stepHide, type HideState } from '@/lib/hide-on-scroll-core';
+import { useRef } from 'react';
+import { fitsOnScreen, initialHideState, settleTarget, stepHide, type HideState } from '@/lib/hide-on-scroll-core';
 
 const DURATION = 200;
 
@@ -33,7 +35,8 @@ export function useTabBarOffset(): HideContext {
 // Returns the scroll handler a tab screen's ScrollView uses, or undefined outside the tab layout. Runs on the UI thread.
 export function useHideOnScroll() {
   const context = useContext(Context);
-  return useAnimatedScrollHandler(
+  const sizes = useRef({ content: 0, view: 0 });
+  const onScroll = useAnimatedScrollHandler(
     {
       onScroll: (event) => {
         if (context) applyScroll(context, event.contentOffset.y, event.contentSize.height, event.layoutMeasurement.height);
@@ -48,6 +51,26 @@ export function useHideOnScroll() {
     },
     [context],
   );
+  // Content that changes size (a filter, a refresh) never fires a scroll event, so the fit check also runs on size changes.
+  const check = () => {
+    if (context && fitsOnScreen(sizes.current.content, sizes.current.view)) showTabBar(context);
+  };
+  const onContentSizeChange = (_width: number, height: number) => {
+    sizes.current.content = height;
+    check();
+  };
+  const onLayout = (event: LayoutChangeEvent) => {
+    sizes.current.view = event.nativeEvent.layout.height;
+    check();
+  };
+  return { onScroll, onContentSizeChange, onLayout };
+}
+
+// Brings the bar back and clears the scroll tracking.
+export function showTabBar(context: HideContext) {
+  if (context.translateY.value === 0 && context.state.value.translate === 0) return;
+  context.state.value = initialHideState;
+  context.translateY.value = context.reduceMotion ? 0 : withTiming(0, { duration: DURATION });
 }
 
 function settle(context: HideContext) {

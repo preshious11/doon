@@ -39,7 +39,7 @@ export function Screen({
   const insets = useSafeAreaInsets();
   const { padding } = useLayout();
   const sidePadding = padding;
-  const onScroll = useHideOnScroll();
+  const hide = useHideOnScroll();
   const ScrollComponent = tabBarClearance ? Animated.ScrollView : ScrollView;
 
   const column = { width: '100%', maxWidth: layout.contentMaxWidth + sidePadding * 2, alignSelf: 'center' } as const;
@@ -47,7 +47,9 @@ export function Screen({
   const body = scroll ? (
     <ScrollComponent
       style={styles.flex}
-      onScroll={tabBarClearance ? onScroll : undefined}
+      onScroll={tabBarClearance ? hide.onScroll : undefined}
+      onContentSizeChange={tabBarClearance ? hide.onContentSizeChange : undefined}
+      onLayout={tabBarClearance ? hide.onLayout : undefined}
       scrollEventThrottle={16}
       refreshControl={refreshControl}
       keyboardShouldPersistTaps="handled"
