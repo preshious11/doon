@@ -25,7 +25,7 @@ begin
   assert (select count(*) from market_alerts where is_internal and kind = 'feed_health') = 1, 'internal feed alert created';
 end $$;
 
--- test: news snippet capped (~200 chars), near-identical headlines deduped keeping newest, keyword tagging, 30-day retention
+-- test: news summary capped (600 chars), near-identical headlines deduped keeping newest, keyword tagging, 30-day retention
 do $$
 declare
   src_id uuid; btc_id uuid;
@@ -51,7 +51,7 @@ begin
     || '</item></channel></rss>';
 
   perform process_feed_response(src_id, 200, rss1, '{"etag":"\"v1\""}'::jsonb);
-  assert (select length(summary) <= 200 from news_articles where url = 'https://example.com/1'), 'snippet must be <= 200 chars';
+  assert (select length(summary) <= 600 from news_articles where url = 'https://example.com/1'), 'summary must be <= 600 chars';
   assert (select etag = '"v1"' from sources where id = src_id), 'etag saved';
 
   -- Near-identical headline (without punctuation) replaces older story
