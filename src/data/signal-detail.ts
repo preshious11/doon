@@ -90,7 +90,7 @@ function activeDetail(signal: Signal): SignalDetail {
     (ev) => ev.signal_id === signal.id && ev.kind === 'tp1_hit' && !signal.isSample,
   );
   const headline = signal.price ?? '\u2014';
-  const subline = [signal.sinceEntryLabel, signal.asOf ? `as of ${signal.asOf}` : null].filter(Boolean).join(' \u00b7 ');
+  const subline = signal.sinceEntryLabel ?? '';
   const sublineTone: SignalDetailTone = signal.resultTone === 'positive' ? 'positive' : signal.resultTone === 'negative' ? 'negative' : 'muted';
   return {
     id: signal.id,
@@ -106,9 +106,12 @@ function activeDetail(signal: Signal): SignalDetail {
     subline,
     sublineTone,
     chart: signal.numbers ? { symbol: signal.pair, numbers: signal.numbers, formatLabels: labelsOf(values, signal.price) } : undefined,
-    levels: levelRows(values, activeTones),
+    levels: levelRows(values, activeTones).map((row) => {
+      const source = signal.levels.find((level) => level.label.replace(' ', '') === row.label.replace(' ', ''));
+      return source?.hit ? { ...row, hit: true, tone: 'positive' as const } : row;
+    }),
     progressPct: signal.progressPct,
-    progressLabel: `${signal.progressPct}% to ${signal.progressTarget === 'the stop' ? 'the stop' : signal.progressTarget.replace(' ', '')}${signal.asOf ? ` · as of ${signal.asOf}` : ''}`,
+    progressLabel: `${signal.progressPct}% to ${signal.progressTarget === 'the stop' ? 'the stop' : signal.progressTarget.replace(' ', '')}`,
     progressTone: signal.progressTone,
     summaryLabel: 'Risk to reward',
     summaryValue: riskReward(values),

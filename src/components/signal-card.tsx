@@ -19,7 +19,7 @@ export function SignalCard({ signal }: { signal: Signal }) {
   const resultColor = signal.resultTone === 'positive' ? 'positive' : signal.resultTone === 'negative' ? 'negative' : 'textTertiary';
   const barColor = signal.progressTone === 'positive' ? colors.positive : signal.progressTone === 'negative' ? colors.negative : colors.textTertiary;
   const topRight = signal.price ?? '\u2014';
-  const subRight = [signal.sinceEntryLabel, signal.asOf ? `as of ${signal.asOf}` : null].filter(Boolean).join(' \u00b7 ');
+  const subRight = signal.sinceEntryLabel ?? '';
 
   return (
     <PressableFeedback
@@ -63,7 +63,8 @@ export function SignalCard({ signal }: { signal: Signal }) {
         items={signal.levels.map((level) => ({
           label: level.label,
           value: level.value,
-          color: level.upcoming ? 'textTertiary' : 'textPrimary',
+          color: level.hit ? 'positive' : level.upcoming ? 'textTertiary' : 'textPrimary',
+          hit: level.hit,
         }))}
       />
 

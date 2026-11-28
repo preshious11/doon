@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { NotificationBell } from '@/components/notification-bell';
 import { HeaderActions, HeaderButton, ScreenHeader } from '@/components/header-actions';
 import { LessonCard } from '@/components/lesson-card';
 import { NewsCard } from '@/components/news-card';
@@ -33,11 +34,7 @@ export default function ExploreScreen() {
         title="Explore"
         actions={
           <HeaderActions>
-            <HeaderButton
-              accessibilityLabel="Notifications"
-              icon={require('@/assets/icons/bell-dot.svg')}
-              onPress={() => router.push('/notifications')}
-            />
+            <NotificationBell />
             <HeaderButton
               accessibilityLabel="Profile"
               icon={require('@/assets/icons/user.svg')}

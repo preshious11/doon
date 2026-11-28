@@ -8,6 +8,7 @@ export type SignalDetailLevel = {
   label: string;
   value: string;
   tone: SignalDetailTone;
+  hit?: boolean;
 };
 
 export type SignalPlatform = {

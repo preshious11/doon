@@ -55,7 +55,7 @@ export function WatchlistCard({ items }: { items: WatchlistItem[] }) {
                     {item.sinceEntryLabel ?? item.signalStatus}
                   </AppText>
                   <AppText variant="caption" color="textTertiary">
-                    {item.asOf ? `${item.signalStatus} · as of ${item.asOf}` : item.signalStatus}
+                    {item.signalStatus}
                   </AppText>
                 </View>
               ) : null}

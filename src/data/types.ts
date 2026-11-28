@@ -28,6 +28,8 @@ export type SignalLevel = {
   label: string;
   value: string;
   upcoming?: boolean;
+  /** The target has been hit. */
+  hit?: boolean;
 };
 
 export type Signal = {

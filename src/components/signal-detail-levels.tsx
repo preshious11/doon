@@ -19,7 +19,8 @@ export function SignalDetailLevels({ detail }: { detail: SignalDetail }) {
         items={detail.levels.map((level) => ({
           label: level.label,
           value: level.value,
-          color: toneColor[level.tone],
+          color: level.hit ? 'positive' : toneColor[level.tone],
+          hit: level.hit,
         }))}
       />
       <View

@@ -1,14 +1,17 @@
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { Icon } from '@/components/icon';
 import { useLevelColumns } from '@/hooks/use-level-columns';
 import type { ColorRole } from '@/theme';
-import { maxDenseFontScale, spacing } from '@/theme';
+import { iconSize, maxDenseFontScale, spacing } from '@/theme';
 
 export type LevelGridItem = {
   label: string;
   value: string;
   color: ColorRole;
+  /** A target that has been hit: shown green with a tick. */
+  hit?: boolean;
 };
 
 type LevelGridProps = {
@@ -29,10 +32,13 @@ export function LevelGrid({ items, labelColor }: LevelGridProps) {
       {rows.map((row, rowIndex) => (
         <View key={rowIndex} style={styles.row}>
           {row.map((item) => (
-            <View key={item.label} accessible accessibilityLabel={`${item.label} ${item.value}`} style={styles.cell}>
-              <AppText variant="caption" color={labelColor} numberOfLines={1} maxFontSizeMultiplier={maxDenseFontScale}>
-                {item.label}
-              </AppText>
+            <View key={item.label} accessible accessibilityLabel={`${item.label} ${item.value}${item.hit ? ', hit' : ''}`} style={styles.cell}>
+              <View style={styles.labelRow}>
+                <AppText variant="caption" color={item.hit ? 'positive' : labelColor} numberOfLines={1} maxFontSizeMultiplier={maxDenseFontScale}>
+                  {item.label}
+                </AppText>
+                {item.hit ? <Icon source={require('@/assets/icons/circle-check.svg')} size={iconSize.xs} color="positive" /> : null}
+              </View>
               <AppText
                 variant="footnoteBold"
                 color={item.color}
@@ -58,4 +64,5 @@ const styles = StyleSheet.create({
   rows: { gap: spacing.md },
   row: { flexDirection: 'row', gap: spacing.md },
   cell: { flex: 1, gap: spacing.xs },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
 });

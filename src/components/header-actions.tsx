@@ -6,7 +6,8 @@ import { AppText } from '@/components/app-text';
 import { GlassSurface } from '@/components/glass-surface';
 import { Icon } from '@/components/icon';
 import { PressableFeedback } from '@/components/pressable-feedback';
-import { minTouchTarget, radius, spacing, iconSize } from '@/theme';
+import { badgeSize, minTouchTarget, radius, spacing, iconSize } from '@/theme';
+import { useColors } from '@/theme/theme-context';
 
 const target = Platform.select({ ios: minTouchTarget.ios, default: minTouchTarget.android });
 
@@ -19,9 +20,12 @@ type HeaderButtonProps = {
   onPress?: () => void;
   icon?: ImageSource | number;
   label?: string;
+  /** A small dot on the icon: something new. */
+  badge?: boolean;
 };
 
-export function HeaderButton({ accessibilityLabel, onPress, icon, label }: HeaderButtonProps) {
+export function HeaderButton({ accessibilityLabel, onPress, icon, label, badge = false }: HeaderButtonProps) {
+  const colors = useColors();
   return (
     <PressableFeedback
       accessibilityRole="button"
@@ -33,7 +37,10 @@ export function HeaderButton({ accessibilityLabel, onPress, icon, label }: Heade
           {label}
         </AppText>
       ) : icon ? (
-        <Icon source={icon} size={iconSize.md} color="textPrimary" />
+        <View>
+          <Icon source={icon} size={iconSize.md} color="textPrimary" />
+          {badge ? <View style={[styles.badge, { backgroundColor: colors.negative, borderColor: colors.surface }]} /> : null}
+        </View>
       ) : null}
     </PressableFeedback>
   );
@@ -62,4 +69,5 @@ const styles = StyleSheet.create({
   },
   button: { width: target, height: target, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
   labelButton: { width: undefined, paddingHorizontal: spacing.md },
+  badge: { position: 'absolute', top: -spacing.xs / 2, right: -spacing.xs / 2, width: badgeSize.dot + 2, height: badgeSize.dot + 2, borderRadius: radius.pill, borderWidth: 1 },
 });

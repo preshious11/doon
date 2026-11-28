@@ -109,7 +109,7 @@ export function SearchResults({ results }: { results: Results }) {
               title={signal.pair}
               subtitle={`${signal.side === 'buy' ? 'Buy' : 'Sell'} · ${signal.progressPct}% to ${signal.progressTarget}`}
               price={signal.isCrypto ? signal.price : (signal.sinceEntryLabel ?? signal.statusLabel)}
-              changeLabel={signal.isCrypto ? signal.sinceEntryLabel : (signal.asOf ? `as of ${signal.asOf}` : undefined)}
+              changeLabel={signal.isCrypto ? signal.sinceEntryLabel : undefined}
               resultTone={signal.resultTone ?? 'neutral'}
               onPress={() => router.push({ pathname: '/signal/[id]', params: { id: signal.id } })}
             />

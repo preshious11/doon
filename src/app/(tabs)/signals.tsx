@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { FilterPills } from '@/components/filter-pills';
+import { NotificationBell } from '@/components/notification-bell';
 import { HeaderActions, HeaderButton, ScreenHeader } from '@/components/header-actions';
 import { MarketAlertCard } from '@/components/market-alert-card';
 import { Screen } from '@/components/screen';
@@ -50,11 +51,7 @@ export default function SignalsScreen() {
                 icon={require('@/assets/icons/sort.svg')}
                 onPress={() => router.push('/signals-sort-sheet')}
               />
-              <HeaderButton
-                accessibilityLabel="Notifications"
-                icon={require('@/assets/icons/bell-dot.svg')}
-                onPress={() => router.push('/notifications')}
-              />
+              <NotificationBell />
             </HeaderActions>
           )
         }

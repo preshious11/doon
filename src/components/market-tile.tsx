@@ -52,7 +52,7 @@ export function MarketTile({ quote }: { quote: MarketQuote }) {
             {quote.sinceEntryLabel ?? quote.signalStatus}
           </AppText>
           <AppText variant="caption" color="textTertiary" numberOfLines={1} maxFontSizeMultiplier={maxDenseFontScale}>
-            {quote.asOf ? `${quote.signalStatus} · as of ${quote.asOf}` : quote.signalStatus}
+            {quote.signalStatus}
           </AppText>
         </>
       ) : (

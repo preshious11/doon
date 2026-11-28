@@ -1,9 +1,9 @@
 import { spacing } from '@/theme';
-import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { HeaderActions, HeaderButton } from '@/components/header-actions';
+import { NotificationBell } from '@/components/notification-bell';
 
 type HomeHeaderProps = {
   dateLabel: string;
@@ -23,11 +23,7 @@ export function HomeHeader({ dateLabel, onNotifications, onProfile }: HomeHeader
         </AppText>
       </View>
       <HeaderActions>
-        <HeaderButton
-          accessibilityLabel="Notifications"
-          icon={require('@/assets/icons/bell-dot.svg')}
-          onPress={onNotifications ?? (() => router.push('/notifications'))}
-        />
+        <NotificationBell onPress={onNotifications} />
         <HeaderButton accessibilityLabel="Profile" icon={require('@/assets/icons/user.svg')} onPress={onProfile} />
       </HeaderActions>
     </View>

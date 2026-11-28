@@ -171,8 +171,8 @@ function toSignal(row: SignalRow): Signal | null {
   const levels: SignalLevel[] = [
     { label: 'Entry', value: fmt(row.entry_price) },
     { label: 'SL', value: fmt(row.stop_loss) },
-    { label: 'TP 1', value: fmt(row.tp1) },
-    { label: 'TP 2', value: fmt(row.tp2), upcoming: reached < 1 || undefined },
+    { label: 'TP 1', value: fmt(row.tp1), hit: reached >= 1 || undefined },
+    { label: 'TP 2', value: fmt(row.tp2), upcoming: reached < 1 || undefined, hit: reached >= 2 || undefined },
     { label: 'TP 3', value: fmt(row.tp3), upcoming: true },
   ];
   const target = reached === 0 ? row.tp1 : reached === 1 ? (row.tp2 ?? row.tp1) : (row.tp3 ?? row.tp1);
@@ -189,7 +189,7 @@ function toSignal(row: SignalRow): Signal | null {
     isCrypto,
     price: formatPrice(asset, price),
     statusLabel: signalStatusLabel(row.status),
-    sinceEntryLabel: result ? `${result.label} since entry` : undefined,
+    sinceEntryLabel: result ? result.label : undefined,
     resultTone: result?.tone,
     resultPct: result?.pct,
     proxyNote: asset.kind === 'proxy' && asset.proxy_of ? `ETF proxy for ${asset.proxy_of}` : undefined,
