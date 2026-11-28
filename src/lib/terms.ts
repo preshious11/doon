@@ -9,10 +9,10 @@ export function needsTermsAcceptance(accepted: string | null | undefined, curren
 // person who already had an account.
 export const NEW_ACCOUNT_WINDOW_MS = 60_000;
 
-export function isNewAccount(createdAt: string | null | undefined, now: number = Date.now()): boolean {
+export function isNewAccount(createdAt: string | null | undefined, now: number = Date.now(), windowMs: number = NEW_ACCOUNT_WINDOW_MS): boolean {
   if (!createdAt) return false;
   const created = Date.parse(createdAt);
-  return Number.isFinite(created) && now - created >= 0 && now - created < NEW_ACCOUNT_WINDOW_MS;
+  return Number.isFinite(created) && now - created >= 0 && now - created < windowMs;
 }
 
 export type TermsGateMode = 'none' | 'new' | 'returning';

@@ -149,7 +149,8 @@ const useStyles = createStyles((colors) => ({
   titleBox: { justifyContent: 'flex-end' },
   title: { maxWidth: readingWidth.headline },
   body: { maxWidth: readingWidth.body },
-  dots: { marginBottom: spacing.md },
+  // Centred under the text, with 24 between the dots and the button.
+  dots: { marginBottom: spacing.md, alignItems: 'center' },
   footer: { paddingHorizontal: spacing.lg, gap: spacing.md },
   link: { minHeight: linkHeight, alignItems: 'center', justifyContent: 'center' },
 }));

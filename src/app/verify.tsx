@@ -36,8 +36,8 @@ export default function VerifyScreen() {
     if (flow === 'reset') {
       router.replace('/reset-password');
     } else {
+      // The "Email confirmed" sheet appears by itself over the first setup step.
       Keyboard.dismiss();
-      router.push('/account-verified');
     }
   };
 

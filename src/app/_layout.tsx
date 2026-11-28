@@ -14,6 +14,7 @@ import { View } from 'react-native';
 
 import { StateMessage } from '@/components/state-message';
 import { TermsGate } from '@/components/terms-gate';
+import { VerifiedHost } from '@/components/verified-sheet';
 import { AuthProvider, useAuth } from '@/state/auth-context';
 import { DataProvider, useData } from '@/state/data-context';
 import { SetupProvider } from '@/state/setup-context';
@@ -92,8 +93,6 @@ function ThemedStack() {
         {compactSheetRoutes.map((name) => (
           <Stack.Screen key={name} name={name} options={compactSheetOptions} />
         ))}
-        {/* Email confirmed: a short sheet, not a full screen. */}
-        <Stack.Screen name="account-verified" options={{ ...compactSheetOptions, sheetAllowedDetents: [0.55] }} />
         {scrollableSheetRoutes.map((name) => (
           <Stack.Screen key={name} name={name} options={scrollableSheetOptions} />
         ))}
@@ -158,7 +157,9 @@ export default function RootLayout() {
           <AppThemeProvider>
             <DataGate>
               <TermsGate>
-                <ThemedStack />
+                <VerifiedHost>
+                  <ThemedStack />
+                </VerifiedHost>
               </TermsGate>
             </DataGate>
           </AppThemeProvider>

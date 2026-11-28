@@ -55,6 +55,8 @@ export default function SignUpScreen() {
     const result = await signUp(email.trim(), password, version);
     setBusy(false);
     setAgreeOpen(false);
+    // Let the agreement finish closing before the next screen opens; a sheet opened while it closes can come up full height.
+    await new Promise((resolve) => setTimeout(resolve, 400));
     if (result.error) {
       setError(result.error);
       haptics.error();
@@ -64,8 +66,8 @@ export default function SignUpScreen() {
     if (result.needsCode) {
       router.push({ pathname: '/verify', params: { email: email.trim(), flow: 'signup' } });
     } else {
+      // The "Email confirmed" sheet appears by itself over the first setup step.
       Keyboard.dismiss();
-      router.push('/account-verified');
     }
   };
 
