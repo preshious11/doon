@@ -18,6 +18,7 @@ import { createStyles } from '@/theme/theme-context';
 
 type ScreenProps = {
   children?: ReactNode;
+  header?: ReactNode;
   glow?: GlowVariant;
   footer?: ReactNode;
   scroll?: boolean;
@@ -28,6 +29,7 @@ type ScreenProps = {
 
 export function Screen({
   children,
+  header,
   glow,
   footer,
   scroll = false,
@@ -57,12 +59,12 @@ export function Screen({
       showsVerticalScrollIndicator={false}
       contentContainerStyle={[
         column,
-        { paddingTop: insets.top + topOffset, paddingHorizontal: sidePadding, paddingBottom: insets.bottom + (tabBarClearance ? TAB_BAR_CLEARANCE : 0) + spacing.xxl },
+        { paddingTop: header ? 0 : insets.top + topOffset, paddingHorizontal: sidePadding, paddingBottom: insets.bottom + (tabBarClearance ? TAB_BAR_CLEARANCE : 0) + spacing.xxl },
       ]}>
       {children}
     </ScrollComponent>
   ) : (
-    <View style={[styles.flex, column, { paddingTop: insets.top + topOffset, paddingHorizontal: sidePadding }]}>
+    <View style={[styles.flex, column, { paddingTop: header ? 0 : insets.top + topOffset, paddingHorizontal: sidePadding }]}>
       {children}
     </View>
   );
@@ -70,9 +72,16 @@ export function Screen({
   return (
     <View style={styles.root}>
       {glow ? <GlowBackground variant={glow} /> : null}
+      {header ? (
+        <View style={styles.header}>
+          <View style={[column, { paddingTop: insets.top + topOffset, paddingHorizontal: sidePadding, paddingBottom: spacing.sm }]}>
+            {header}
+          </View>
+        </View>
+      ) : null}
       <KeyboardAvoidingView style={styles.flex} behavior="padding">
         {body}
-        {scroll && !glow ? <View pointerEvents="none" style={[styles.statusScrim, { height: insets.top }]} /> : null}
+        {scroll && !glow && !header ? <View pointerEvents="none" style={[styles.statusScrim, { height: insets.top }]} /> : null}
         {footer ? (
           <View
             style={[
@@ -90,6 +99,7 @@ export function Screen({
 
 const useStyles = createStyles((colors) => ({
   root: { flex: 1, backgroundColor: colors.background },
+  header: { flexShrink: 0, zIndex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   statusScrim: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.background },
   footer: { gap: spacing.md },

@@ -53,8 +53,10 @@ export default function HomeScreen() {
       scroll
       tabBarClearance
       topOffset={spacing.sm}
-      refreshControl={refreshControl}>
-      <HomeHeader dateLabel={dateLabel()} onProfile={() => router.push('/profile')} />
+      refreshControl={refreshControl}
+      header={
+        <HomeHeader dateLabel={dateLabel()} onProfile={() => router.push('/profile')} />
+      }>
 
       {alert ? (
         <View style={styles.section}>

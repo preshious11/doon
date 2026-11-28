@@ -10,13 +10,15 @@ import { spacing } from '@/theme';
 
 export default function HelpScreen() {
   return (
-    <Screen scroll topOffset={spacing.lg}>
-      <View style={styles.header}>
-        <BackButton />
-        <AppText variant="title" accessibilityRole="header">
-          Help and feedback
-        </AppText>
-      </View>
+    <Screen scroll topOffset={spacing.lg}
+      header={
+        <View style={styles.header}>
+          <BackButton />
+          <AppText variant="title" accessibilityRole="header">
+            Help and feedback
+          </AppText>
+        </View>
+      }>
 
       <View style={styles.stack}>
         <SettingsSection title="Help topics">

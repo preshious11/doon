@@ -23,26 +23,29 @@ export default function NotificationsScreen() {
   const latestAt = allItems.reduce((max, item) => Math.max(max, item.at), 0);
 
   return (
-    <Screen scroll topOffset={spacing.lg}>
-      <View style={styles.header}>
-        <BackButton />
-        <View style={styles.titleRow}>
-          <AppText variant="title" accessibilityRole="header">
-            Notifications
-          </AppText>
-          {hasUnread ? (
-            <PressableFeedback
-              accessibilityRole="button"
-              accessibilityLabel="Mark all notifications as read"
-              onPress={() => markAllNotificationsRead(latestAt)}
-              style={styles.markAll}>
-              <AppText variant="subheadMedium" color="link">
-                Mark all as read
-              </AppText>
-            </PressableFeedback>
-          ) : null}
+    <Screen scroll topOffset={spacing.lg}
+      header={
+        <View style={styles.header}>
+          <BackButton />
+          <View style={styles.titleRow}>
+            <AppText variant="title" accessibilityRole="header">
+              Notifications
+            </AppText>
+            {hasUnread ? (
+              <PressableFeedback
+                accessibilityRole="button"
+                accessibilityLabel="Mark all notifications as read"
+                onPress={() => markAllNotificationsRead(latestAt)}
+                style={styles.markAll}>
+                <AppText variant="subheadMedium" color="link">
+                  Mark all as read
+                </AppText>
+              </PressableFeedback>
+            ) : null}
+          </View>
         </View>
-      </View>
+      }>
+      
       {groups.length === 0 ? (
         <NotificationEmpty />
       ) : (

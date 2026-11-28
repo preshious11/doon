@@ -16,13 +16,15 @@ export default function ProfileDetailsScreen() {
   const styles = useStyles();
   const { email } = useSetup();
   return (
-    <Screen scroll topOffset={spacing.lg}>
-      <View style={styles.header}>
-        <BackButton />
-        <AppText variant="title" accessibilityRole="header">
-          Profile
-        </AppText>
-      </View>
+    <Screen scroll topOffset={spacing.lg}
+      header={
+        <View style={styles.header}>
+          <BackButton />
+          <AppText variant="title" accessibilityRole="header">
+            Profile
+          </AppText>
+        </View>
+      }>
 
       <View style={styles.avatar} accessible={false}>
         <Icon source={require('@/assets/icons/avatar-large.svg')} size={iconSize.lg * 2} color="textSecondary" />

@@ -40,26 +40,29 @@ export default function WatchlistScreen() {
   };
 
   return (
-    <Screen scroll tabBarClearance topOffset={spacing.sm}>
-      <ScreenHeader
-        title="Watchlist"
-        actions={
-          <HeaderActions>
-            {editing ? (
-              <HeaderButton accessibilityLabel="Done editing watchlist" label="Done" onPress={() => setEditing(false)} />
-            ) : (
-              <>
-                <HeaderButton accessibilityLabel="Edit watchlist" label="Edit" onPress={() => setEditing(true)} />
-                <HeaderButton
-                  accessibilityLabel="Add assets"
-                  icon={require('@/assets/icons/plus-action.svg')}
-                  onPress={openAdd}
-                />
-              </>
-            )}
-          </HeaderActions>
-        }
-      />
+    <Screen scroll tabBarClearance topOffset={spacing.sm}
+      header={
+        <ScreenHeader
+          title="Watchlist"
+          actions={
+            <HeaderActions>
+              {editing ? (
+                <HeaderButton accessibilityLabel="Done editing watchlist" label="Done" onPress={() => setEditing(false)} />
+              ) : (
+                <>
+                  <HeaderButton accessibilityLabel="Edit watchlist" label="Edit" onPress={() => setEditing(true)} />
+                  <HeaderButton
+                    accessibilityLabel="Add assets"
+                    icon={require('@/assets/icons/plus-action.svg')}
+                    onPress={openAdd}
+                  />
+                </>
+              )}
+            </HeaderActions>
+          }
+        />
+      }>
+      
       <View style={styles.body}>
         {items.length === 0 ? (
           <StateMessage

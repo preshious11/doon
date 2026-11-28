@@ -56,13 +56,15 @@ export default function AddWatchlistScreen() {
     <Screen
       scroll
       topOffset={spacing.lg}
-      footer={<Button label="Done" onPress={done} />}>
-      <View style={styles.header}>
-        <BackButton />
-        <AppText variant="title" accessibilityRole="header">
-          Add assets
-        </AppText>
-      </View>
+      footer={<Button label="Done" onPress={done} />}
+      header={
+        <View style={styles.header}>
+          <BackButton />
+          <AppText variant="title" accessibilityRole="header">
+            Add assets
+          </AppText>
+        </View>
+      }>
 
       <View style={styles.block}>
         <SearchField placeholder="Search symbol or name" value={query} onChangeText={setQuery} />

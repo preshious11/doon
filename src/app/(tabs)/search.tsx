@@ -124,10 +124,12 @@ export default function SearchScreen() {
             </PressableFeedback>
           )}
         </GlassSurface>
+      }
+      header={
+        <AppText variant="title" accessibilityRole="header">
+          Search
+        </AppText>
       }>
-      <AppText variant="title" accessibilityRole="header">
-        Search
-      </AppText>
 
       {searching ? (
         <View style={styles.results}>

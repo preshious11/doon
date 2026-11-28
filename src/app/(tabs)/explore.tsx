@@ -28,21 +28,23 @@ export default function ExploreScreen() {
   const refreshControl = useRefresh();
 
   return (
-    <Screen scroll tabBarClearance topOffset={spacing.sm} refreshControl={refreshControl}>
-    
-      <ScreenHeader
-        title="Explore"
-        actions={
-          <HeaderActions>
-            <NotificationBell />
-            <HeaderButton
-              accessibilityLabel="Profile"
-              icon={require('@/assets/icons/user.svg')}
-              onPress={() => router.push('/profile')}
-            />
-          </HeaderActions>
-        }
-      />
+    <Screen scroll tabBarClearance topOffset={spacing.sm} refreshControl={refreshControl}
+      header={
+        <ScreenHeader
+          title="Explore"
+          actions={
+            <HeaderActions>
+              <NotificationBell />
+              <HeaderButton
+                accessibilityLabel="Profile"
+                icon={require('@/assets/icons/user.svg')}
+                onPress={() => router.push('/profile')}
+              />
+            </HeaderActions>
+          }
+        />
+      }>
+
       <View style={styles.control}>
         <SegmentedControl options={sections} selected={section} onSelect={setSection} />
       </View>

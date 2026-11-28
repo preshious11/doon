@@ -40,22 +40,24 @@ export default function SignalsScreen() {
   const noneAtAll = signals.length === 0 && selectedFilter === 'all';
 
   return (
-    <Screen scroll tabBarClearance topOffset={spacing.sm} refreshControl={refreshControl}>
-      <ScreenHeader
-        title="Signals"
-        actions={
-          noneAtAll ? null : (
-            <HeaderActions>
-              <HeaderButton
-                accessibilityLabel="Sort signals"
-                icon={require('@/assets/icons/sort.svg')}
-                onPress={() => router.push('/signals-sort-sheet')}
-              />
-              <NotificationBell />
-            </HeaderActions>
-          )
-        }
-      />
+    <Screen scroll tabBarClearance topOffset={spacing.sm} refreshControl={refreshControl}
+      header={
+        <ScreenHeader
+          title="Signals"
+          actions={
+            noneAtAll ? null : (
+              <HeaderActions>
+                <HeaderButton
+                  accessibilityLabel="Sort signals"
+                  icon={require('@/assets/icons/sort.svg')}
+                  onPress={() => router.push('/signals-sort-sheet')}
+                />
+                <NotificationBell />
+              </HeaderActions>
+            )
+          }
+        />
+      }>
 
       {noneAtAll ? null : (
         <>

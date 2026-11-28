@@ -102,8 +102,7 @@ export default function StatsScreen() {
 
   if (everything.length === 0) {
     return (
-      <Screen scroll topOffset={spacing.lg}>
-        {header}
+      <Screen scroll topOffset={spacing.lg} header={header}>
         <View style={styles.empty}>
           <View style={styles.emptyIcon}>
             <Icon source={require('@/assets/icons/stats-empty.svg')} size={iconSize.lg} color="textSecondary" />
@@ -119,9 +118,7 @@ export default function StatsScreen() {
   }
 
   return (
-    <Screen scroll topOffset={spacing.lg}>
-      {header}
-
+    <Screen scroll topOffset={spacing.lg} header={header}>
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
           <AppText variant="headlineMedium" accessibilityRole="header">

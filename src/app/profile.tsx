@@ -23,13 +23,15 @@ export default function ProfileScreen() {
   const notificationsOn = notifications.signals || notifications.updates || notifications.alerts;
 
   return (
-    <Screen scroll topOffset={spacing.lg}>
-      <View style={styles.header}>
-        <BackButton />
-        <AppText variant="title" accessibilityRole="header">
-          Profile
-        </AppText>
-      </View>
+    <Screen scroll topOffset={spacing.lg}
+      header={
+        <View style={styles.header}>
+          <BackButton />
+          <AppText variant="title" accessibilityRole="header">
+            Profile
+          </AppText>
+        </View>
+      }>
 
       <View style={styles.stack}>
         <View style={styles.identity}>

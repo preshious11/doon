@@ -16,13 +16,15 @@ export default function ContactSupportScreen() {
   };
 
   return (
-    <Screen scroll topOffset={spacing.lg}>
-      <View style={styles.header}>
-        <BackButton />
-        <AppText variant="title" accessibilityRole="header">
-          {contactCopy.title}
-        </AppText>
-      </View>
+    <Screen scroll topOffset={spacing.lg}
+      header={
+        <View style={styles.header}>
+          <BackButton />
+          <AppText variant="title" accessibilityRole="header">
+            {contactCopy.title}
+          </AppText>
+        </View>
+      }>
 
       <View style={styles.stack}>
         <View style={styles.card}>
