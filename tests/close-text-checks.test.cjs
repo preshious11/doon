@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { load } = require('./helpers.cjs');
 
 const checks = load('supabase/functions/run-pipeline/ai-close-checks.ts');
-const { checkGeneratedText } = load('supabase/functions/run-pipeline/ai-safety.ts', { './ai-close-checks.ts': checks });
+const { checkGeneratedText } = load('supabase/functions/run-pipeline/ai-safety.ts', { './ai-close-checks.ts': checks, './ai-checks.ts': load('supabase/functions/run-pipeline/ai-checks.ts') });
 
 const facts = {
   asset: 'ETHFI/USDT (Ether.fi)',
@@ -21,7 +21,7 @@ const facts = {
 };
 
 const good =
-  'The price reached the entry level of 0.4580 about two hours after the signal was published. It then hit the first target at 0.4460 before turning back to the stop level at 0.4700. The trade closed with a result of 0 R.';
+  'The price reached the entry level of 0.4580 about two hours after the signal was published. It then hit the first target at 0.4460 before turning back to the stop level at 0.4700. The trade closed with a result of 0R.';
 
 const check = (text, f = facts) => checkGeneratedText(text, f, 'close');
 const reasonOf = (text, f) => {
@@ -36,7 +36,7 @@ test('a plain account of what happened up to the close is accepted', () => {
 test('a statement about the price after the close is rejected', () => {
   const text = good + ' The price has since fallen further and now trades below the entry level.';
   assert.match(reasonOf(text), /after the close/);
-  assert.match(reasonOf(good + ' Afterwards the market moved sideways for a long time.'), /after the close/);
+  assert.match(reasonOf(good + ' Afterwards the market moved sideways for weeks.'), /after the close/);
   assert.match(reasonOf(good + ' Today the price is quiet.'), /after the close/);
 });
 
@@ -56,7 +56,7 @@ test('a number that is not in the facts is rejected', () => {
 
 test('claiming a target that was not reached is rejected', () => {
   const text =
-    'The price reached the entry level of 0.4580 about two hours after the signal was published. It then hit the first, second and third targets before the trade closed with a result of 0 R.';
+    'The price reached the entry level of 0.4580 about two hours after the signal was published. It then hit the first, second and third targets before the trade closed with a result of 0R.';
   assert.match(reasonOf(text), /target 3 was reached|number not in the facts/);
 });
 
@@ -71,7 +71,7 @@ test('a close text for a signal that reached its last target may name all three 
       { step: 'tp3_hit', price: '0.4220', hours_after_publish: 12.5 },
     ],
   };
-  const text = 'The price reached the entry level of 0.4580, then moved down to hit the first, second and third targets in sequence. The trade closed at the last target for a result of 3 R.';
+  const text = 'The price reached the entry level of 0.4580, then moved down to hit the first, second and third targets in sequence. The trade closed at the last target for a result of 3R.';
   assert.equal(check(text, all).ok, true, JSON.stringify(check(text, all)));
 });
 

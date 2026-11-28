@@ -37,7 +37,7 @@ export function AppText({
   const long = variant === 'articleBody' ? { maxWidth: readingWidth.body } : null;
   return (
     <Text
-      style={[base, { fontSize, lineHeight, color: colors[color] }, long, tabular && { fontVariant: ['tabular-nums'] }, style]}
+      style={[base, { fontSize, lineHeight, color: colors[color] }, long, color === 'link' && { textDecorationLine: 'underline' }, tabular && { fontVariant: ['tabular-nums'] }, style]}
       maxFontSizeMultiplier={maxFontSizeMultiplier}
       textBreakStrategy={balanced ? 'balanced' : undefined}
       {...rest}>

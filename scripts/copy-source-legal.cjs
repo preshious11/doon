@@ -1,7 +1,7 @@
 // Copy for the Terms and Privacy flow. Same shape as copy-source.cjs.
 module.exports = [
-  { key: 'legal.line.signUp', screen: 'Sign up', file: 'src/app/sign-up.tsx', old: 'By signing up you accept the Terms of use. Not financial advice.', text: 'By tapping Sign up, you agree to Doon’s {terms} and {privacy}.', max: 110 },
-  { key: 'legal.line.signIn', screen: 'Sign in', file: 'src/app/sign-in.tsx', old: '', text: 'By tapping Sign in, you agree to Doon’s {terms} and {privacy}.', max: 110 },
+  { key: 'legal.line.signUp', screen: 'Sign up', file: 'src/app/sign-up.tsx', old: 'By signing up you accept the Terms of use. Not financial advice.', text: "By clicking Sign up, you agree to Doon's {terms} and {privacy}.", max: 110 },
+  { key: 'legal.line.signIn', screen: 'Sign in', file: 'src/app/sign-in.tsx', old: '', text: "By clicking Sign in, you agree to Doon's {terms} and {privacy}.", max: 110 },
   { key: 'legal.terms.link', screen: 'Terms', file: 'src/app/sign-up.tsx', old: 'Terms of use', text: 'Terms of use', max: 30 },
   { key: 'legal.privacy.link', screen: 'Terms', file: 'src/app/sign-up.tsx', old: '', text: 'Privacy policy', max: 30 },
   { key: 'legal.modal.title', screen: 'Terms', file: 'src/components/terms-gate.tsx', old: 'Terms of use and Privacy policy', text: 'Terms of use and Privacy policy', max: 50 },

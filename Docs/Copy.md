@@ -85,8 +85,8 @@ The strings not listed here have not been rewritten yet (see the report).
 | Offline | offline.body | Signals and prices need a connection. Check your network and try again. | Signals and prices need a connection. | 90 |
 | App start | boot.title | Couldn't load Doon | Couldn’t load Doon | 40 |
 | App start | boot.body | Check your connection and try again. | Check your connection and try again. | 90 |
-| Sign up | legal.line.signUp | By signing up you accept the Terms of use. Not financial advice. | By tapping Sign up, you agree to Doon’s {terms} and {privacy}. | 110 |
-| Sign in | legal.line.signIn |  | By tapping Sign in, you agree to Doon’s {terms} and {privacy}. | 110 |
+| Sign up | legal.line.signUp | By signing up you accept the Terms of use. Not financial advice. | By clicking Sign up, you agree to Doon's {terms} and {privacy}. | 110 |
+| Sign in | legal.line.signIn |  | By clicking Sign in, you agree to Doon's {terms} and {privacy}. | 110 |
 | Terms | legal.terms.link | Terms of use | Terms of use | 30 |
 | Terms | legal.privacy.link |  | Privacy policy | 30 |
 | Terms | legal.modal.title | Terms of use and Privacy policy | Terms of use and Privacy policy | 50 |

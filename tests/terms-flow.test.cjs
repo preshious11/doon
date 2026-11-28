@@ -73,5 +73,5 @@ test('all the wording is in app_copy (no sentence is typed in the components)', 
     assert.ok(copy.some((r) => r.key === key), `${key} is defined`);
   }
   const line = copy.find((r) => r.key === 'legal.line.signUp').text;
-  assert.equal(line, 'By tapping Sign up, you agree to Doon’s {terms} and {privacy}.');
+  assert.equal(line, "By clicking Sign up, you agree to Doon's {terms} and {privacy}.");
 });

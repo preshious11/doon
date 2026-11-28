@@ -1,7 +1,7 @@
 export const darkColors = {
   brandPrimary: '#C6FF34',
   brandText: '#C6FF34',
-  brandSecondary: '#7E3BED',
+  brandSecondary: '#FFFFFF',
   onBrandPrimary: '#000000',
 
   background: '#000000',
@@ -26,7 +26,7 @@ export const darkColors = {
 
   buttonDisabled: '#1B2402',
   onButtonDisabled: '#C6FF34',
-  link: '#A987FF',
+  link: '#FFFFFF',
   pillSelected: '#FFFFFF',
   onPillSelected: '#000000',
 
@@ -74,7 +74,7 @@ export type Palette = Record<ColorRole, string>;
 export const lightColors: Palette = {
   brandText: '#000000',
   brandPrimary: '#C6FF34',
-  brandSecondary: '#6B2FD6',
+  brandSecondary: '#000000',
   onBrandPrimary: '#000000',
 
   background: '#FFFFFF',
@@ -99,7 +99,7 @@ export const lightColors: Palette = {
 
   buttonDisabled: '#E2EDBD',
   onButtonDisabled: '#000000',
-  link: '#6B2FD6',
+  link: '#000000',
   pillSelected: '#111111',
   onPillSelected: '#FFFFFF',
 
