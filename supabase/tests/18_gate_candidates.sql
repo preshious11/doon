@@ -16,3 +16,20 @@ begin
   select count(*) into n from rule_runs r join assets a on a.id = r.asset_id where a.quote_provider = 'gate';
   assert n > 0, 'the collector must have looked at the Gate assets';
 end $$;
+
+-- test: collect_candidates() reads every provider that can quote an asset, so none can be dropped without a failing test
+do $$
+declare src text; rule text; p text; missing text[] := '{}';
+begin
+  select prosrc into src from pg_proc where proname = 'collect_candidates' and pronamespace = 'public'::regnamespace;
+  select pg_get_constraintdef(oid) into rule from pg_constraint where conname = 'assets_quote_provider_check';
+  assert rule is not null, 'the quote provider rule must exist';
+  for p in
+    select quote_provider from assets where is_active and quote_provider is not null
+    union
+    select provider from provider_limits where position('''' || provider || '''' in rule) > 0
+  loop
+    if position('''' || p || '''' in src) = 0 then missing := missing || p; end if;
+  end loop;
+  assert cardinality(missing) = 0, 'collect_candidates() does not read these quote providers: ' || array_to_string(missing, ', ');
+end $$;
