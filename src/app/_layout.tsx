@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { StateMessage } from '@/components/state-message';
+import { TermsGate } from '@/components/terms-gate';
 import { AuthProvider, useAuth } from '@/state/auth-context';
 import { DataProvider, useData } from '@/state/data-context';
 import { SetupProvider } from '@/state/setup-context';
@@ -154,7 +155,9 @@ export default function RootLayout() {
         <SetupProvider>
           <AppThemeProvider>
             <DataGate>
-              <ThemedStack />
+              <TermsGate>
+                <ThemedStack />
+              </TermsGate>
             </DataGate>
           </AppThemeProvider>
         </SetupProvider>
