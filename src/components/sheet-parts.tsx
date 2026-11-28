@@ -48,7 +48,7 @@ export function SheetFrame({ title, subtitle, children, footer, fill = false, on
           </PressableFeedback>
         </View>
         {subtitle ? (
-          <AppText variant="footnote" color="sheetSubtitle">
+          <AppText variant="footnote" color="sheetSubtitle" balanced>
             {subtitle}
           </AppText>
         ) : null}
@@ -227,20 +227,20 @@ const useStyles = createStyles((colors) => ({
     marginBottom: spacing.xs,
   },
   header: {
-    paddingHorizontal: spacing.xl,
-    paddingTop: Platform.OS === 'android' ? spacing.sm : spacing.xl,
+    paddingHorizontal: spacing.xxl,
+    paddingTop: Platform.OS === 'android' ? spacing.sm : spacing.xxl,
     paddingBottom: spacing.md,
     gap: spacing.xs,
   },
   scroll: { flexGrow: 0 },
   scrollFill: { flex: 1 },
   frame: {
-    paddingHorizontal: spacing.xl,
+    paddingHorizontal: spacing.xxl,
     paddingTop: spacing.xs,
     gap: spacing.lg,
   },
   footer: {
-    paddingHorizontal: spacing.xl,
+    paddingHorizontal: spacing.xxl,
     paddingTop: spacing.sm,
     backgroundColor: colors.sheetSurface,
   },

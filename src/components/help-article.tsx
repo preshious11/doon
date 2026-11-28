@@ -36,6 +36,6 @@ export function HelpArticleScreen({ article }: { article: HelpArticle }) {
 
 const styles = StyleSheet.create({
   header: { gap: spacing.lg, alignItems: 'flex-start' },
-  stack: { marginTop: spacing.xl, gap: spacing.xl },
+  stack: { marginTop: spacing.xxl, gap: spacing.xxl },
   section: { gap: spacing.sm },
 });

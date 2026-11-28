@@ -25,7 +25,7 @@ export function NotificationEmpty() {
 }
 
 const useStyles = createStyles((colors) => ({
-  wrap: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xxxl, paddingHorizontal: spacing.xl },
+  wrap: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xxxl, paddingHorizontal: spacing.xxl },
   icon: {
     width: badgeSize.hero,
     height: badgeSize.hero,

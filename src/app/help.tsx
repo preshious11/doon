@@ -49,5 +49,5 @@ export default function HelpScreen() {
 
 const styles = StyleSheet.create({
   header: { gap: spacing.lg, alignItems: 'flex-start' },
-  stack: { marginTop: spacing.xl, gap: spacing.xl },
+  stack: { marginTop: spacing.xxl, gap: spacing.xxl },
 });

@@ -216,10 +216,10 @@ export default function SearchScreen() {
 
 const useStyles = createStyles((colors) => ({
   results: {
-    marginTop: spacing.xl,
+    marginTop: spacing.xxl,
     paddingTop: spacing.xs,
   },
-  section: { marginTop: spacing.xl, gap: spacing.md },
+  section: { marginTop: spacing.xxl, gap: spacing.md },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   clear: { minHeight: rowHeight, justifyContent: 'center', paddingLeft: spacing.md },
   card: { backgroundColor: colors.surface, borderRadius: radius.md, paddingHorizontal: spacing.lg, overflow: 'hidden' },

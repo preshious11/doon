@@ -5,7 +5,7 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
 import { PressableFeedback } from '@/components/pressable-feedback';
-import { iconSize, radius, spacing, touchTarget } from '@/theme';
+import { iconSize, radius, spacing, touchTarget, readingWidth } from '@/theme';
 import { createStyles, useColors } from '@/theme/theme-context';
 
 const BADGE_SMALL = spacing.xxl * 2;
@@ -53,11 +53,11 @@ export function StateMessage(props: StateMessageProps) {
           <Icon source={props.icon as ImageSource | number} size={iconSize.lg} color="textSecondary" />
         </View>
       ) : null}
-      <AppText variant="headline" style={styles.center}>
+      <AppText variant="headline" balanced style={styles.center}>
         {props.title}
       </AppText>
       {props.body ? (
-        <AppText variant="footnote" color="textSecondary" style={styles.center}>
+        <AppText variant="footnote" color="textSecondary" balanced style={[styles.center, { maxWidth: readingWidth.headline }]}>
           {props.body}
         </AppText>
       ) : null}

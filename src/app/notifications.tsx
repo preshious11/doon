@@ -74,7 +74,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   markAll: { paddingVertical: spacing.xs },
-  groups: { marginTop: spacing.xl, gap: spacing.xl },
+  groups: { marginTop: spacing.xxl, gap: spacing.xxl },
   group: { gap: spacing.sm },
   list: { gap: spacing.md },
 });

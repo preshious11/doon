@@ -28,7 +28,8 @@ begin
   where s.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity;
   assert n = 0, n || ' public table(s) have row-level security switched off';
   select count(*) into n from information_schema.role_table_grants
-  where table_schema = 'public' and grantee = 'anon' and privilege_type in ('SELECT', 'INSERT', 'UPDATE', 'DELETE');
+  where table_schema = 'public' and grantee = 'anon' and privilege_type in ('SELECT', 'INSERT', 'UPDATE', 'DELETE')
+    and table_name <> 'app_copy'; -- app_copy is the app's wording and is deliberately readable before sign-in
   assert n = 0, 'anon holds ' || n || ' table privilege(s)';
 end $$;
 

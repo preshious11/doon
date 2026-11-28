@@ -65,7 +65,7 @@ export default function ContactSupportScreen() {
 
 const useStyles = createStyles((colors) => ({
   header: { gap: spacing.lg, alignItems: 'flex-start' },
-  stack: { marginTop: spacing.xl, gap: spacing.xl },
+  stack: { marginTop: spacing.xxl, gap: spacing.xxl },
   group: { gap: spacing.md },
   card: { backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.lg, gap: spacing.xs },
   list: { gap: spacing.sm },

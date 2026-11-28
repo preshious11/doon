@@ -11,9 +11,10 @@ import { PageDots } from '@/components/page-dots';
 import { PressableFeedback } from '@/components/pressable-feedback';
 import { getOnboardingSlides } from '@/content/setup-options';
 import { useCopy } from '@/lib/copy';
+import { useScale } from '@/hooks/use-scale';
 import { useLayout } from '@/hooks/use-layout';
 import { useAuth } from '@/state/auth-context';
-import { layout, logoSize, minTouchTarget, spacing } from '@/theme';
+import { layout, logoSize, minTouchTarget, readingWidth, spacing, typography } from '@/theme';
 import { createStyles, useScheme } from '@/theme/theme-context';
 import { haptics } from '@/utils/haptics';
 
@@ -26,6 +27,7 @@ export default function OnboardingScreen() {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   useCopy(); // redraw when new wording arrives
+  const scale = useScale();
   const onboardingSlides = getOnboardingSlides();
   const { padding } = useLayout();
   const column = { width: '100%', maxWidth: layout.contentMaxWidth + padding * 2, alignSelf: 'center', paddingHorizontal: padding } as const;
@@ -88,18 +90,24 @@ export default function OnboardingScreen() {
               </View>
             ) : null}
             <View style={[styles.copyArea, column]}>
-              <AppText variant="title2" style={styles.title} accessibilityRole="header">
-                {item.title}
-              </AppText>
-              <AppText variant="footnote" color="textSecondary" style={styles.body}>
-                {item.body}
-              </AppText>
+              <View style={[styles.titleBox, { minHeight: typography.title2.lineHeight * scale * 2 }]}>
+                <AppText variant="title2" balanced style={styles.title} accessibilityRole="header">
+                  {item.title}
+                </AppText>
+              </View>
+              <View style={{ minHeight: typography.subhead.lineHeight * scale * 3 }}>
+                <AppText variant="subhead" color="textSecondary" balanced style={styles.body}>
+                  {item.body}
+                </AppText>
+              </View>
             </View>
           </View>
         )}
       />
       <View style={[styles.footer, column, { paddingBottom: Math.max(insets.bottom, spacing.lg) + spacing.sm }]}>
-        <PageDots count={onboardingSlides.length} scrollX={scrollX} pageWidth={width} current={page} />
+        <View style={styles.dots}>
+          <PageDots count={onboardingSlides.length} scrollX={scrollX} pageWidth={width} current={page} />
+        </View>
         <Button label={isLast ? 'Get started' : 'Next'} onPress={onNext} />
         <PressableFeedback
           accessibilityRole="link"
@@ -134,11 +142,14 @@ const useStyles = createStyles((colors) => ({
     flex: 1,
     justifyContent: 'flex-end',
     paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xxl,
-    gap: spacing.xs,
+    // Fixed gaps on every slide: headline to body 12, body to dots 32, dots to the button 24.
+    paddingBottom: spacing.xxxl,
+    gap: spacing.md,
   },
-  title: { maxWidth: '85%' },
-  body: { maxWidth: '90%', marginBottom: spacing.md },
+  titleBox: { justifyContent: 'flex-end' },
+  title: { maxWidth: readingWidth.headline },
+  body: { maxWidth: readingWidth.body },
+  dots: { marginBottom: spacing.md },
   footer: { paddingHorizontal: spacing.lg, gap: spacing.md },
   link: { minHeight: linkHeight, alignItems: 'center', justifyContent: 'center' },
 }));

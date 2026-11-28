@@ -27,6 +27,6 @@ export function StepIndicator({ current, total = 4 }: StepIndicatorProps) {
 const useStyles = createStyles((colors) => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   segment: { height: spacing.sm, borderRadius: radius.pill },
-  active: { width: spacing.xl, backgroundColor: colors.brandText },
+  active: { width: spacing.xxl, backgroundColor: colors.brandText },
   idle: { width: spacing.md, backgroundColor: colors.indicatorIdle },
 }));

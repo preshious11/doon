@@ -27,11 +27,11 @@ export function NewsCard({ items }: { items: NewsItem[] }) {
             <AppText variant="caption" color="textTertiary" numberOfLines={1}>
               {item.source} · {item.postedAgo}
             </AppText>
-            <AppText variant="headline" numberOfLines={3}>
+            <AppText variant="headline" numberOfLines={2}>
               {item.headline}
             </AppText>
             {item.summary ? (
-              <AppText variant="footnote" color="textSecondary">
+              <AppText variant="footnote" color="textSecondary" numberOfLines={4}>
                 {trimToSentence(item.summary, SUMMARY_CHARS)}
               </AppText>
             ) : null}

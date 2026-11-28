@@ -66,5 +66,5 @@ export default function ExploreScreen() {
 
 const styles = StyleSheet.create({
   control: { marginTop: spacing.xxl },
-  list: { marginTop: spacing.xl, gap: spacing.md },
+  list: { marginTop: spacing.xxl, gap: spacing.md },
 });

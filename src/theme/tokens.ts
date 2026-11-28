@@ -6,10 +6,13 @@ export const spacing = {
   sm: 8,
   md: 12,
   lg: 16,
-  xl: 20,
   xxl: 24,
   xxxl: 32,
+  huge: 40,
 } as const;
+
+// Longest comfortable line for text that is not inside a card. Centred text and large headlines are narrower.
+export const readingWidth = { body: 340, headline: 300 } as const;
 
 export const radius = {
   sm: 8,
@@ -45,7 +48,7 @@ export const layout = {
   tabletBreakpoint: 600,
   contentMaxWidth: 600,
   screenPadding: spacing.lg,
-  screenPaddingTablet: spacing.xl,
+  screenPaddingTablet: spacing.xxl,
   minLevelColumn: 64,
 } as const;
 
@@ -75,10 +78,10 @@ export const typography = {
   title3Sans: { fontFamily: fontFamily.medium, fontSize: 20, lineHeight: 26 },
   articleTitle: { fontFamily: fontFamily.bold, fontSize: 28, lineHeight: 36 },
   articleHeading: { fontFamily: fontFamily.semibold, fontSize: 18, lineHeight: 26 },
-  articleBody: { fontFamily: fontFamily.regular, fontSize: 16, lineHeight: 26 },
+  articleBody: { fontFamily: fontFamily.regular, fontSize: 16, lineHeight: 24 },
   title3Semibold: { fontFamily: fontFamily.semibold, fontSize: 20, lineHeight: 26 },
   title3Bold: { fontFamily: fontFamily.bold, fontSize: 20, lineHeight: 26 },
-  headline: { fontFamily: fontFamily.bold, fontSize: 17, lineHeight: 24 },
+  headline: { fontFamily: fontFamily.bold, fontSize: 17, lineHeight: 22 },
   headlineMedium: { fontFamily: fontFamily.medium, fontSize: 20, lineHeight: 26 },
   body: { fontFamily: fontFamily.regular, fontSize: bodySize, lineHeight: bodyLine },
   bodyMedium: { fontFamily: fontFamily.medium, fontSize: bodySize, lineHeight: bodyLine },
@@ -86,12 +89,12 @@ export const typography = {
   subheadMedium: { fontFamily: fontFamily.medium, fontSize: 15, lineHeight: 22 },
   subhead: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 22 },
   calloutSemibold: { fontFamily: fontFamily.semibold, fontSize: 14, lineHeight: 21 },
-  footnote: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 20 },
-  footnoteMedium: { fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 20 },
-  footnoteBold: { fontFamily: fontFamily.bold, fontSize: 13, lineHeight: 20 },
-  caption: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 16 },
-  captionSemibold: { fontFamily: fontFamily.semibold, fontSize: 12, lineHeight: 16 },
-  captionMedium: { fontFamily: fontFamily.medium, fontSize: 12, lineHeight: 16 },
+  footnote: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 19 },
+  footnoteMedium: { fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 19 },
+  footnoteBold: { fontFamily: fontFamily.bold, fontSize: 13, lineHeight: 19 },
+  caption: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 18 },
+  captionSemibold: { fontFamily: fontFamily.semibold, fontSize: 12, lineHeight: 18 },
+  captionMedium: { fontFamily: fontFamily.medium, fontSize: 12, lineHeight: 18 },
   otp: { fontFamily: fontFamily.display, fontSize: 24, lineHeight: 30 },
 } as const;
 

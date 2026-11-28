@@ -59,7 +59,7 @@ const useStyles = createStyles((colors) => ({
     backgroundColor: colors.avatar,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: spacing.xl,
+    marginTop: spacing.xxl,
   },
   stack: { marginTop: spacing.xxl, gap: spacing.xxl },
 }));

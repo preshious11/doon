@@ -41,7 +41,7 @@ export function Pill({ label, selected = false, onPress, trailing, role = 'radio
 const useStyles = createStyles((colors) => ({
   pill: {
     minHeight: controlHeight,
-    paddingHorizontal: spacing.xl,
+    paddingHorizontal: spacing.xxl,
     minWidth: controlHeight * 2,
     flexShrink: 0,
     alignSelf: 'center',

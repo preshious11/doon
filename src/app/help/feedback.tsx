@@ -82,7 +82,7 @@ export default function FeedbackScreen() {
 
 const useStyles = createStyles((colors) => ({
   header: { gap: spacing.lg, alignItems: 'flex-start' },
-  stack: { marginTop: spacing.xl, gap: spacing.xl },
+  stack: { marginTop: spacing.xxl, gap: spacing.xxl },
   group: { gap: spacing.md },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   input: {
