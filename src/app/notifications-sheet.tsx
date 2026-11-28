@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AppState, Linking, View } from 'react-native';
+import { AppState, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Icon } from '@/components/icon';
@@ -7,6 +7,7 @@ import { PressableFeedback } from '@/components/pressable-feedback';
 import { SheetButton, SheetFrame, SheetGroup, SheetSwitchRow } from '@/components/sheet-parts';
 import {
   getNotificationPermission,
+  openNotificationSettings,
   registerPushToken,
   requestNotificationPermission,
   type PermissionState,
@@ -65,7 +66,7 @@ export default function NotificationsSheet() {
           <PressableFeedback
             accessibilityRole="button"
             accessibilityLabel="Open device settings"
-            onPress={() => Linking.openSettings().catch(() => undefined)}
+            onPress={() => openNotificationSettings()}
             style={styles.actionRow}>
             <AppText variant="bodyMedium" color="link">
               Open Settings

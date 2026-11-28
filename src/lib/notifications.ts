@@ -2,7 +2,8 @@ import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { router } from 'expo-router';
-import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Alert, AppState, Linking, Platform } from 'react-native';
 
 import { supabase } from '@/lib/supabase';
 
@@ -101,6 +102,94 @@ export async function requestNotificationPermission(userId?: string): Promise<Pe
   } catch {
     return 'undetermined';
   }
+}
+
+// Some phones block notifications for a new app by default and never show the system permission dialog. So the app asks
+// for itself: a short explanation, then the system request, and if the phone still refuses it opens this app's notification
+// settings so the person can switch them on.
+const PROMPT_SNOOZE_KEY = 'doon:notification-prompt-snoozed-until';
+const SNOOZE_MS = 24 * 60 * 60 * 1000;
+let prompting = false;
+// The system dialog and the settings screen both send the app to the background and back. That return must not start a second prompt.
+let lastFlowEndedAt = 0;
+const COOLDOWN_MS = 30000;
+
+export async function openNotificationSettings(): Promise<void> {
+  if (Platform.OS === 'android') {
+    const packageName = Constants.expoConfig?.android?.package;
+    if (packageName) {
+      try {
+        await Linking.sendIntent('android.settings.APP_NOTIFICATION_SETTINGS', [
+          { key: 'android.provider.extra.APP_PACKAGE', value: packageName },
+        ]);
+        return;
+      } catch {
+        // Fall through to the general app settings.
+      }
+    }
+  }
+  await Linking.openSettings().catch(() => undefined);
+}
+
+export async function promptForNotifications(userId: string): Promise<void> {
+  if (Platform.OS === 'web' || prompting || Date.now() - lastFlowEndedAt < COOLDOWN_MS) return;
+  if ((await getNotificationPermission()) === 'granted') {
+    await registerPushToken(userId);
+    return;
+  }
+  // Returning from the phone's settings, Android can take a moment to report a permission that was just switched on.
+  await new Promise((resolve) => setTimeout(resolve, 900));
+  if ((await getNotificationPermission()) === 'granted') {
+    await registerPushToken(userId);
+    return;
+  }
+  try {
+    const until = Number((await AsyncStorage.getItem(PROMPT_SNOOZE_KEY)) ?? '0');
+    if (Date.now() < until) return;
+  } catch {
+    // Without storage we simply ask.
+  }
+  // Look again right before asking: the app may have gone to the background, another prompt may have started, or the
+  // permission may have just been switched on.
+  if (prompting || AppState.currentState !== 'active' || Date.now() - lastFlowEndedAt < COOLDOWN_MS) return;
+  if ((await getNotificationPermission()) === 'granted') {
+    await registerPushToken(userId);
+    return;
+  }
+  prompting = true;
+  const finish = () => {
+    prompting = false;
+    lastFlowEndedAt = Date.now();
+  };
+  Alert.alert(
+    'Turn on notifications?',
+    'Doon alerts you when a trade setup is ready to enter and when a target or stop is hit. Notifications are off for Doon right now.',
+    [
+      {
+        text: 'Not now',
+        style: 'cancel',
+        onPress: () => {
+          AsyncStorage.setItem(PROMPT_SNOOZE_KEY, String(Date.now() + SNOOZE_MS)).catch(() => undefined);
+          finish();
+        },
+      },
+      {
+        text: 'Turn on',
+        onPress: () => {
+          requestNotificationPermission(userId)
+            .then((state) => {
+              if (state === 'granted') return undefined;
+              // Sent to settings: do not ask again for a few hours if they come back without switching it on.
+              AsyncStorage.setItem(PROMPT_SNOOZE_KEY, String(Date.now() + 6 * 60 * 60 * 1000)).catch(() => undefined);
+              return openNotificationSettings();
+            })
+            .catch(() => undefined)
+            .finally(finish);
+        },
+      },
+    ],
+    { cancelable: false },
+  );
 }
 
 // Remove this device's push token for the account that is signing out, so the next person on the device does not

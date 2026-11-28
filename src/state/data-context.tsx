@@ -4,10 +4,8 @@ import { AppState } from 'react-native';
 import { applyStored, startLive, stopLive, touch } from '@/data/live';
 import {
   ensureNotificationChannels,
-  getNotificationPermission,
   listenNotificationTaps,
-  registerPushToken,
-  requestNotificationPermission,
+  promptForNotifications,
 } from '@/lib/notifications';
 import { supabase } from '@/lib/supabase';
 import { loadCatalogue, store } from '@/data/store';
@@ -52,14 +50,20 @@ export function DataProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!ready || !session?.user.id) return;
     const userId = session.user.id;
-    // Ask once if the person has not decided yet (returning accounts skip onboarding, so they would never be asked).
-    void (async () => {
-      await ensureNotificationChannels();
-      const state = await getNotificationPermission();
-      if (state === 'undetermined') await requestNotificationPermission(userId);
-      else await registerPushToken(userId);
-    })().catch(() => undefined);
-    return listenNotificationTaps();
+    // Ask for notifications, at launch and again whenever the app comes back to the front (for example after the person
+    // switched them on in settings). A granted permission just registers this device.
+    const check = () => {
+      void ensureNotificationChannels().then(() => promptForNotifications(userId)).catch(() => undefined);
+    };
+    check();
+    const appState = AppState.addEventListener('change', (next) => {
+      if (next === 'active') check();
+    });
+    const stopTaps = listenNotificationTaps();
+    return () => {
+      appState.remove();
+      stopTaps();
+    };
   }, [ready, session?.user.id]);
 
   useEffect(() => {
