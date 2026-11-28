@@ -21,22 +21,22 @@ const cache = {
   levels: [], alerts: [{ id:'crypto', asset_class:'crypto', headline:'Bitcoin moves', created_at:new Date().toISOString() }],
 };
 const catalogue = load('src/data/catalogue.ts', {
-  '@/lib/close-line': load('src/lib/close-line.ts'), '@/lib/copy': { copy: (k) => k }, '@/lib/fact-lines': load('src/lib/fact-lines.ts'), './market-pills': load('src/data/market-pills.ts'), './trade-result': load('src/data/trade-result.ts'), './market-scope': scope, './live': { liveQuote: () => null }, './logo-plates': { logoPlates: {} }, './logos': { logos: {} }, './prefs': { prefs: {levelId:'starting'} }, './store': { store: { get: () => cache } },
+  '@/lib/close-line': load('src/lib/close-line.ts'), '@/lib/price-visibility': load('src/lib/price-visibility.ts'), '@/lib/copy': { copy: (k) => k }, '@/lib/fact-lines': load('src/lib/fact-lines.ts'), './market-pills': load('src/data/market-pills.ts'), './trade-result': load('src/data/trade-result.ts'), './market-scope': scope, './live': { liveQuote: () => null }, './logo-plates': { logoPlates: {} }, './logos': { logos: {} }, './prefs': { prefs: {levelId:'starting'} }, './store': { store: { get: () => cache } },
 });
 assert.equal(catalogue.getSignals(undefined, ['forex']).length, 1);
 assert.equal(catalogue.getSignals(undefined, ['forex'])[0].pair, 'EUR/USD');
 assert.equal(catalogue.getSignals(undefined, []).length, 0);
 assert.equal(catalogue.getSignals().length, 3, 'global search keeps all markets');
-assert.equal(catalogue.getTopMarkets(['forex']).length, 1);
+assert.equal(catalogue.getTopMarkets(['forex']).length, 0, 'no forex price tile: only crypto shows prices');
 assert.equal(catalogue.getMarketNews(['forex']).length, 1);
 assert.equal(catalogue.getMarketNews().length, 3);
 assert.equal(catalogue.getLessons(['forex']).length, 2, 'forex and general education only');
 assert.equal(catalogue.getMarketAlert(['forex'], ['BTC/USDT']), null, 'watchlist cannot override market selections');
 assert.equal(catalogue.getSignals(undefined, ['crypto']).length, 1, 'changed selections take effect immediately');
-assert.equal(catalogue.getTopMarkets(['forex'])[0].price, '100.00', 'forex market tile includes price');
-assert.equal(catalogue.getSignals(undefined, ['forex'])[0].price, '100.00', 'forex signal includes price');
-assets[1].latest_prices.price = '1.2345';
-assert.equal(catalogue.getTopMarkets(['forex'])[0].price, '1.23', 'numeric quote strings are formatted safely');
-assets[1].latest_prices = null;
-assert.equal(catalogue.getTopMarkets(['forex'])[0].price, '\u2014', 'missing quotes are not invented');
+assert.equal(catalogue.getTopMarkets(['crypto'])[0].price, '100.00', 'crypto market tile includes price');
+assert.equal(catalogue.getSignals(undefined, ['forex'])[0].price, undefined, 'a forex signal shows no current price');
+assets[0].latest_prices.price = '1.2345';
+assert.equal(catalogue.getTopMarkets(['crypto'])[0].price, '1.23', 'numeric quote strings are formatted safely');
+assets[0].latest_prices = null;
+assert.equal(catalogue.getTopMarkets(['crypto'])[0].price, '\u2014', 'missing quotes are not invented');
 console.log('Market personalization checks passed');

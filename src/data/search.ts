@@ -1,3 +1,4 @@
+import { showsMarketPrice } from '@/lib/price-visibility';
 import { formatPrice, getSignals, getMarketNews, iconFor, quoteOf } from '@/data/catalogue';
 import { store, type AssetRow } from '@/data/store';
 import type { Direction, MarketKind, NewsItem, PairIconSpec, Signal } from '@/data/types';
@@ -54,8 +55,9 @@ export function getAssetCatalog(): SearchAsset[] {
       name: asset.name,
       market: classToKind[asset.asset_class],
       icon: iconFor(asset),
-      price: formatPrice(asset, price),
-      changeLabel: price > 0 ? `${change >= 0 ? '+' : '-'}${Math.abs(change).toFixed(2)}%` : undefined,
+      // Only crypto shows a price and a daily move (see price-visibility.ts).
+      price: showsMarketPrice(asset.asset_class) ? formatPrice(asset, price) : '',
+      changeLabel: showsMarketPrice(asset.asset_class) && price > 0 ? `${change >= 0 ? '+' : '-'}${Math.abs(change).toFixed(2)}%` : undefined,
       direction: change >= 0 ? 'up' : 'down',
     };
   });

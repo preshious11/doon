@@ -16,7 +16,7 @@ export function SignalCard({ signal }: { signal: Signal }) {
   const sideWord = signal.side === 'buy' ? 'Buy' : 'Sell';
   const resultColor = signal.resultTone === 'positive' ? 'positive' : signal.resultTone === 'negative' ? 'negative' : 'textTertiary';
   const barColor = signal.progressTone === 'positive' ? colors.positive : signal.progressTone === 'negative' ? colors.negative : colors.textTertiary;
-  const topRight = signal.price ?? '\u2014';
+  const topRight = signal.price ?? signal.statusLabel ?? '\u2014';
   const subRight = signal.sinceEntryLabel ?? '';
 
   return (

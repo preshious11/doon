@@ -1,4 +1,5 @@
 import { visibleCloseText } from '@/lib/close-line';
+import { alertStatesNonCryptoMove, showsMarketPrice } from '@/lib/price-visibility';
 import { contentMarkets, includesContent, includesMarket } from './market-scope';
 import { liveQuote } from './live';
 import { logoPlates } from './logo-plates';
@@ -139,8 +140,8 @@ function quote(asset: AssetRow): MarketQuote {
     symbol: asset.symbol,
     name: asset.name,
     market: kindOf[asset.asset_class],
-    price: formatPrice(asset, quoteOf(asset).price),
-    changeLabel: quoteOf(asset).price > 0 ? change.label : undefined,
+    price: showsMarketPrice(asset.asset_class) ? formatPrice(asset, quoteOf(asset).price) : '',
+    changeLabel: showsMarketPrice(asset.asset_class) && quoteOf(asset).price > 0 ? change.label : undefined,
     direction: change.direction,
     asOf: asset.latest_prices?.fetched_at ? ago(asset.latest_prices.fetched_at) : undefined,
   };
@@ -149,7 +150,7 @@ function quote(asset: AssetRow): MarketQuote {
 export function getTopMarkets(markets?: readonly MarketKind[]): MarketQuote[] {
   return store
     .get()
-    .assets.filter((asset) => asset.featured_rank !== null && includesMarket(markets, kindOf[asset.asset_class]))
+    .assets.filter((asset) => asset.featured_rank !== null && showsMarketPrice(asset.asset_class) && includesMarket(markets, kindOf[asset.asset_class]))
     .sort((a, b) => (a.featured_rank ?? 0) - (b.featured_rank ?? 0))
     .map(quote);
 }
@@ -189,7 +190,8 @@ function toSignal(row: SignalRow): Signal | null {
     side: row.direction,
     postedAgo: ago(row.published_at),
     isCrypto,
-    price: formatPrice(asset, price),
+    // A current price only for crypto; other markets show the signal's status instead (see price-visibility.ts).
+    price: isCrypto ? formatPrice(asset, price) : undefined,
     statusLabel: signalStatusLabel(row.status),
     sinceEntryLabel: result ? result.label : undefined,
     resultTone: result?.tone,
@@ -243,6 +245,7 @@ export function getMarketAlert(userMarkets: readonly MarketKind[] = [], watchlis
   const active = store.get().alerts.filter(
     (a) =>
       !a.is_internal &&
+      !alertStatesNonCryptoMove(a) &&
       includesContent(userMarkets, a.asset_class ? [kindOf[a.asset_class]] : a.affected_classes?.map((c) => kindOf[c]) ?? contentMarkets(a.headline)) &&
       (!a.is_sample || SHOW_SAMPLES) &&
       (!a.expires_at || new Date(a.expires_at).getTime() > now),
