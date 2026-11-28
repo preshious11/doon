@@ -1,35 +1,43 @@
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { BackButton } from '@/components/back-button';
 import { Screen } from '@/components/screen';
-import type { LegalDocument } from '@/data/legal';
+import { useLegalForReading } from '@/lib/legal';
 import { spacing } from '@/theme';
 
-export function LegalScreen({ title, document }: { title: string; document: LegalDocument }) {
+// A document to read, with nothing to agree to here. The text comes from the backend (the current version).
+export function LegalScreen({ kind }: { kind: 'terms' | 'privacy' }) {
+  const state = useLegalForReading();
+  const view = state.status === 'ready' ? state.documents.find((doc) => doc.kind === kind) : undefined;
   return (
     <Screen scroll topOffset={spacing.lg}>
       <View style={styles.header}>
         <BackButton />
-        <AppText variant="title" accessibilityRole="header">
-          {title}
-        </AppText>
+        {view ? (
+          <AppText variant="title" accessibilityRole="header">
+            {view.title}
+          </AppText>
+        ) : null}
       </View>
-      <View style={styles.stack}>
-        <AppText variant="footnote" color="textTertiary">
-          {document.updated}
-        </AppText>
-        {document.sections.map((section) => (
-          <View key={section.heading} style={styles.section}>
-            <AppText variant="bodyMedium" accessibilityRole="header">
-              {section.heading}
-            </AppText>
-            <AppText variant="subheadMedium" color="textSecondary">
-              {section.body}
-            </AppText>
-          </View>
-        ))}
-      </View>
+      {state.status === 'loading' ? <ActivityIndicator style={styles.stack} /> : null}
+      {view ? (
+        <View style={styles.stack}>
+          <AppText variant="footnote" color="textTertiary">
+            {view.document.updated}
+          </AppText>
+          {view.document.sections.map((section) => (
+            <View key={section.heading} style={styles.section}>
+              <AppText variant="bodyMedium" accessibilityRole="header">
+                {section.heading}
+              </AppText>
+              <AppText variant="subheadMedium" color="textSecondary">
+                {section.body}
+              </AppText>
+            </View>
+          ))}
+        </View>
+      ) : null}
     </Screen>
   );
 }

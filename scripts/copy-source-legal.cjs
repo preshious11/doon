@@ -1,0 +1,20 @@
+// Copy for the Terms and Privacy flow. Same shape as copy-source.cjs.
+module.exports = [
+  { key: 'legal.line.signUp', screen: 'Sign up', file: 'src/app/sign-up.tsx', old: 'By signing up you accept the Terms of use. Not financial advice.', text: 'By tapping Sign up, you agree to Doon’s {terms} and {privacy}.', max: 110 },
+  { key: 'legal.line.signIn', screen: 'Sign in', file: 'src/app/sign-in.tsx', old: '', text: 'By tapping Sign in, you agree to Doon’s {terms} and {privacy}.', max: 110 },
+  { key: 'legal.terms.link', screen: 'Terms', file: 'src/app/sign-up.tsx', old: 'Terms of use', text: 'Terms of use', max: 30 },
+  { key: 'legal.privacy.link', screen: 'Terms', file: 'src/app/sign-up.tsx', old: '', text: 'Privacy policy', max: 30 },
+  { key: 'legal.modal.title', screen: 'Terms', file: 'src/components/terms-gate.tsx', old: 'Terms of use and Privacy policy', text: 'Terms of use and Privacy policy', max: 50 },
+  { key: 'legal.modal.intro', screen: 'Terms', file: 'src/components/terms-gate.tsx', old: 'Read these and accept them to use Doon. Signals are information, not financial advice.', text: 'Read both, then accept to continue. Signals are information, not financial advice.', max: 110 },
+  { key: 'legal.returning.title', screen: 'Terms', file: 'src/components/terms-gate.tsx', old: '', text: 'Please confirm our terms', max: 50 },
+  { key: 'legal.returning.intro', screen: 'Terms', file: 'src/components/terms-gate.tsx', old: '', text: 'You have not accepted the current Terms of use and Privacy policy yet. Read them and accept to keep using Doon.', max: 140 },
+  { key: 'legal.accept', screen: 'Terms', file: 'src/components/terms-gate.tsx', old: 'Accept and continue', text: 'Accept', max: 20 },
+  { key: 'legal.decline', screen: 'Terms', file: 'src/components/terms-gate.tsx', old: '', text: 'Decline', max: 20 },
+  { key: 'legal.scrollHint', screen: 'Terms', file: 'src/components/terms-gate.tsx', old: '', text: 'Scroll to the end to accept', max: 40 },
+  { key: 'legal.endMarker', screen: 'Terms', file: 'src/components/terms-gate.tsx', old: '', text: 'End of the documents', max: 40 },
+  { key: 'legal.declined.signUp', screen: 'Sign up', file: 'src/app/sign-up.tsx', old: '', text: 'To create an account, you need to accept the Terms and Privacy policy.', max: 100 },
+  { key: 'legal.saveError', screen: 'Terms', file: 'src/components/terms-gate.tsx', old: 'We could not save that. Check your connection and try again.', text: 'We couldn’t save that. Check your connection and try again.', max: 100 },
+  { key: 'legal.loadError', screen: 'Terms', file: 'src/components/terms-gate.tsx', old: '', text: 'We couldn’t load the documents. Check your connection and try again.', max: 100 },
+  { key: 'legal.retry', screen: 'Terms', file: 'src/components/terms-gate.tsx', old: '', text: 'Try again', max: 20 },
+  { key: 'legal.signOut', screen: 'Terms', file: 'src/components/terms-gate.tsx', old: 'Sign out', text: 'Sign out', max: 20 },
+];

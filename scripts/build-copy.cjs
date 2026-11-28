@@ -3,7 +3,11 @@
 //   supabase/migrations/20261128001000_app_copy.sql    the app_copy table and its seed
 //   Docs/Copy.md                                       a table of every rewritten string: screen, old, new
 const fs = require('node:fs');
-const rows = require('./copy-source.cjs');
+const base = require('./copy-source.cjs');
+// Later batches live in scripts/copy-source-<name>.cjs. Each batch is seeded by its own migration (scripts/copy-migration.cjs),
+// so a migration that has already been applied is never rewritten.
+const extraFiles = fs.readdirSync(__dirname).filter((f) => /^copy-source-.+\.cjs$/.test(f)).sort();
+const rows = [...base, ...extraFiles.flatMap((f) => require(`./${f}`))];
 
 const esc = (s) => s.replace(/'/g, "''");
 const q = (s) => `'${esc(s)}'`;
@@ -17,30 +21,8 @@ ${rows.map((r) => `  ${JSON.stringify(r.key)}: ${JSON.stringify(r.text)},`).join
 `;
 fs.writeFileSync('src/content/copy-defaults.ts', defaults);
 
-// 2. migration
-const sql = `-- app_copy holds the app's wording so it can be edited without a release. Everyone can read it (including before sign-in);
--- nobody can write it from the app. max_len is enforced here, so a too-long text cannot be saved.
-create table if not exists app_copy (
-  key text not null,
-  locale text not null default 'en',
-  text text not null,
-  version int not null default 1,
-  max_len int not null,
-  updated_at timestamptz not null default now(),
-  primary key (key, locale),
-  constraint app_copy_fits check (char_length(text) <= max_len)
-);
-alter table app_copy enable row level security;
-drop policy if exists app_copy_read on app_copy;
-create policy app_copy_read on app_copy for select to anon, authenticated using (true);
-revoke all on app_copy from anon, authenticated;
-grant select on app_copy to anon, authenticated;
-
-insert into app_copy (key, locale, text, version, max_len) values
-${rows.map((r) => `  (${q(r.key)}, 'en', ${q(r.text)}, 1, ${r.max})`).join(',\n')}
-on conflict (key, locale) do update set text = excluded.text, max_len = excluded.max_len, version = app_copy.version + 1, updated_at = now();
-`;
-fs.writeFileSync('supabase/migrations/20261128001000_app_copy.sql', sql);
+// 2. The app_copy table and its first seed are in migration 20261128001000, which is applied and never rewritten. Each later batch
+// is seeded by its own migration (scripts/copy-migration.cjs).
 
 // 3. review table
 const cell = (s) => String(s).replace(/\|/g, '\|').replace(/\n/g, ' ');

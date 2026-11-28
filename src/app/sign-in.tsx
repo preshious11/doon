@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { LegalLine } from '@/components/legal-line';
 import { Logo } from '@/components/logo';
 import { Screen } from '@/components/screen';
 import { SocialButtons } from '@/components/social-buttons';
@@ -105,6 +106,7 @@ export default function SignInScreen() {
           returnKeyType="go"
           onSubmitEditing={submit}
         />
+        <LegalLine action="signIn" />
         <Button label="Sign in" onPress={submit} disabled={busy} />
       </View>
 

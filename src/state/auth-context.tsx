@@ -27,7 +27,8 @@ type AuthContextValue = {
   oauthError: string | null;
   signIn: (email: string, password: string) => Promise<AuthResult>;
   signInWithGoogle: () => Promise<AuthResult>;
-  signUp: (email: string, password: string) => Promise<SignUpResult>;
+  // termsVersion is the version of the Terms and Privacy policy the person has just accepted; the database records it with the account.
+  signUp: (email: string, password: string, termsVersion?: string) => Promise<SignUpResult>;
   signOut: () => Promise<void>;
   verifyCode: (email: string, code: string, flow: 'signup' | 'reset') => Promise<AuthResult>;
   resendCode: (email: string, flow: 'signup' | 'reset') => Promise<AuthResult>;
@@ -190,8 +191,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [completeOAuthFromUrl]);
 
-  const signUp = useCallback(async (email: string, password: string) => {
-    const { data, error } = await supabase.auth.signUp({ email, password });
+  const signUp = useCallback(async (email: string, password: string, termsVersion?: string) => {
+    const { data, error } = await supabase.auth.signUp({ email, password, options: termsVersion ? { data: { terms_version: termsVersion } } : undefined });
     if (error) return { error: friendly(error.message), needsCode: false };
     return { error: null, needsCode: !data.session };
   }, []);

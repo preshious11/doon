@@ -85,3 +85,20 @@ The strings not listed here have not been rewritten yet (see the report).
 | Offline | offline.body | Signals and prices need a connection. Check your network and try again. | Signals and prices need a connection. | 90 |
 | App start | boot.title | Couldn't load Doon | Couldn’t load Doon | 40 |
 | App start | boot.body | Check your connection and try again. | Check your connection and try again. | 90 |
+| Sign up | legal.line.signUp | By signing up you accept the Terms of use. Not financial advice. | By tapping Sign up, you agree to Doon’s {terms} and {privacy}. | 110 |
+| Sign in | legal.line.signIn |  | By tapping Sign in, you agree to Doon’s {terms} and {privacy}. | 110 |
+| Terms | legal.terms.link | Terms of use | Terms of use | 30 |
+| Terms | legal.privacy.link |  | Privacy policy | 30 |
+| Terms | legal.modal.title | Terms of use and Privacy policy | Terms of use and Privacy policy | 50 |
+| Terms | legal.modal.intro | Read these and accept them to use Doon. Signals are information, not financial advice. | Read both, then accept to continue. Signals are information, not financial advice. | 110 |
+| Terms | legal.returning.title |  | Please confirm our terms | 50 |
+| Terms | legal.returning.intro |  | You have not accepted the current Terms of use and Privacy policy yet. Read them and accept to keep using Doon. | 140 |
+| Terms | legal.accept | Accept and continue | Accept | 20 |
+| Terms | legal.decline |  | Decline | 20 |
+| Terms | legal.scrollHint |  | Scroll to the end to accept | 40 |
+| Terms | legal.endMarker |  | End of the documents | 40 |
+| Sign up | legal.declined.signUp |  | To create an account, you need to accept the Terms and Privacy policy. | 100 |
+| Terms | legal.saveError | We could not save that. Check your connection and try again. | We couldn’t save that. Check your connection and try again. | 100 |
+| Terms | legal.loadError |  | We couldn’t load the documents. Check your connection and try again. | 100 |
+| Terms | legal.retry |  | Try again | 20 |
+| Terms | legal.signOut | Sign out | Sign out | 20 |

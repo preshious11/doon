@@ -22,6 +22,7 @@ export const darkColors = {
 
   rippleLight: 'rgba(255,255,255,0.16)',
   rippleDark: 'rgba(0,0,0,0.16)',
+  scrim: 'rgba(0,0,0,0.5)',
 
   buttonDisabled: '#1B2402',
   onButtonDisabled: '#C6FF34',
@@ -94,6 +95,7 @@ export const lightColors: Palette = {
 
   rippleLight: 'rgba(0,0,0,0.12)',
   rippleDark: 'rgba(0,0,0,0.16)',
+  scrim: 'rgba(0,0,0,0.5)',
 
   buttonDisabled: '#E2EDBD',
   onButtonDisabled: '#000000',

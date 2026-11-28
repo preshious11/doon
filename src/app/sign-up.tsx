@@ -4,10 +4,12 @@ import { Keyboard, Platform, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { LegalLine } from '@/components/legal-line';
 import { Logo } from '@/components/logo';
 import { PressableFeedback } from '@/components/pressable-feedback';
 import { Screen } from '@/components/screen';
 import { SocialButtons } from '@/components/social-buttons';
+import { TermsModal } from '@/components/terms-modal';
 import { TextField } from '@/components/text-field';
 import { minTouchTarget, spacing, logoSize } from '@/theme';
 import { isValidEmail } from '@/utils/email';
@@ -28,7 +30,11 @@ export default function SignUpScreen() {
   const [error, setError] = useState<string | undefined>();
   const [passwordError, setPasswordError] = useState<string | undefined>();
 
-  const submit = async () => {
+  const [agreeOpen, setAgreeOpen] = useState(false);
+  const [declined, setDeclined] = useState(false);
+
+  // Step 1: check the form. Nothing is created yet; the agreement opens.
+  const submit = () => {
     if (busy) return;
     const badEmail = !isValidEmail(email);
     const shortPassword = password.length < MIN_PASSWORD;
@@ -38,9 +44,17 @@ export default function SignUpScreen() {
       haptics.error();
       return;
     }
+    setDeclined(false);
+    setAgreeOpen(true);
+  };
+
+  // Step 2: Accept creates the account with the version that was shown. Decline creates nothing.
+  const accept = async (version: string) => {
+    if (busy) return;
     setBusy(true);
-    const result = await signUp(email.trim(), password);
+    const result = await signUp(email.trim(), password, version);
     setBusy(false);
+    setAgreeOpen(false);
     if (result.error) {
       setError(result.error);
       haptics.error();
@@ -116,14 +130,22 @@ export default function SignUpScreen() {
           returnKeyType="go"
           onSubmitEditing={submit}
         />
+        <LegalLine action="signUp" />
         <Button label="Sign up" onPress={submit} disabled={busy} />
-        <AppText variant="caption" color="textTertiary" style={styles.terms}>
-          By signing up you accept the{' '}
-          <AppText variant="caption" color="link" onPress={() => router.push('/terms')}>
-            Terms of use
+        {declined ? (
+          <AppText variant="footnote" color="negativeText" accessibilityRole="alert">
+            {t('legal.declined.signUp')}
           </AppText>
-          . Not financial advice.
-        </AppText>
+        ) : null}
+        <TermsModal
+          visible={agreeOpen}
+          busy={busy}
+          onAccept={accept}
+          onDecline={() => {
+            setAgreeOpen(false);
+            setDeclined(true);
+          }}
+        />
       </View>
 
       <View style={styles.social}>
@@ -139,7 +161,6 @@ const styles = StyleSheet.create({
   heading: { maxWidth: '80%' },
   form: { marginTop: spacing.xxl, gap: spacing.lg },
   social: { marginTop: spacing.xxl, alignItems: 'center' },
-  terms: { textAlign: 'center' },
   footerLink: {
     minHeight: Platform.select({ ios: minTouchTarget.ios, default: minTouchTarget.android }),
     alignItems: 'center',

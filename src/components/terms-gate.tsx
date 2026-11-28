@@ -1,27 +1,28 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppText } from '@/components/app-text';
-import { Button } from '@/components/button';
-import { PressableFeedback } from '@/components/pressable-feedback';
-import { Screen } from '@/components/screen';
-import { privacyPolicy, termsOfUse, type LegalDocument } from '@/data/legal';
+import { TermsAgreement } from '@/components/terms-agreement';
 import { store } from '@/data/store';
-import { needsTermsAcceptance } from '@/lib/terms';
+import { useCopy } from '@/lib/copy';
 import { supabase } from '@/lib/supabase';
+import { declineAction, termsGateMode, type TermsGateMode } from '@/lib/terms';
 import { useAuth } from '@/state/auth-context';
-import { spacing } from '@/theme';
 import { createStyles } from '@/theme/theme-context';
 
-type Status = 'checking' | 'needed' | 'accepted';
+type Check = { status: 'checking' } | { status: 'done'; mode: TermsGateMode };
 
-// Everyone who signs in, by email, Google or Apple, new or existing, must accept the current Terms and Privacy policy once.
-// The accepted version is stored on their profile, so changing the version in the backend asks everyone again.
+// After sign-in, anyone who has not accepted the current Terms and Privacy policy is asked, once:
+//   new      an account made a moment ago through Google or Apple: the same agreement as the sign-up screen. Declining signs out and
+//            removes that half-made account.
+//   returning someone who already had an account and never accepted this version. Declining signs out and keeps the account.
+// Normal sign-ins of people who accepted never see this. Changing app_flags.terms_version asks everyone again.
 export function TermsGate({ children }: { children: ReactNode }) {
   const { session } = useAuth();
   const userId = session?.user.id;
+  const createdAt = session?.user.created_at;
   const current = store.get().flags.find((flag) => flag.key === 'terms_version')?.value;
-  const [status, setStatus] = useState<Status>('checking');
+  const [check, setCheck] = useState<Check>({ status: 'checking' });
 
   useEffect(() => {
     if (!userId) return;
@@ -34,96 +35,63 @@ export function TermsGate({ children }: { children: ReactNode }) {
       .then(({ data, error }) => {
         if (cancelled) return;
         // If the check cannot be made, do not lock the person out; it runs again next launch.
-        setStatus(!error && needsTermsAcceptance(data?.terms_version, current) ? 'needed' : 'accepted');
+        setCheck({ status: 'done', mode: error ? 'none' : termsGateMode(data?.terms_version, current, createdAt) });
       });
     return () => {
       cancelled = true;
     };
-  }, [userId, current]);
+  }, [userId, current, createdAt]);
 
   if (!userId) return <>{children}</>;
-  if (status === 'checking') return null;
-  if (status === 'needed' && current) return <AcceptTerms version={current} onAccepted={() => setStatus('accepted')} />;
+  if (check.status === 'checking') return null;
+  if (check.mode !== 'none') return <GateScreen mode={check.mode} onAccepted={() => setCheck({ status: 'done', mode: 'none' })} />;
   return <>{children}</>;
 }
 
-function AcceptTerms({ version, onAccepted }: { version: string; onAccepted: () => void }) {
+function GateScreen({ mode, onAccepted }: { mode: Exclude<TermsGateMode, 'none'>; onAccepted: () => void }) {
+  const t = useCopy();
   const styles = useStyles();
-  const { signOut } = useAuth();
+  const insets = useSafeAreaInsets();
+  const { signOut, deleteAccount } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
 
-  const accept = useCallback(async () => {
+  const accept = useCallback(
+    async (version: string) => {
+      if (busy) return;
+      setBusy(true);
+      setError(undefined);
+      const { error: failed } = await supabase.rpc('accept_terms', { p_version: version });
+      setBusy(false);
+      if (failed) {
+        setError(t('legal.saveError'));
+        return;
+      }
+      onAccepted();
+    },
+    [busy, onAccepted, t],
+  );
+
+  const decline = useCallback(async () => {
     if (busy) return;
     setBusy(true);
-    setError(undefined);
-    const { error: failed } = await supabase.rpc('accept_terms', { p_version: version });
-    setBusy(false);
-    if (failed) {
-      setError('We could not save that. Check your connection and try again.');
-      return;
+    // Only a brand-new account, made in this sign-up, is removed. Someone who already had an account is signed out and kept.
+    if (declineAction(mode) === 'delete_account') {
+      const removed = await deleteAccount();
+      if (removed.error) await signOut();
+    } else {
+      await signOut();
     }
-    onAccepted();
-  }, [busy, version, onAccepted]);
+    setBusy(false);
+  }, [busy, mode, deleteAccount, signOut]);
 
   return (
-    <Screen
-      scroll
-      footer={
-        <View style={styles.footer}>
-          {error ? (
-            <AppText variant="footnote" color="negativeText" accessibilityRole="alert">
-              {error}
-            </AppText>
-          ) : null}
-          <Button label="Accept and continue" onPress={accept} disabled={busy} />
-          <PressableFeedback accessibilityRole="button" accessibilityLabel="Sign out" onPress={() => void signOut()} style={styles.signOut}>
-            <AppText variant="footnoteMedium" color="textSecondary">
-              Sign out
-            </AppText>
-          </PressableFeedback>
-        </View>
-      }>
-      <View style={styles.stack}>
-        <AppText variant="title" accessibilityRole="header">
-          Terms of use and Privacy policy
-        </AppText>
-        <AppText variant="subheadMedium" color="textSecondary">
-          Read these and accept them to use Doon. Signals are information, not financial advice.
-        </AppText>
-        <Document title="Terms of use" document={termsOfUse} />
-        <Document title="Privacy policy" document={privacyPolicy} />
-      </View>
-    </Screen>
-  );
-}
-
-function Document({ title, document }: { title: string; document: LegalDocument }) {
-  const styles = useStyles();
-  return (
-    <View style={styles.document}>
-      <AppText variant="headlineMedium" accessibilityRole="header">
-        {title}
-      </AppText>
-      <AppText variant="footnote" color="textTertiary">
-        {document.updated}
-      </AppText>
-      {document.sections.map((section) => (
-        <View key={section.heading} style={styles.section}>
-          <AppText variant="bodyMedium">{section.heading}</AppText>
-          <AppText variant="subheadMedium" color="textSecondary">
-            {section.body}
-          </AppText>
-        </View>
-      ))}
+    <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+      <TermsAgreement mode={mode === 'new' ? 'signUp' : 'returning'} busy={busy} error={error} onAccept={accept} onDecline={decline} />
     </View>
   );
 }
 
-const useStyles = createStyles(() => ({
-  stack: { gap: spacing.xxl },
-  document: { gap: spacing.lg },
-  section: { gap: spacing.sm },
-  footer: { gap: spacing.md, alignItems: 'stretch' },
-  signOut: { alignItems: 'center', justifyContent: 'center', minHeight: spacing.huge },
+const useStyles = createStyles((colors) => ({
+  root: { flex: 1, backgroundColor: colors.background },
 }));
