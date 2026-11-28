@@ -1,0 +1,112 @@
+{
+  "infoSchema": [
+    {
+      "grantee": "authenticated",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "authenticated",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "privilege_type": "DELETE"
+    },
+    {
+      "grantee": "service_role",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "service_role",
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "service_role",
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "service_role",
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "service_role",
+      "privilege_type": "UPDATE"
+    }
+  ],
+  "table": [
+    {
+      "grantee": "anon",
+      "priv": "MAINTAIN",
+      "is_grantable": false
+    },
+    {
+      "grantee": "authenticated",
+      "priv": "INSERT",
+      "is_grantable": false
+    },
+    {
+      "grantee": "authenticated",
+      "priv": "MAINTAIN",
+      "is_grantable": false
+    },
+    {
+      "grantee": "authenticated",
+      "priv": "SELECT",
+      "is_grantable": false
+    },
+    {
+      "grantee": "authenticated",
+      "priv": "UPDATE",
+      "is_grantable": false
+    },
+    {
+      "grantee": "service_role",
+      "priv": "DELETE",
+      "is_grantable": false
+    },
+    {
+      "grantee": "service_role",
+      "priv": "INSERT",
+      "is_grantable": false
+    },
+    {
+      "grantee": "service_role",
+      "priv": "MAINTAIN",
+      "is_grantable": false
+    },
+    {
+      "grantee": "service_role",
+      "priv": "REFERENCES",
+      "is_grantable": false
+    },
+    {
+      "grantee": "service_role",
+      "priv": "SELECT",
+      "is_grantable": false
+    },
+    {
+      "grantee": "service_role",
+      "priv": "TRIGGER",
+      "is_grantable": false
+    },
+    {
+      "grantee": "service_role",
+      "priv": "TRUNCATE",
+      "is_grantable": false
+    },
+    {
+      "grantee": "service_role",
+      "priv": "UPDATE",
+      "is_grantable": false
+    }
+  ],
+  "columns": []
+}
