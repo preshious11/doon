@@ -1,6 +1,7 @@
 // Checks run on every generated text before it is saved. No Deno or network code here, so it can be tested on its own.
 // A text that fails any check is thrown away and the plain rule text is used instead.
 
+import { closeStyleProblem, explanationShape, hypotheticalWording, matchesFacts } from './ai-checks.ts';
 import { closeTextProblem } from './ai-close-checks.ts';
 
 export const BANNED_PHRASES = [
@@ -41,6 +42,10 @@ export function numbersInFacts(facts: unknown): Set<string> {
     const n = toNumber(token);
     if (Number.isFinite(n)) out.add(n.toPrecision(10));
   }
+  // A number written in words inside the facts ("about two hours") may be repeated in words.
+  for (const match of JSON.stringify(facts).toLowerCase().matchAll(/(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|fifty|hundred)/g)) {
+    out.add(NUMBER_WORDS[match[1]].toPrecision(10));
+  }
   return out;
 }
 
@@ -69,7 +74,13 @@ export type TextCheck = { ok: true; text: string } | { ok: false; reason: string
 // A candidate has not traded yet: it must not describe a result.
 const OUTCOME_WORDS = /\b(gain|gained|profit|profits|loss|losses|lost|result(?:ed|ing)? in|reached the (?:first|second|third|last) target|hit the (?:first|second|third|last) target|stopped out|expired)\b/i;
 
-export function checkGeneratedText(raw: string, facts: unknown, kind: 'candidate' | 'close' = 'candidate'): TextCheck {
+// 'explanation' is the "why this signal" note ('candidate' is the older name for it); 'close' is the "how it closed" note.
+export function checkGeneratedText(
+  raw: string,
+  facts: unknown,
+  kind: 'explanation' | 'candidate' | 'close' = 'explanation',
+  context: { recentTexts?: string[] } = {},
+): TextCheck {
   const text = raw
     .replace(/^["'“‘]+|["'”’]+$/g, '')
     .replace(/\s+/g, ' ')
@@ -82,10 +93,17 @@ export function checkGeneratedText(raw: string, facts: unknown, kind: 'candidate
   const lower = text.toLowerCase().replace(/’/g, "'");
   const banned = BANNED_PHRASES.find((phrase) => lower.includes(phrase));
   if (banned) return { ok: false, reason: `banned phrase: ${banned}` };
-  if (kind === 'candidate' && OUTCOME_WORDS.test(text)) return { ok: false, reason: 'describes a result for a signal that has not traded' };
+  if (kind !== 'close' && OUTCOME_WORDS.test(text)) return { ok: false, reason: 'describes a result for a signal that has not traded' };
+  const hypothetical = hypotheticalWording(text);
+  if (hypothetical) return { ok: false, reason: hypothetical };
+  const mismatch = matchesFacts(text, facts as Parameters<typeof matchesFacts>[1]);
+  if (mismatch) return { ok: false, reason: mismatch };
   if (kind === 'close') {
-    const closeProblem = closeTextProblem(text, facts);
+    const closeProblem = closeTextProblem(text, facts) ?? closeStyleProblem(text, context.recentTexts);
     if (closeProblem) return { ok: false, reason: closeProblem };
+  } else {
+    const shape = explanationShape(text);
+    if (shape) return { ok: false, reason: shape };
   }
   const numbers = numbersAllowed(text, facts);
   if (!numbers.ok) return { ok: false, reason: `number not in the facts: ${numbers.unknown.join(', ')}` };

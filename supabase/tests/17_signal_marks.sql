@@ -17,7 +17,7 @@ begin
   assert not has_table_privilege('anon', 'signal_marks', 'SELECT'), 'anonymous users cannot read marks';
 end $$;
 
--- test: candidates from the collector wait for generated text (up to 10 minutes); other candidates are not held up
+-- test: a candidate from the collector is vetted at once; it never waits for generated text
 do $$
 declare a uuid; c_wait uuid; c_other uuid; t timestamptz := date_trunc('hour', now()) - interval '1 hour'; n int;
 begin
@@ -27,9 +27,9 @@ begin
   insert into signal_candidates (asset_id, direction, entry_price, stop_loss, tp1, tp2, tp3, timeframe, rule, candle_open_time, atr, source_ref, ai_status)
   values (a, 'buy', 100, 97, 103, 106, 109, '1h', 'ema_cross', t, 2, 'w1', 'pending') returning id into c_wait;
   select vet_pending() into n;
-  assert (select vetted_at is null from signal_candidates where id = c_wait), 'a new candidate waits for its text';
+  assert (select vetted_at is not null from signal_candidates where id = c_wait), 'a new candidate does not wait for its text';
   update signal_candidates set ai_status = 'done', ai_text = 'Plain test text.', ai_version = 1 where id = c_wait;
   perform vet_pending();
-  assert (select vetted_at is not null from signal_candidates where id = c_wait), 'once the text is there it is vetted';
+  assert (select vetted_at is not null from signal_candidates where id = c_wait), 'it stays vetted when the text arrives later';
   assert (select ai_status = 'skipped' from (select ai_status from signal_candidates where false union all select 'skipped') q limit 1), 'default is skipped';
 end $$;
