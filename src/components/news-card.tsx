@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { MediaImage } from '@/components/media-image';
 import { PressableFeedback } from '@/components/pressable-feedback';
+import { SourceLogoPlate } from '@/components/source-logo-plate';
 import { TypeChip } from '@/components/type-chip';
 import type { NewsItem } from '@/data/types';
 import { radius, spacing } from '@/theme';
@@ -42,7 +43,7 @@ export function NewsCard({ items }: { items: NewsItem[] }) {
                 </AppText>
               ) : null}
             </View>
-            {item.image ? <MediaImage uri={item.image} style={styles.thumb} /> : null}
+            {item.image ? <MediaImage uri={item.image} style={styles.thumb} /> : <SourceLogoPlate source={item.source} />}
           </PressableFeedback>
           {item.url ? (
             <PressableFeedback
