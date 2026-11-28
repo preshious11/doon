@@ -207,8 +207,8 @@ function toSignal(row: SignalRow): Signal | null {
 
 // Real and sample signals never share a list. Samples are off by default and impossible in release builds.
 const SHOW_SAMPLES = typeof __DEV__ !== 'undefined' && __DEV__ && process.env.EXPO_PUBLIC_SHOW_SAMPLES === '1';
-// Publisher images are switched off by default until image rights are verified.
-const SHOW_PUBLISHER_IMAGES = typeof __DEV__ !== 'undefined' && __DEV__ && process.env.EXPO_PUBLIC_SHOW_PUBLISHER_IMAGES === '1';
+// Publisher images follow a switch stored in the backend (app_flags.publisher_images_enabled), so they can be turned off without a release.
+const showPublisherImages = () => store.get().flags.find((flag) => flag.key === 'publisher_images_enabled')?.value !== 'false';
 function visibleSignals(): SignalRow[] {
   const all = store.get().signals;
   const real = all.filter((row) => !row.is_sample);
@@ -298,7 +298,9 @@ export function getMarketNews(markets?: readonly MarketKind[]): NewsItem[] {
     source: row.source_name ?? 'News',
     postedAgo: ago(row.published_at),
     headline: row.title,
-    image: SHOW_PUBLISHER_IMAGES ? row.image_url : null,
+    image: showPublisherImages() ? row.image_url : null,
+    summary: row.summary ?? undefined,
+    url: row.url,
   }));
 }
 
@@ -327,7 +329,7 @@ export function getLessons(markets?: readonly MarketKind[]): Lesson[] {
       minutes: row.reading_minutes ?? 0,
       source: row.source_name ?? 'Doon',
       summary: row.body,
-      cover: SHOW_PUBLISHER_IMAGES ? row.cover_url : null,
+      cover: showPublisherImages() ? row.cover_url : null,
     }));
 }
 

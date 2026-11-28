@@ -59,6 +59,8 @@ export type SignalEventRow = {
   note: string | null;
 };
 
+export type AppFlagRow = { key: string; value: string };
+
 export type SignalMarkRow = { signal_id: string; price: number; candle_open_time: string };
 
 export type SignalStatRow = {
@@ -124,6 +126,7 @@ type Cache = {
   signals: SignalRow[];
   signalEvents: SignalEventRow[];
   marks: SignalMarkRow[];
+  flags: AppFlagRow[];
   stats: SignalStatRow[];
   news: NewsRow[];
   alerts: AlertRow[];
@@ -131,7 +134,7 @@ type Cache = {
   levels: { id: string; label: string }[];
 };
 
-const empty: Cache = { assets: [], platforms: [], signals: [], signalEvents: [], marks: [], stats: [], news: [], alerts: [], lessons: [], levels: [] };
+const empty: Cache = { assets: [], platforms: [], signals: [], signalEvents: [], marks: [], flags: [], stats: [], news: [], alerts: [], lessons: [], levels: [] };
 let cache: Cache = empty;
 
 export const store = {
@@ -147,12 +150,13 @@ function check<T>(label: string, result: { data: T[] | null; error: { message: s
 }
 
 export async function loadCatalogue(): Promise<void> {
-  const [assets, platforms, signals, signalEvents, marks, stats, news, alerts, lessons, levels] = await Promise.all([
+  const [assets, platforms, signals, signalEvents, marks, flags, stats, news, alerts, lessons, levels] = await Promise.all([
     supabase.from('assets').select('*, latest_prices(price, change_24h_pct, is_sample, fetched_at)').eq('is_active', true).order('symbol'),
     supabase.from('platforms').select('id, name, slug, logo_url, url, app_url, markets').eq('is_active', true).order('sort_order').order('name'),
     supabase.from('signals').select('*').order('published_at', { ascending: false }).limit(200),
     supabase.from('signal_events').select('*').order('occurred_at', { ascending: false }).limit(100),
     supabase.from('signal_marks').select('signal_id, price, candle_open_time'),
+    supabase.from('app_flags').select('key, value'),
     supabase.from('signal_stats').select('*'),
     supabase.from('news_articles').select('*, news_article_assets(asset_id)').order('published_at', { ascending: false }).limit(80),
     supabase.from('market_alerts').select('*').order('created_at', { ascending: false }).limit(5),
@@ -165,6 +169,7 @@ export async function loadCatalogue(): Promise<void> {
     signals: check('signals', signals) as unknown as SignalRow[],
     signalEvents: check('signal_events', signalEvents) as unknown as SignalEventRow[],
     marks: check('signal_marks', marks) as unknown as SignalMarkRow[],
+    flags: check('app_flags', flags) as unknown as AppFlagRow[],
     stats: check('signal_stats', stats) as unknown as SignalStatRow[],
     news: check('news', news) as unknown as NewsRow[],
     alerts: check('alerts', alerts) as unknown as AlertRow[],

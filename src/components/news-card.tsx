@@ -4,35 +4,50 @@ import { View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { MediaImage } from '@/components/media-image';
 import { PressableFeedback } from '@/components/pressable-feedback';
-import { TypeChip } from '@/components/type-chip';
 import type { NewsItem } from '@/data/types';
 import { radius, spacing } from '@/theme';
 import { createStyles } from '@/theme/theme-context';
+import { trimToSentence } from '@/utils/text';
+import { openWebUrl } from '@/utils/safe-open';
+
+const SUMMARY_CHARS = 500;
 
 export function NewsCard({ items }: { items: NewsItem[] }) {
   const styles = useStyles();
   return (
     <View style={styles.list}>
       {items.map((item) => (
-        <PressableFeedback
-          key={item.id}
-          accessibilityRole="button"
-          accessibilityLabel={`${item.category}, ${item.source}, ${item.postedAgo}. ${item.headline}`}
-          onPress={() => router.push({ pathname: '/news/[id]', params: { id: item.id } })}
-          style={styles.card}>
-          <View style={styles.text}>
-            <View style={styles.meta}>
-              <TypeChip label={item.category} />
-              <AppText variant="caption" color="textTertiary" numberOfLines={1} style={styles.source}>
-                {item.source} · {item.postedAgo}
-              </AppText>
-            </View>
-            <AppText variant="headline" numberOfLines={4}>
+        <View key={item.id} style={styles.card}>
+          <PressableFeedback
+            accessibilityRole="button"
+            accessibilityLabel={`${item.source}, ${item.postedAgo}. ${item.headline}`}
+            onPress={() => router.push({ pathname: '/news/[id]', params: { id: item.id } })}
+            style={styles.body}>
+            {item.image ? <MediaImage uri={item.image} style={styles.image} /> : null}
+            <AppText variant="caption" color="textTertiary" numberOfLines={1}>
+              {item.source} · {item.postedAgo}
+            </AppText>
+            <AppText variant="headline" numberOfLines={3}>
               {item.headline}
             </AppText>
-          </View>
-          <MediaImage uri={item.image} style={styles.thumb} />
-        </PressableFeedback>
+            {item.summary ? (
+              <AppText variant="footnote" color="textSecondary">
+                {trimToSentence(item.summary, SUMMARY_CHARS)}
+              </AppText>
+            ) : null}
+          </PressableFeedback>
+          {item.url ? (
+            <PressableFeedback
+              accessibilityRole="link"
+              accessibilityLabel={`Read full story on ${item.source}`}
+              onPress={() => openWebUrl(item.url)}
+              style={styles.link}>
+              <AppText variant="footnoteMedium" color="link">
+                Read full story on {item.source}
+              </AppText>
+            </PressableFeedback>
+          ) : null}
+        </View>
       ))}
     </View>
   );
@@ -41,15 +56,12 @@ export function NewsCard({ items }: { items: NewsItem[] }) {
 const useStyles = createStyles((colors) => ({
   list: { gap: spacing.md },
   card: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: spacing.lg,
     backgroundColor: colors.surface,
     borderRadius: radius.md,
     padding: spacing.lg,
+    gap: spacing.md,
   },
-  text: { flex: 1, gap: spacing.md },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  source: { flexShrink: 1 },
-  thumb: { width: '26%', aspectRatio: 1, alignSelf: 'flex-start' },
+  body: { gap: spacing.sm },
+  image: { width: '100%', aspectRatio: 16 / 9, borderRadius: radius.sm },
+  link: { minHeight: 44, justifyContent: 'center' },
 }));

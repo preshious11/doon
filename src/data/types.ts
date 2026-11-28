@@ -101,6 +101,10 @@ export type NewsItem = {
   postedAgo: string;
   headline: string;
   image?: string | null;
+  /** The summary the feed supplied (up to 600 characters). Cards cut it at a sentence near 500. */
+  summary?: string;
+  /** The publisher's own page. */
+  url?: string;
 };
 
 export type Lesson = {

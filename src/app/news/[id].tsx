@@ -33,7 +33,7 @@ export default function NewsArticleScreen() {
       topOffset={spacing.lg}
       footer={
         <ArticleActionBar
-          label={`Read on ${item.source}`}
+          label={`Read full story on ${item.source}`}
           icon={require('@/assets/icons/arrow-up-right.svg')}
           onPress={() => openWebUrl(body.sourceUrl)}
         />
