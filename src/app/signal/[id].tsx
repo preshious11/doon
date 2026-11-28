@@ -12,7 +12,6 @@ import { SignalDetailLevels } from '@/components/signal-detail-levels';
 import { SignalDetailNewsRow } from '@/components/signal-detail-news-row';
 import { SignalDetailWatchButton } from '@/components/signal-detail-watch-button';
 import { StateMessage } from '@/components/state-message';
-import { TypeChip } from '@/components/type-chip';
 import { assetBySymbol } from '@/data/catalogue';
 import { getSignalDetail } from '@/data/signal-detail';
 import { radius, spacing } from '@/theme';
@@ -112,9 +111,6 @@ export default function SignalDetailScreen() {
         <View style={styles.section}>
           <SectionHeader title="Why this signal" />
           <View style={styles.why}>
-            <View style={styles.chip}>
-              <TypeChip label={detail.rationaleChip} />
-            </View>
             <AppText variant="subhead" color="textSecondary">
               {detail.rationale}
             </AppText>
@@ -142,6 +138,5 @@ const useStyles = createStyles((colors) => ({
   section: { gap: spacing.md },
   why: { backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.lg, gap: spacing.md },
   step: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md },
-  chip: { alignSelf: 'flex-start' },
   news: { gap: spacing.md },
 }));

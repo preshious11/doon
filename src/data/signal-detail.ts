@@ -33,7 +33,6 @@ function toPlatform(row: PlatformRow): SignalPlatform {
   };
 }
 
-const rationaleChip = () => (prefs.levelLabel ? `Written for ${prefs.levelLabel}` : 'Plain-language note');
 
 type LevelValues = { entry: string; sl: string; tp1: string; tp2: string; tp3: string };
 
@@ -115,7 +114,6 @@ function activeDetail(signal: Signal): SignalDetail {
     progressTone: signal.progressTone,
     summaryLabel: 'Risk to reward',
     summaryValue: riskReward(values),
-    rationaleChip: rationaleChip(),
     rationale: signal.reason ?? '',
     proxyNote: signal.proxyNote,
     stopMoveNote: hasRealTp1 ? 'Consider moving your stop to entry' : undefined,
@@ -187,7 +185,6 @@ function closedDetail(item: ClosedSignal): SignalDetail {
     progressTone: won ? 'positive' : 'negative',
     summaryLabel: 'Final result',
     summaryValue: `${item.resultLabel}${item.movePct ? ` · ${item.movePct} price move` : ''} (${item.outcomeLabel})`,
-    rationaleChip: rationaleChip(),
     rationale: item.reason ?? '',
     entryOpen: false,
     closeSummary: closeSummaryFor(item),

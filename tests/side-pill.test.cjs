@@ -25,3 +25,10 @@ test('no screen colours the Buy/Sell word by direction any more', () => {
     assert.ok(text.includes('SidePill'), `${f} must use SidePill`);
   }
 });
+
+test('the experience-level hint ("Written for ...") is gone from the signal detail', () => {
+  for (const f of ['src/data/signal-detail.ts', 'src/app/signal/[id].tsx', 'src/data/signal-detail-types.ts', 'src/data/prefs.ts']) {
+    const text = read(f);
+    assert.ok(!/Written for|rationaleChip|levelLabel/.test(text), `${f} still carries the level hint`);
+  }
+});

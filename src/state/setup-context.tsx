@@ -2,7 +2,6 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import type { ExperienceId, MarketId, PlatformId } from '@/content/setup-options';
 import { prefs } from '@/data/prefs';
-import { store } from '@/data/store';
 import {
   completeOnboarding,
   loadUserState,
@@ -90,7 +89,6 @@ export function SetupProvider({ children }: { children: ReactNode }) {
       .then((saved) => {
         if (cancelled) return;
         prefs.platformSlugs = saved.platforms;
-        prefs.levelLabel = store.get().levels.find((level) => level.id === saved.experience)?.label ?? '';
         prefs.levelId = saved.experience ?? '';
         prefs.joinedAt = session?.user.created_at ?? '';
         prefs.markets = saved.markets;
@@ -120,7 +118,6 @@ export function SetupProvider({ children }: { children: ReactNode }) {
 
   const setExperience = useCallback(
     (id: ExperienceId) => {
-      prefs.levelLabel = store.get().levels.find((level) => level.id === id)?.label ?? '';
       prefs.levelId = id;
       setState((s) => ({ ...s, experience: id }));
       if (userId) saveExperience(userId, id);

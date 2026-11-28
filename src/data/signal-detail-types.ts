@@ -40,7 +40,6 @@ export type SignalDetail = {
   progressTone: 'positive' | 'negative' | 'neutral';
   summaryLabel: string;
   summaryValue: string;
-  rationaleChip: string;
   rationale: string;
   proxyNote?: string;
   stopMoveNote?: string;
