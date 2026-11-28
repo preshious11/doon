@@ -33,9 +33,6 @@ export function MarketAlertCard({ alert }: { alert: MarketAlert }) {
       <AppText variant="footnote" color="textSecondary">
         {alert.body}
       </AppText>
-      <AppText variant="caption" color="textTertiary">
-        Not financial advice. Trading carries risk.
-      </AppText>
     </>
   );
 

@@ -111,9 +111,6 @@ export default function StatsScreen() {
             title="No closed signals yet"
             body="No closed signals yet. Once a signal closes, your results will appear here."
           />
-          <AppText variant="caption" color="textTertiary">
-            Not financial advice. Trading carries risk.
-          </AppText>
         </View>
       </Screen>
     );
@@ -179,9 +176,6 @@ export default function StatsScreen() {
             R is the result measured in units of risk: 1R is the distance from entry to the stop loss, so +2R means the signal gained twice what it risked and -1R means it lost what it risked. A signal is a win when it reaches TP1 (scored at the highest TP hit before any stop), a loss when stopped before TP1 (-1R), and expired (0R) if it closes after entry without hitting TP1 or stop. Your record counts signals published after you joined, in your markets, and they are never edited after the fact.
           </AppText>
         </View>
-        <AppText variant="caption" color="textTertiary">
-          Not financial advice. Trading carries risk.
-        </AppText>
       </View>
 
       <View style={styles.section}>

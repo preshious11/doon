@@ -22,10 +22,10 @@ export function SignalDetailActions({ detail }: { detail: SignalDetail }) {
     <View style={styles.wrap}>
       <AppText variant="caption" color="textSecondary" style={styles.note}>
         {closed
-          ? 'This signal is closed. Not financial advice.'
+          ? 'This signal is closed.'
           : tradeable
             ? 'Not financial advice. Trading carries risk.'
-            : 'A target has been hit, so this entry is no longer open. Not financial advice.'}
+            : 'A target has been hit, so this entry is no longer open.'}
       </AppText>
       <View style={styles.row}>
         {!tradeable ? (

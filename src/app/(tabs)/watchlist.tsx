@@ -2,7 +2,6 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText } from '@/components/app-text';
 import { HeaderActions, HeaderButton, ScreenHeader } from '@/components/header-actions';
 import { Screen } from '@/components/screen';
 import { StateMessage } from '@/components/state-message';
@@ -74,11 +73,6 @@ export default function WatchlistScreen() {
         ) : (
           <View style={{ gap: spacing.md }}>
             <WatchlistCard items={items} />
-            {items.some((item) => item.side || item.signalStatus) ? (
-              <AppText variant="caption" color="textTertiary">
-                Not financial advice. Trading carries risk.
-              </AppText>
-            ) : null}
           </View>
         )}
       </View>

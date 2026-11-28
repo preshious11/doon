@@ -98,9 +98,6 @@ export default function HomeScreen() {
             {signals.map((signal) => (
               <SignalCard key={signal.id} signal={signal} />
             ))}
-            <AppText variant="caption" color="textTertiary">
-              Not financial advice. Trading carries risk.
-            </AppText>
           </View>
         )}
       </View>

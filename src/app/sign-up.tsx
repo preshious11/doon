@@ -115,6 +115,13 @@ export default function SignUpScreen() {
           onSubmitEditing={submit}
         />
         <Button label="Sign up" onPress={submit} disabled={busy} />
+        <AppText variant="caption" color="textTertiary" style={styles.terms}>
+          By signing up you accept the{' '}
+          <AppText variant="caption" color="link" onPress={() => router.push('/terms')}>
+            Terms of use
+          </AppText>
+          . Not financial advice.
+        </AppText>
       </View>
 
       <View style={styles.social}>
@@ -130,6 +137,7 @@ const styles = StyleSheet.create({
   heading: { maxWidth: '80%' },
   form: { marginTop: spacing.xxl, gap: spacing.lg },
   social: { marginTop: spacing.xxl, alignItems: 'center' },
+  terms: { textAlign: 'center' },
   footerLink: {
     minHeight: Platform.select({ ios: minTouchTarget.ios, default: minTouchTarget.android }),
     alignItems: 'center',
