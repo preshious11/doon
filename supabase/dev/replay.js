@@ -44,7 +44,10 @@ create table auth.users (
   aud text, role text
 );
 create function auth.uid() returns uuid language sql stable as $$
-  select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
+  select coalesce(
+    nullif(current_setting('request.jwt.claim.sub', true), ''),
+    (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')
+  )::uuid
 $$;
 grant usage on schema auth to anon, authenticated, service_role;
 
@@ -111,6 +114,11 @@ create publication supabase_realtime;
     }
     console.log(`migrations applied: ${applied} of ${files.length}`);
     if (ok) {
+      // Production gets a latest_prices row for each asset from the price worker, not from a migration. Seed the same rows here
+      // so the tests that read or update a price have one to work on.
+      const seeded = await db.query(`insert into latest_prices (asset_id, price, change_24h_pct, fetched_at, is_sample)
+        select id, 1, 0, now(), false from assets on conflict (asset_id) do nothing`);
+      console.log(`seeded ${seeded.rowCount} price rows the price worker would have written`);
       const stats = (await db.query(`select
         (select count(*) from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE') tables,
         (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public') functions,
@@ -127,7 +135,7 @@ create publication supabase_realtime;
       env: { ...process.env, DOON_DB: name, SUPABASE_DB_PASSWORD: base.password },
       encoding: 'utf8',
     });
-    const lines = result.stdout.split('\n').filter((l) => /FAIL|passed|failed/.test(l) || /^\s+\S/.test(l) && /FAIL/.test(l));
+    const lines = result.stdout.split('\n').filter((l) => /FAIL|SKIP|skip|passed|failed/.test(l) || /^\s+\S/.test(l) && /FAIL/.test(l));
     console.log(lines.join('\n') || result.stdout.slice(-600));
     if (result.stderr) console.log(result.stderr.slice(0, 600));
     testsOk = result.status === 0;

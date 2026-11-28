@@ -1,4 +1,4 @@
--- Reconciles reference data that production has and the earlier migrations did not create (found by supabase/dev/compare.js),
+-- Reconciles reference data (assets, platforms, lessons) that production has and the earlier migrations did not create (found by supabase/dev/compare.js),
 -- so an empty database rebuilt from the migrations matches production. Safe to run on production: every statement is an upsert
 -- and runtime state (is_active, is_stale) of existing rows is left alone.
 
@@ -255,45 +255,3 @@ insert into public.lessons (title,level,category,reading_minutes,body,cover_url,
 insert into public.lessons (title,level,category,reading_minutes,body,cover_url,glossary_term,published_at,sections,sort_order,url,source_name,curated) select 'How to Test Your Forex Strategy Before You Risk Real Money','expert','Article',null,'A backtest applies a set of trading rules to historical price data to show how a strategy would have performed.','https://bpcdn.co/images/2026/11/17090005/Simula-Splash-Image.png',null,'2026-11-23T05:00:00.000Z','[]'::jsonb,100,'https://www.babypips.com/trading/forex-strategy-backtesting','BabyPips',false where not exists (select 1 from public.lessons x where x.title='How to Test Your Forex Strategy Before You Risk Real Money' and coalesce(x.url,'')='https://www.babypips.com/trading/forex-strategy-backtesting');
 insert into public.lessons (title,level,category,reading_minutes,body,cover_url,glossary_term,published_at,sections,sort_order,url,source_name,curated) select 'Big Swings Cluster: A Range Check Before Your Next Trade','expert','Article',null,'Big market swings tend to arrive in bunches. Learn what volatility clustering is, what the VIX said this week, and one journal question for jumpy markets.','https://bpcdn.co/images/2026/11/26004726/thumb-big-swings-cluster.png',null,'2026-11-26T06:05:00.000Z','[]'::jsonb,100,'https://www.babypips.com/trading/psychology-volatility-clustering','BabyPips',false where not exists (select 1 from public.lessons x where x.title='Big Swings Cluster: A Range Check Before Your Next Trade' and coalesce(x.url,'')='https://www.babypips.com/trading/psychology-volatility-clustering');
 insert into public.lessons (title,level,category,reading_minutes,body,cover_url,glossary_term,published_at,sections,sort_order,url,source_name,curated) select '3 Common Problems of Forex Trading Newbies','consistent','Article',null,'Ever gone through a rough patch in your trading performance and couldn’t seem to figure out what was wrong? Here are three common issues to look at.','https://bpcdn.co/images/2018/06/16134732/Common-Trading-Problems-Newbies.png',null,'2026-11-27T12:49:00.000Z','[]'::jsonb,100,'https://www.babypips.com/trading/psychology-three-common-problems-of-forex-newbies-2026-11-27','BabyPips',false where not exists (select 1 from public.lessons x where x.title='3 Common Problems of Forex Trading Newbies' and coalesce(x.url,'')='https://www.babypips.com/trading/psychology-three-common-problems-of-forex-newbies-2026-11-27');
-
--- collect_candidates as it runs in production: it also collects candidates for assets quoted by the 'gate' provider.
-CREATE OR REPLACE FUNCTION public.collect_candidates()
- RETURNS integer
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
-declare
-  a record; tf timeframe; newest timestamptz; opens timestamptz[];
-  h numeric[]; l numeric[]; c numeric[]; v numeric[]; found rule_signal; rule_name text; made int := 0; src uuid; dp int;
-begin
-  select id into src from sources where name = 'Doon rules' limit 1;
-  for a in select id, price_decimals from assets where is_active and not is_stale and quote_provider in ('binance', 'twelvedata') loop
-    foreach tf in array array['1h', '4h', '1d']::timeframe[] loop
-      select max(open_time) into newest from candles where asset_id = a.id and timeframe = tf and is_final;
-      continue when newest is null or exists (select 1 from rule_runs r where r.asset_id = a.id and r.timeframe = tf and r.candle_open_time = newest);
-      select array_agg(x.open_time order by x.open_time), array_agg(x.high order by x.open_time), array_agg(x.low order by x.open_time),
-             array_agg(x.close order by x.open_time), array_agg(x.volume order by x.open_time)
-      into opens, h, l, c, v
-      from (select open_time, high, low, close, volume from candles where asset_id = a.id and timeframe = tf and is_final order by open_time desc limit 250) x;
-      dp := a.price_decimals + 2;
-      foreach rule_name in array array['ema_cross', 'breakout'] loop
-        found := case rule_name when 'ema_cross' then rule_ema_cross(h, l, c, timeframe_label(tf)) else rule_breakout(h, l, c, timeframe_label(tf)) end;
-        continue when found.direction is null;
-        continue when not passes_confirmation(rule_name, found.direction, h, l, c, v);
-        insert into signal_candidates (source_id, asset_id, direction, entry_price, stop_loss, tp1, tp2, tp3, timeframe, source_ref, rule,
-                                       candle_open_time, atr, rationale, rationale_beginner, ai_status)
-        values (src, a.id, found.direction, round(found.entry, dp), round(found.stop, dp), round(found.tp1, dp), round(found.tp2, dp), round(found.tp3, dp),
-                tf, rule_name || ' ' || newest, rule_name, newest, found.atr, found.rationale, found.rationale_beginner, 'pending')
-        on conflict do nothing;
-        made := made + 1;
-      end loop;
-      insert into rule_runs (asset_id, timeframe, candle_open_time) values (a.id, tf, newest) on conflict do nothing;
-    end loop;
-  end loop;
-  delete from rule_runs where ran_at < now() - interval '7 days';
-  return made;
-end $function$;
-
--- Nightly trim of old candles.
-select cron.schedule('trim-old-candles','15 3 * * *',$job$SELECT public.trim_old_candles()$job$);

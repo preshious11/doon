@@ -32,13 +32,20 @@ function env(name) {
     for (const part of parts) {
       const [title, ...rest] = part.split('\n');
       await client.query('begin');
+      const skipped = [];
+      const onNotice = (n) => {
+        if (String(n.message).startsWith('SKIPPED')) skipped.push(n.message);
+      };
+      client.on('notice', onNotice);
       try {
         await client.query(rest.join('\n'));
         console.log(`  ok    ${file}: ${title.trim()}`);
+        skipped.forEach((m) => console.log(`  skip  ${file}: ${m}`));
       } catch (e) {
         failed += 1;
         console.log(`  FAIL  ${file}: ${title.trim()}\n        ${e.message}`);
       }
+      client.off('notice', onNotice);
       await client.query('rollback');
     }
   }
