@@ -1,3 +1,4 @@
+import { visibleCloseText } from '@/lib/close-text';
 import { contentMarkets, includesContent, includesMarket } from './market-scope';
 import { liveQuote } from './live';
 import { logoPlates } from './logo-plates';
@@ -395,7 +396,7 @@ export function getClosedSignals(scoped = true): ClosedSignal[] {
         levelValues: { entry: f(row.entry_price), sl: f(row.stop_loss), tp1: f(row.tp1), tp2: f(row.tp2), tp3: f(row.tp3) },
         numbers: { entry: row.entry_price, sl: row.stop_loss, tp1: row.tp1, tp2: row.tp2, tp3: row.tp3 },
         reason: row.reason ?? undefined,
-        closeText: row.close_text || undefined,
+        closeText: visibleCloseText(row.close_text, row.close_text_status),
         closedAt: row.closed_at,
         movePct: row.result_pct == null ? undefined : `${row.result_pct > 0 ? '+' : row.result_pct < 0 ? '−' : ''}${Math.abs(row.result_pct).toFixed(2)}%`,
       };

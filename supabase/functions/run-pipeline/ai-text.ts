@@ -163,15 +163,23 @@ export async function generateCloseTexts(db: Db, key: string) {
       if (answer.problem) stats.problems.push(answer.problem);
       continue;
     }
-    const checked = checkGeneratedText(answer.text, facts);
+    const checked = checkGeneratedText(answer.text, facts, 'close');
     if (!checked.ok) {
       stats.rejected += 1;
       stats.problems.push(`rejected: ${checked.reason}`);
-      // Store an empty marker so a rejected text is not asked for again on every run; the app falls back to its plain sentence.
-      await db.from('signals').update({ close_text: '', close_text_version: prompt.version }).eq('id', row.id);
+      // An empty close_text marks it as rejected so it is not asked for again on every run; the app shows its plain sentence.
+      // The rejected draft and the reason are kept for the reviewer.
+      await db
+        .from('signals')
+        .update({ close_text: '', close_text_version: prompt.version, close_text_draft: answer.text, close_text_note: checked.reason, close_text_facts: facts })
+        .eq('id', row.id);
       continue;
     }
-    await db.from('signals').update({ close_text: checked.text, close_text_version: prompt.version }).eq('id', row.id);
+    // Written as a draft: it is not shown in the app until a person approves it.
+    await db
+      .from('signals')
+      .update({ close_text: checked.text, close_text_version: prompt.version, close_text_draft: null, close_text_note: null, close_text_facts: facts })
+      .eq('id', row.id);
     stats.written += 1;
   }
   return stats;

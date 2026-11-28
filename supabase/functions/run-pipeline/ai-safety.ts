@@ -1,6 +1,8 @@
 // Checks run on every generated text before it is saved. No Deno or network code here, so it can be tested on its own.
 // A text that fails any check is thrown away and the plain rule text is used instead.
 
+import { closeTextProblem } from './ai-close-checks.ts';
+
 export const BANNED_PHRASES = [
   "it's important to note",
   'in conclusion',
@@ -81,6 +83,10 @@ export function checkGeneratedText(raw: string, facts: unknown, kind: 'candidate
   const banned = BANNED_PHRASES.find((phrase) => lower.includes(phrase));
   if (banned) return { ok: false, reason: `banned phrase: ${banned}` };
   if (kind === 'candidate' && OUTCOME_WORDS.test(text)) return { ok: false, reason: 'describes a result for a signal that has not traded' };
+  if (kind === 'close') {
+    const closeProblem = closeTextProblem(text, facts);
+    if (closeProblem) return { ok: false, reason: closeProblem };
+  }
   const numbers = numbersAllowed(text, facts);
   if (!numbers.ok) return { ok: false, reason: `number not in the facts: ${numbers.unknown.join(', ')}` };
   return { ok: true, text };

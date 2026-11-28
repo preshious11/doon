@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('./helpers.cjs');
-const { numbersIn, numbersAllowed, checkGeneratedText } = load('supabase/functions/run-pipeline/ai-safety.ts');
+const { numbersIn, numbersAllowed, checkGeneratedText } = load('supabase/functions/run-pipeline/ai-safety.ts', { './ai-close-checks.ts': load('supabase/functions/run-pipeline/ai-close-checks.ts') });
 
 const facts = {
   asset: 'ADA/USDT',

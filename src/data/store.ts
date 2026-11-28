@@ -44,6 +44,7 @@ export type SignalRow = {
   reason_beginner: string | null;
   /** Written once when the signal closed (empty when it could not be written safely). */
   close_text?: string | null;
+  close_text_status?: string | null;
   published_at: string;
   closed_at: string | null;
   result_r: number | null;
