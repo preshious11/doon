@@ -10,7 +10,7 @@ import { createStyles, useColors } from '@/theme/theme-context';
 export function SignalDetailLevels({ detail }: { detail: SignalDetail }) {
   const styles = useStyles();
   const colors = useColors();
-  const fill = detail.progressTone === 'positive' ? colors.positive : colors.negative;
+  const fill = detail.progressTone === 'positive' ? colors.positive : detail.progressTone === 'negative' ? colors.negative : colors.textTertiary;
 
   return (
     <View style={styles.card}>

@@ -4,6 +4,7 @@ import { logoPlates } from './logo-plates';
 import { logos } from './logos';
 import { prefs } from './prefs';
 import { store, type AssetRow, type SignalRow } from './store';
+import { tradeResult } from './trade-result';
 import type {
   ClosedSignal,
   CoinLeg,
@@ -129,15 +130,6 @@ function signalStatusLabel(status: SignalRow['status']): string {
   return 'Active';
 }
 
-export function sinceEntryOf(row: SignalRow, price: number): { label: string; direction: Direction } | null {
-  if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(row.entry_price) || row.entry_price <= 0) return null;
-  const pct = ((row.direction === 'buy' ? price - row.entry_price : row.entry_price - price) / row.entry_price) * 100;
-  return {
-    label: `${pct >= 0 ? '+' : '−'}${Math.abs(pct).toFixed(2)}% since entry`,
-    direction: pct >= 0 ? 'up' : 'down',
-  };
-}
-
 function quote(asset: AssetRow): MarketQuote {
   const change = changeOf(asset);
   return {
@@ -161,13 +153,18 @@ export function getTopMarkets(markets?: readonly MarketKind[]): MarketQuote[] {
 
 const OPEN: SignalRow['status'][] = ['active', 'tp1_hit', 'tp2_hit'];
 
+let marksCache: { source: unknown; map: Map<string, number> } | null = null;
+function marksById(): Map<string, number> {
+  const source = store.get().marks;
+  if (marksCache?.source !== source) marksCache = { source, map: new Map(source.map((mark) => [mark.signal_id, Number(mark.price)])) };
+  return marksCache.map;
+}
+
 function toSignal(row: SignalRow): Signal | null {
   const asset = assetById(row.asset_id);
   if (!asset) return null;
   const isCrypto = asset.asset_class === 'crypto';
   const price = quoteOf(asset).price;
-  const change = changeOf(asset);
-  const since = sinceEntryOf(row, price);
   const fmt = (value: number | null) => (value === null ? '-' : formatPrice(asset, value));
   const reached = row.status === 'tp2_hit' ? 2 : row.status === 'tp1_hit' ? 1 : 0;
   const levels: SignalLevel[] = [
@@ -178,8 +175,9 @@ function toSignal(row: SignalRow): Signal | null {
     { label: 'TP 3', value: fmt(row.tp3), upcoming: true },
   ];
   const target = reached === 0 ? row.tp1 : reached === 1 ? (row.tp2 ?? row.tp1) : (row.tp3 ?? row.tp1);
-  const span = target - row.entry_price;
-  const done = span === 0 ? 0 : (price - row.entry_price) / span;
+  // The trade's result is measured on the last final candle of the signal's own timeframe, the same for buys and sells.
+  const mark = marksById().get(row.id);
+  const result = tradeResult({ side: row.direction, entry: row.entry_price, stop: row.stop_loss, target, current: mark ?? (price > 0 ? price : null) });
   return {
     id: row.id,
     pair: asset.symbol,
@@ -189,14 +187,15 @@ function toSignal(row: SignalRow): Signal | null {
     postedAgo: ago(row.published_at),
     isCrypto,
     price: formatPrice(asset, price),
-    changeLabel: price > 0 ? change.label : undefined,
-    direction: change.direction,
     statusLabel: signalStatusLabel(row.status),
-    sinceEntryLabel: since?.label,
+    sinceEntryLabel: result ? `${result.label} since entry` : undefined,
+    resultTone: result?.tone,
+    resultPct: result?.pct,
     proxyNote: asset.kind === 'proxy' && asset.proxy_of ? `ETF proxy for ${asset.proxy_of}` : undefined,
     levels,
-    progressPct: Math.max(0, Math.min(100, Math.round(done * 100))),
-    progressTarget: `TP ${reached + 1}`,
+    progressPct: result?.progressPct ?? 0,
+    progressTone: result?.progressTone ?? 'neutral',
+    progressTarget: result?.progressToward === 'stop' ? 'the stop' : `TP ${reached + 1}`,
     timeframe: timeframeOf(row),
     numbers: { entry: row.entry_price, sl: row.stop_loss, tp1: row.tp1, tp2: row.tp2, tp3: row.tp3 },
     reason: row.reason ?? undefined,

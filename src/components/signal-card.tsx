@@ -16,9 +16,10 @@ export function SignalCard({ signal }: { signal: Signal }) {
   const sideWord = signal.side === 'buy' ? 'Buy' : 'Sell';
   const sideDirection = signal.side === 'buy' ? 'up' : 'down';
   const sideColor = signal.side === 'buy' ? 'positive' : 'negative';
-  const changeColor = signal.direction === 'up' ? 'positive' : 'negative';
+  const resultColor = signal.resultTone === 'positive' ? 'positive' : signal.resultTone === 'negative' ? 'negative' : 'textTertiary';
+  const barColor = signal.progressTone === 'positive' ? colors.positive : signal.progressTone === 'negative' ? colors.negative : colors.textTertiary;
   const topRight = signal.price ?? '\u2014';
-  const subRight = [signal.changeLabel, signal.asOf ? `as of ${signal.asOf}` : null].filter(Boolean).join(' \u00b7 ');
+  const subRight = [signal.sinceEntryLabel, signal.asOf ? `as of ${signal.asOf}` : null].filter(Boolean).join(' \u00b7 ');
 
   return (
     <PressableFeedback
@@ -49,7 +50,7 @@ export function SignalCard({ signal }: { signal: Signal }) {
           <AppText variant="bodyBold" color="textPrimary" tabular>
             {topRight}
           </AppText>
-          <AppText variant="footnoteMedium" color={signal.isCrypto ? changeColor : 'textTertiary'} tabular>
+          <AppText variant="footnoteMedium" color={resultColor} tabular>
             {subRight}
           </AppText>
         </View>
@@ -71,7 +72,7 @@ export function SignalCard({ signal }: { signal: Signal }) {
           <View
             style={[
               styles.fill,
-              { width: `${signal.progressPct}%`, backgroundColor: signal.side === 'buy' ? colors.positive : colors.negative },
+              { width: `${signal.progressPct}%`, backgroundColor: barColor },
             ]}
           />
         </View>

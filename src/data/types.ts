@@ -1,3 +1,5 @@
+import type { ResultTone } from './trade-result';
+
 export type Direction = 'up' | 'down';
 
 export type MarketKind = 'crypto' | 'forex' | 'commodities' | 'stocks' | 'indices';
@@ -11,6 +13,8 @@ export type MarketQuote = {
   direction?: Direction;
   signalStatus?: string;
   sinceEntryLabel?: string;
+  /** Colour of sinceEntryLabel: the result of the trade, never the price direction. */
+  resultTone?: ResultTone;
   asOf?: string;
 };
 
@@ -35,13 +39,15 @@ export type Signal = {
   postedAgo: string;
   isCrypto?: boolean;
   price?: string;
-  changeLabel?: string;
-  direction: Direction;
   statusLabel?: string;
+  /** Result of the trade since entry, for example "+1.24% since entry". Built from tradeResult(). */
   sinceEntryLabel?: string;
+  resultTone?: ResultTone;
+  resultPct?: number;
   proxyNote?: string;
   levels: SignalLevel[];
   progressPct: number;
+  progressTone: ResultTone;
   progressTarget: string;
   timeframe?: string;
   numbers?: LevelNumbers;
@@ -72,6 +78,7 @@ export type WatchlistItem = {
   direction?: Direction;
   signalStatus?: string;
   sinceEntryLabel?: string;
+  resultTone?: ResultTone;
   asOf?: string;
 };
 

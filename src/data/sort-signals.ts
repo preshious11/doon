@@ -33,9 +33,10 @@ export function sortSignals(signals: Signal[], order: SignalsSort): Signal[] {
     case 'oldest':
       return copy.sort((a, b) => minutesAgo(b.postedAgo) - minutesAgo(a.postedAgo));
     case 'closest':
-      return copy.sort((a, b) => b.progressPct - a.progressPct);
+      // Only trades in profit are ranked by how close they are to the target; the rest follow.
+      return copy.sort((a, b) => (b.progressTone === 'positive' ? b.progressPct : -1) - (a.progressTone === 'positive' ? a.progressPct : -1));
     case 'biggest':
-      return copy.sort((a, b) => percentMove(b.changeLabel ?? b.sinceEntryLabel ?? '0') - percentMove(a.changeLabel ?? a.sinceEntryLabel ?? '0'));
+      return copy.sort((a, b) => Math.abs(b.resultPct ?? 0) - Math.abs(a.resultPct ?? 0));
     default:
       return copy.sort((a, b) => minutesAgo(a.postedAgo) - minutesAgo(b.postedAgo));
   }

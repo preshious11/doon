@@ -5,6 +5,8 @@ export type RelatedSignal = {
   timeframe: string;
   price: string;
   changeLabel: string;
+  /** Colour of changeLabel: the trade result, never the price direction. */
+  changeTone: 'positive' | 'negative' | 'neutral';
 };
 
 export type NewsArticleBody = {

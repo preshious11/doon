@@ -36,15 +36,17 @@ type RowProps = {
   price?: string;
   changeLabel?: string;
   direction?: Direction;
+  /** For a signal row: the trade result. When set it replaces the price arrow and colour. */
+  resultTone?: 'positive' | 'negative' | 'neutral';
   onPress: () => void;
 };
 
-function ResultRow({ icon, title, subtitle, price, changeLabel, direction, onPress }: RowProps) {
+function ResultRow({ icon, title, subtitle, price, changeLabel, direction, resultTone, onPress }: RowProps) {
   const styles = useStyles();
   return (
     <PressableFeedback
       accessibilityRole="button"
-      accessibilityLabel={`${title}, ${subtitle}${price ? `. ${price}, ${direction === 'up' ? 'up' : 'down'} ${changeLabel}` : ''}`}
+      accessibilityLabel={`${title}, ${subtitle}${price ? `. ${price}, ${resultTone ? '' : direction === 'up' ? 'up ' : 'down '}${changeLabel}` : ''}`}
       onPress={onPress}
       style={styles.row}>
       <View style={styles.left}>
@@ -64,8 +66,12 @@ function ResultRow({ icon, title, subtitle, price, changeLabel, direction, onPre
             {price}
           </AppText>
           {changeLabel ? (
-            <AppText variant="footnoteMedium" color={direction === 'up' ? 'positive' : 'negative'} tabular>
-              {direction === 'up' ? '▲' : '▼'} {changeLabel}
+            <AppText
+              variant="footnoteMedium"
+              color={resultTone ? (resultTone === 'positive' ? 'positive' : resultTone === 'negative' ? 'negative' : 'textTertiary') : direction === 'up' ? 'positive' : 'negative'}
+              tabular>
+              {resultTone ? '' : direction === 'up' ? '▲ ' : '▼ '}
+              {changeLabel}
             </AppText>
           ) : null}
         </View>
@@ -103,8 +109,8 @@ export function SearchResults({ results }: { results: Results }) {
               title={signal.pair}
               subtitle={`${signal.side === 'buy' ? 'Buy' : 'Sell'} · ${signal.progressPct}% to ${signal.progressTarget}`}
               price={signal.isCrypto ? signal.price : (signal.sinceEntryLabel ?? signal.statusLabel)}
-              changeLabel={signal.isCrypto ? signal.changeLabel : (signal.asOf ? `as of ${signal.asOf}` : undefined)}
-              direction={signal.direction}
+              changeLabel={signal.isCrypto ? signal.sinceEntryLabel : (signal.asOf ? `as of ${signal.asOf}` : undefined)}
+              resultTone={signal.resultTone ?? 'neutral'}
               onPress={() => router.push({ pathname: '/signal/[id]', params: { id: signal.id } })}
             />
           ))}

@@ -54,7 +54,8 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "logos": "python build_logos.py",
-    "test:db": "node supabase/tests/run.js"
+    "test:db": "node supabase/tests/run.js",
+    "test": "node --test tests/*.test.cjs"
   },
   "private": true
 }

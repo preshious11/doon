@@ -24,7 +24,8 @@ export function getNewsArticle(id: string): { item: NewsItem; body: NewsArticleB
             side: signal.side,
             timeframe: signal.timeframe ?? '1H',
             price: signal.isCrypto ? (signal.price ?? '—') : (signal.sinceEntryLabel ?? signal.statusLabel ?? 'Active'),
-            changeLabel: signal.isCrypto ? (signal.changeLabel ?? '') : (signal.asOf ? `as of ${signal.asOf}` : (signal.statusLabel ?? 'Active')),
+            changeLabel: signal.sinceEntryLabel ?? (signal.asOf ? `as of ${signal.asOf}` : (signal.statusLabel ?? 'Active')),
+            changeTone: signal.resultTone ?? 'neutral',
           }
         : undefined,
     },

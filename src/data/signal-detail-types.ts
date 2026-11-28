@@ -36,7 +36,7 @@ export type SignalDetail = {
   levels: SignalDetailLevel[];
   progressPct: number;
   progressLabel: string;
-  progressTone: 'positive' | 'negative';
+  progressTone: 'positive' | 'negative' | 'neutral';
   summaryLabel: string;
   summaryValue: string;
   rationaleChip: string;

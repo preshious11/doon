@@ -10,8 +10,9 @@ import { badgeSize, iconSize, radius, spacing, type ColorRole } from '@/theme';
 import { createStyles, useColors } from '@/theme/theme-context';
 
 const kinds: Record<NotificationKind, { icon: number; tint: ColorRole; glyph: ColorRole }> = {
-  buy_signal: { icon: require('@/assets/icons/trend-up.svg'), tint: 'positiveTint', glyph: 'positive' },
-  sell_signal: { icon: require('@/assets/icons/sort-worst-result.svg'), tint: 'negativeTint', glyph: 'negative' },
+  // A new setup is not a result yet, so it is neutral. Only target and stop rows carry profit or loss colour.
+  buy_signal: { icon: require('@/assets/icons/trend-up.svg'), tint: 'surfaceAlt', glyph: 'textSecondary' },
+  sell_signal: { icon: require('@/assets/icons/sort-worst-result.svg'), tint: 'surfaceAlt', glyph: 'textSecondary' },
   target: { icon: require('@/assets/icons/target.svg'), tint: 'positiveTint', glyph: 'positive' },
   stopped: { icon: require('@/assets/icons/notification-stop.svg'), tint: 'negativeTint', glyph: 'negative' },
   expired: { icon: require('@/assets/icons/clock.svg'), tint: 'warningTint', glyph: 'warning' },

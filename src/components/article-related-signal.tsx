@@ -30,7 +30,7 @@ export function ArticleRelatedSignal({ signal }: { signal: RelatedSignal }) {
           <AppText variant="bodyBold" tabular>
             {signal.price}
           </AppText>
-          <AppText variant="footnoteMedium" color={signal.changeLabel.startsWith('-') ? 'negative' : 'positive'} tabular>
+          <AppText variant="footnoteMedium" color={signal.changeTone === 'positive' ? 'positive' : signal.changeTone === 'negative' ? 'negative' : 'textTertiary'} tabular>
             {signal.changeLabel}
           </AppText>
         </View>

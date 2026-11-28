@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { DirectionArrow } from '@/components/direction-badge';
 import { PressableFeedback } from '@/components/pressable-feedback';
+import { resultColor } from '@/components/result-color';
 import type { MarketQuote } from '@/data/types';
 import { useLayout } from '@/hooks/use-layout';
 import { maxDenseFontScale, radius, spacing, iconSize } from '@/theme';
@@ -47,7 +48,7 @@ export function MarketTile({ quote }: { quote: MarketQuote }) {
         </>
       ) : quote.signalStatus ? (
         <>
-          <AppText variant="footnoteBold" color={color} numberOfLines={1} maxFontSizeMultiplier={maxDenseFontScale}>
+          <AppText variant="footnoteBold" color={quote.sinceEntryLabel ? resultColor(quote.resultTone) : 'textTertiary'} numberOfLines={1} maxFontSizeMultiplier={maxDenseFontScale}>
             {quote.sinceEntryLabel ?? quote.signalStatus}
           </AppText>
           <AppText variant="caption" color="textTertiary" numberOfLines={1} maxFontSizeMultiplier={maxDenseFontScale}>

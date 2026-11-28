@@ -90,8 +90,8 @@ function activeDetail(signal: Signal): SignalDetail {
     (ev) => ev.signal_id === signal.id && ev.kind === 'tp1_hit' && !signal.isSample,
   );
   const headline = signal.price ?? '\u2014';
-  const subline = [signal.changeLabel, signal.asOf ? `as of ${signal.asOf}` : null].filter(Boolean).join(' \u00b7 ');
-  const sublineTone: SignalDetailTone = subline.startsWith('-') ? 'negative' : 'positive';
+  const subline = [signal.sinceEntryLabel, signal.asOf ? `as of ${signal.asOf}` : null].filter(Boolean).join(' \u00b7 ');
+  const sublineTone: SignalDetailTone = signal.resultTone === 'positive' ? 'positive' : signal.resultTone === 'negative' ? 'negative' : 'muted';
   return {
     id: signal.id,
     status: 'active',
@@ -108,8 +108,8 @@ function activeDetail(signal: Signal): SignalDetail {
     chart: signal.numbers ? { symbol: signal.pair, numbers: signal.numbers, formatLabels: labelsOf(values, signal.price) } : undefined,
     levels: levelRows(values, activeTones),
     progressPct: signal.progressPct,
-    progressLabel: `${signal.progressPct}% to ${signal.progressTarget.replace(' ', '')}${signal.asOf ? ` · as of ${signal.asOf}` : ''}`,
-    progressTone: 'positive',
+    progressLabel: `${signal.progressPct}% to ${signal.progressTarget === 'the stop' ? 'the stop' : signal.progressTarget.replace(' ', '')}${signal.asOf ? ` · as of ${signal.asOf}` : ''}`,
+    progressTone: signal.progressTone,
     summaryLabel: 'Risk to reward',
     summaryValue: riskReward(values),
     rationaleChip: rationaleChip(),

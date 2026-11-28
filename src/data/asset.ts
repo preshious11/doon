@@ -23,6 +23,7 @@ export type AssetDetail = {
   direction?: Direction;
   signalStatus?: string;
   sinceEntryLabel?: string;
+  resultTone?: 'positive' | 'negative' | 'neutral';
   timeframes: readonly string[];
   signals: Signal[];
   news: NewsItem[];
@@ -64,6 +65,7 @@ export function getAssetDetail(symbol: string): AssetDetail | null {
     direction: asset.direction,
     signalStatus: !isCrypto && active ? `${active.side === 'buy' ? 'Buy' : 'Sell'} · ${active.statusLabel ?? 'Active'}` : undefined,
     sinceEntryLabel: !isCrypto ? active?.sinceEntryLabel : undefined,
+    resultTone: !isCrypto ? active?.resultTone : undefined,
     timeframes: TIMEFRAMES,
     signals,
     news: newsForAsset(row.id),
@@ -91,6 +93,7 @@ export function getWatchlistItems(symbols: readonly string[], markets?: readonly
       direction: asset.direction,
       signalStatus: !isCrypto && active ? `${active.side === 'buy' ? 'Buy' : 'Sell'} · ${active.statusLabel ?? 'Active'}` : undefined,
       sinceEntryLabel: !isCrypto ? active?.sinceEntryLabel : undefined,
+      resultTone: !isCrypto ? active?.resultTone : undefined,
       asOf: !isCrypto ? active?.asOf : undefined,
     });
   });

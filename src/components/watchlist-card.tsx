@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { PairIcon } from '@/components/pair-icon';
 import { PressableFeedback } from '@/components/pressable-feedback';
+import { resultColor } from '@/components/result-color';
 import type { MarketKind, WatchlistItem } from '@/data/types';
 import { radius, spacing } from '@/theme';
 import { createStyles } from '@/theme/theme-context';
@@ -50,7 +51,7 @@ export function WatchlistCard({ items }: { items: WatchlistItem[] }) {
                 </View>
               ) : item.signalStatus ? (
                 <View style={styles.right}>
-                  <AppText variant="footnoteBold" color={item.direction === 'up' ? 'positive' : 'negative'} tabular>
+                  <AppText variant="footnoteBold" color={item.sinceEntryLabel ? resultColor(item.resultTone) : 'textTertiary'} tabular>
                     {item.sinceEntryLabel ?? item.signalStatus}
                   </AppText>
                   <AppText variant="caption" color="textTertiary">

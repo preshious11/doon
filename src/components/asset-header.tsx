@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { resultColor } from '@/components/result-color';
 import { PairIcon } from '@/components/pair-icon';
 import type { AssetDetail } from '@/data/asset';
 import { iconSize, radius, spacing } from '@/theme';
@@ -43,7 +44,7 @@ export function AssetHeader({ asset }: { asset: AssetDetail }) {
         </View>
       ) : asset.signalStatus ? (
         <View style={styles.priceRow}>
-          <AppText variant="title3Bold" color={changeColor} tabular>
+          <AppText variant="title3Bold" color={asset.sinceEntryLabel ? resultColor(asset.resultTone) : 'textTertiary'} tabular>
             {asset.sinceEntryLabel ?? asset.signalStatus}
           </AppText>
           <AppText variant="footnote" color="textSecondary">
