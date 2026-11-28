@@ -115,3 +115,40 @@ begin
   assert (select passed + failed = total from signal_gate_reports where scope = 'all_time' order by created_at desc limit 1), 'pass plus fail equals total';
   assert not has_table_privilege('authenticated', 'signal_gate_reports', 'select'), 'signed-in users must not read the gate reports';
 end $$;
+
+-- test: candidates approved but not yet published count towards the daily limit and block a second signal on the same asset
+do $$
+declare a1 uuid; a2 uuid; t timestamptz := date_trunc('hour', now()) - interval '1 hour'; c_ok uuid; c_wait uuid; c_same uuid; today_n int; why text;
+begin
+  select id into a1 from assets where symbol = 'DOGE/USDT';
+  select id into a2 from assets where symbol = 'ADA/USDT';
+  update assets set is_stale = false where id in (a1, a2);
+  update signals set status = 'cancelled', closed_at = now(), published_at = now() - interval '3 days' where not is_sample and status in ('active', 'tp1_hit', 'tp2_hit');
+  delete from signal_candidates where asset_id in (a1, a2);
+  delete from candles where asset_id in (a1, a2) and timeframe = '1h';
+  perform upsert_candles(a1, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char(t at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
+  perform upsert_candles(a2, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char(t at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
+  select count(*) into today_n from signals s join assets a on a.id = s.asset_id
+  where a.asset_class = 'crypto' and not s.is_sample and s.published_at >= date_trunc('day', now() at time zone 'UTC') at time zone 'UTC';
+  update vetting_settings set value = (today_n + 1)::text where key = 'max_published_per_class_day' and asset_class = 'crypto';
+  update vetting_settings set value = '999' where key in ('max_published_per_class_hour', 'max_active_per_class_dir', 'max_active_signals');
+
+  -- one candidate is approved but waiting to be published
+  insert into signal_candidates (asset_id, direction, entry_price, stop_loss, tp1, tp2, tp3, timeframe, rule, candle_open_time, atr, source_ref, status)
+  values (a1, 'buy', 100, 97, 103, 106, 109, '1h', 'ema_cross', t, 2, 'q1', 'accepted') returning id into c_ok;
+  -- another asset in the same market: one slot is left in the day, but the waiting candidate has taken it
+  insert into signal_candidates (asset_id, direction, entry_price, stop_loss, tp1, tp2, tp3, timeframe, rule, candle_open_time, atr, source_ref)
+  values (a2, 'buy', 100, 97, 103, 106, 109, '1h', 'ema_cross', t, 2, 'q2') returning id into c_wait;
+  why := vet_candidate(c_wait);
+  assert why like 'daily limit of new crypto signals reached%', 'a queued candidate must use up the daily limit: ' || coalesce(why, 'passed');
+  -- a second candidate on the asset that is already waiting to publish is blocked
+  insert into signal_candidates (asset_id, direction, entry_price, stop_loss, tp1, tp2, tp3, timeframe, rule, candle_open_time, atr, source_ref)
+  values (a1, 'buy', 100, 97, 103, 106, 109, '4h', 'breakout', t, 2, 'q3') returning id into c_same;
+  why := vet_candidate(c_same);
+  assert why like 'this asset already has a signal about to be published%', 'same asset is blocked: ' || coalesce(why, 'passed');
+  -- with room left in the day and nothing queued, the candidate passes
+  update vetting_settings set value = '999' where key = 'max_published_per_class_day' and asset_class = 'crypto';
+  update signal_candidates set status = 'rejected', rejection_reason = 'test' where id = c_ok;
+  why := vet_candidate(c_wait);
+  assert why is null, 'passes when nothing is queued and there is room: ' || coalesce(why, '');
+end $$;
