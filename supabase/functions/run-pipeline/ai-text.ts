@@ -156,18 +156,20 @@ export async function generateExplanations(db: Db, key: string) {
     .from('signal_candidates')
     .select('id, rule, ai_facts, ai_failures, ai_attempts, ai_until, created_at, signals!inner(published_at, status)')
     .eq('ai_status', 'pending')
-    .gt('ai_attempts', 0)
     .lte('ai_next_at', now.toISOString())
     .in('signals.status', ['active', 'tp1_hit', 'tp2_hit'])
     .limit(20);
-  const budget = budgetFor((fresh ?? []).length, (due ?? []).length);
+  // A candidate is tried once per run, as new or as a retry, never both.
+  const freshIds = new Set((fresh ?? []).map((r: { id: string }) => r.id));
+  const dueRows = (due ?? []).filter((r: { id: string }) => !freshIds.has(r.id));
+  const budget = budgetFor((fresh ?? []).length, dueRows.length);
 
   for (const row of newestFirst((fresh ?? []) as (Candidate & { published_at?: string })[]).slice(0, budget.fresh)) {
     if (stats.fresh.rate_limited) break;
     stats.fresh.tried += 1;
     await attemptExplanation(db, key, prompt, row, new Date(row.created_at), stats.fresh);
   }
-  const retries = ((due ?? []) as (Candidate & { signals: { published_at: string } | { published_at: string }[] })[]).map((r) => ({
+  const retries = (dueRows as (Candidate & { signals: { published_at: string } | { published_at: string }[] })[]).map((r) => ({
     ...r,
     published_at: Array.isArray(r.signals) ? r.signals[0]?.published_at : r.signals?.published_at,
   }));
