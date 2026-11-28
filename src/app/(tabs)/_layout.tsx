@@ -4,6 +4,7 @@ import { useRef, type ComponentRef } from 'react';
 import { View } from 'react-native';
 
 import { FloatingTabBar } from '@/components/floating-tab-bar';
+import { HideOnScrollProvider } from '@/hooks/hide-on-scroll';
 import { createStyles, useColors } from '@/theme/theme-context';
 
 export default function TabsLayout() {
@@ -12,7 +13,8 @@ export default function TabsLayout() {
   const blurTarget = useRef<ComponentRef<typeof View>>(null);
 
   return (
-    <View style={styles.root}>
+    <HideOnScrollProvider>
+      <View style={styles.root}>
       <BlurTargetView ref={blurTarget} style={styles.root}>
         <Tabs
           tabBar={() => null}
@@ -26,6 +28,7 @@ export default function TabsLayout() {
       </BlurTargetView>
       <FloatingTabBar blurTarget={blurTarget} />
     </View>
+    </HideOnScrollProvider>
   );
 }
 

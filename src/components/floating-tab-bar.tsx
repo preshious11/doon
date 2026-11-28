@@ -1,12 +1,15 @@
 import { router, usePathname } from 'expo-router';
-import type { ComponentRef, RefObject } from 'react';
+import { useEffect, useState, type ComponentRef, type RefObject } from 'react';
 import { View } from 'react-native';
+import Animated, { useAnimatedReaction, useAnimatedStyle } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { GlassSurface } from '@/components/glass-surface';
 import { Icon } from '@/components/icon';
 import { PressableFeedback } from '@/components/pressable-feedback';
+import { resetTabBar, setTabBarTravel, useTabBarOffset } from '@/hooks/hide-on-scroll';
 import { useLayout } from '@/hooks/use-layout';
 import { iconSize, layout, maxDenseFontScale, radius, spacing, tabBar } from '@/theme';
 import { createStyles } from '@/theme/theme-context';
@@ -30,11 +33,38 @@ export function FloatingTabBar({ blurTarget }: FloatingTabBarProps) {
   const pathname = usePathname();
   const { padding } = useLayout();
   const searchFocused = pathname === '/search';
+  const offset = useTabBarOffset();
+  const { translateY, max } = offset;
+  const [hidden, setHidden] = useState(false);
+  const travel = tabBar.height + tabBar.bottomGap + insets.bottom;
+
+  useEffect(() => {
+    setTabBarTravel(offset, travel);
+  }, [offset, travel]);
+
+  // Switching tabs always brings the bar back.
+  useEffect(() => {
+    resetTabBar(offset);
+  }, [offset, pathname]);
+
+  // Only the moment the bar becomes hidden or shown reaches React, never every scroll frame.
+  useAnimatedReaction(
+    () => max.value > 0 && translateY.value >= max.value * 0.9,
+    (isHidden, previous) => {
+      if (isHidden !== previous) scheduleOnRN(setHidden, isHidden);
+    },
+  );
+
+  const slideStyle = useAnimatedStyle(() => ({ transform: [{ translateY: translateY.value }] }));
 
   if (searchFocused) return null;
 
   return (
-    <View pointerEvents="box-none" style={[styles.anchor, { bottom: insets.bottom + tabBar.bottomGap }]}>
+    <Animated.View
+      pointerEvents={hidden ? 'none' : 'box-none'}
+      accessibilityElementsHidden={hidden}
+      importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
+      style={[styles.anchor, { bottom: insets.bottom + tabBar.bottomGap }, slideStyle]}>
       <View
         pointerEvents="box-none"
         style={[styles.row, { maxWidth: layout.contentMaxWidth + padding * 2, paddingHorizontal: padding }]}>
@@ -74,7 +104,7 @@ export function FloatingTabBar({ blurTarget }: FloatingTabBarProps) {
           </PressableFeedback>
         </GlassSurface>
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
