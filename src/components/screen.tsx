@@ -6,10 +6,12 @@ import {
   View,
   type RefreshControlProps,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TAB_BAR_CLEARANCE } from '@/components/floating-tab-bar';
 import { GlowBackground, type GlowVariant } from '@/components/glow-background';
+import { useHideOnScroll } from '@/hooks/hide-on-scroll';
 import { useLayout } from '@/hooks/use-layout';
 import { layout, spacing } from '@/theme';
 import { createStyles } from '@/theme/theme-context';
@@ -37,12 +39,18 @@ export function Screen({
   const insets = useSafeAreaInsets();
   const { padding } = useLayout();
   const sidePadding = padding;
+  const hide = useHideOnScroll();
+  const ScrollComponent = tabBarClearance ? Animated.ScrollView : ScrollView;
 
   const column = { width: '100%', maxWidth: layout.contentMaxWidth + sidePadding * 2, alignSelf: 'center' } as const;
 
   const body = scroll ? (
-    <ScrollView
+    <ScrollComponent
       style={styles.flex}
+      onScroll={tabBarClearance ? hide.onScroll : undefined}
+      onContentSizeChange={tabBarClearance ? hide.onContentSizeChange : undefined}
+      onLayout={tabBarClearance ? hide.onLayout : undefined}
+      scrollEventThrottle={16}
       refreshControl={refreshControl}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
@@ -52,7 +60,7 @@ export function Screen({
         { paddingTop: insets.top + topOffset, paddingHorizontal: sidePadding, paddingBottom: insets.bottom + (tabBarClearance ? TAB_BAR_CLEARANCE : 0) + spacing.xxl },
       ]}>
       {children}
-    </ScrollView>
+    </ScrollComponent>
   ) : (
     <View style={[styles.flex, column, { paddingTop: insets.top + topOffset, paddingHorizontal: sidePadding }]}>
       {children}
