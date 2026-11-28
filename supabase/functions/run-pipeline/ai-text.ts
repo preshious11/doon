@@ -142,7 +142,7 @@ export async function generateExplanations(db: Db, key: string) {
   const now = new Date();
 
   // New signals first.
-  const { data: fresh } = await db
+  const { data: fresh, error: freshError } = await db
     .from('signal_candidates')
     .select('id, rule, ai_facts, ai_failures, ai_attempts, ai_until, created_at')
     .eq('ai_status', 'pending')
@@ -151,17 +151,27 @@ export async function generateExplanations(db: Db, key: string) {
     .gte('created_at', new Date(now.getTime() - 3 * 3_600_000).toISOString())
     .order('created_at', { ascending: false })
     .limit(10);
-  // Retries that are due, for signals still open, newest first.
-  const { data: due } = await db
+  if (freshError) throw new Error(`new candidates query: ${freshError.message}`);
+  // Retries that are due, for signals still open, newest first. Two plain queries: candidates and signals are joined here, because the
+  // two tables have more than one foreign key between them and the API cannot choose one.
+  const { data: dueCandidates, error: dueError } = await db
     .from('signal_candidates')
-    .select('id, rule, ai_facts, ai_failures, ai_attempts, ai_until, created_at, signals!inner(published_at, status)')
+    .select('id, rule, ai_facts, ai_failures, ai_attempts, ai_until, created_at')
     .eq('ai_status', 'pending')
     .lte('ai_next_at', now.toISOString())
-    .in('signals.status', ['active', 'tp1_hit', 'tp2_hit'])
-    .limit(20);
+    .order('ai_next_at', { ascending: true })
+    .limit(60);
+  if (dueError) throw new Error(`retry query: ${dueError.message}`);
+  const dueIds = (dueCandidates ?? []).map((r: { id: string }) => r.id);
+  const { data: openSignals, error: openError } = dueIds.length
+    ? await db.from('signals').select('candidate_id, published_at').in('candidate_id', dueIds).in('status', ['active', 'tp1_hit', 'tp2_hit'])
+    : { data: [], error: null };
+  if (openError) throw new Error(`open signals query: ${openError.message}`);
+  const publishedAt = new Map<string, string>((openSignals ?? []).map((r: { candidate_id: string; published_at: string }) => [r.candidate_id, r.published_at]));
+  const due = (dueCandidates ?? []).filter((r: { id: string }) => publishedAt.has(r.id)).map((r: Candidate) => ({ ...r, published_at: publishedAt.get(r.id) }));
   // A candidate is tried once per run, as new or as a retry, never both.
   const freshIds = new Set((fresh ?? []).map((r: { id: string }) => r.id));
-  const dueRows = (due ?? []).filter((r: { id: string }) => !freshIds.has(r.id));
+  const dueRows = due.filter((r: { id: string }) => !freshIds.has(r.id));
   const budget = budgetFor((fresh ?? []).length, dueRows.length);
 
   for (const row of newestFirst((fresh ?? []) as (Candidate & { published_at?: string })[]).slice(0, budget.fresh)) {
@@ -169,10 +179,7 @@ export async function generateExplanations(db: Db, key: string) {
     stats.fresh.tried += 1;
     await attemptExplanation(db, key, prompt, row, new Date(row.created_at), stats.fresh);
   }
-  const retries = (dueRows as (Candidate & { signals: { published_at: string } | { published_at: string }[] })[]).map((r) => ({
-    ...r,
-    published_at: Array.isArray(r.signals) ? r.signals[0]?.published_at : r.signals?.published_at,
-  }));
+  const retries = dueRows as (Candidate & { published_at: string })[];
   for (const row of newestFirst(retries).slice(0, budget.retry)) {
     if (stats.fresh.rate_limited || stats.retry.rate_limited) break;
     stats.retry.tried += 1;
