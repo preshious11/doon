@@ -42,6 +42,8 @@ export type SignalRow = {
   status: 'active' | 'tp1_hit' | 'tp2_hit' | 'tp3_hit' | 'stopped' | 'expired' | 'cancelled';
   reason: string | null;
   reason_beginner: string | null;
+  /** Written once when the signal closed (empty when it could not be written safely). */
+  close_text?: string | null;
   published_at: string;
   closed_at: string | null;
   result_r: number | null;

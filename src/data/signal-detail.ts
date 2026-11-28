@@ -145,6 +145,7 @@ function timelineFor(signalId: string): { label: string; when: string }[] {
 
 // One plain sentence on how the signal ended. R is the result measured in units of the risk taken (entry to stop).
 function closeSummaryFor(item: ClosedSignal): string {
+  if (item.closeText) return item.closeText;
   const result = item.resultLabel;
   if (item.outcome === 'target') {
     return `${item.outcomeLabel}. The signal closed with a result of ${result}, where 1R is the distance from entry to the stop loss.`;

@@ -129,6 +129,8 @@ export type ClosedSignal = {
   outcome: 'target' | 'stop' | 'expired';
   resultLabel: string;
   outcomeLabel: string;
+  /** The written account of how it closed, from the backend. When absent the app uses its plain sentence. */
+  closeText?: string;
   levelValues: { entry: string; sl: string; tp1: string; tp2: string; tp3: string };
   numbers?: LevelNumbers;
   reason?: string;
