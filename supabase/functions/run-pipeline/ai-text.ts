@@ -81,7 +81,7 @@ async function activePrompt(db: Db, key: string): Promise<{ version: number; tex
   return { version: data[0].version, text: data[0].text };
 }
 
-type Failure = { at: string; reason: string };
+type Failure = { at: string; reason: string; text?: string };
 const keepLast = (failures: Failure[], add: Failure): Failure[] => [...failures, add].slice(-5);
 const checkFailures = (failures: Failure[]): Failure[] => failures.filter((f) => !isProviderProblem(f.reason));
 
@@ -120,14 +120,14 @@ async function attemptExplanation(db: Db, key: string, prompt: { version: number
   const failures = row.ai_failures ?? [];
   const attempts = (row.ai_attempts ?? 0) + 1;
   // Only a text that failed a check counts as a failed attempt, and only that can end in "gave up".
-  const fail = async (reason: string) => {
+  const fail = async (reason: string, rejected?: string) => {
     const gaveUp = row.ai_until ? now.getTime() >= Date.parse(row.ai_until) : shouldGiveUp(anchor, now);
     await db
       .from('signal_candidates')
       .update({
         ai_status: gaveUp ? 'gave_up' : 'pending',
         ai_attempts: attempts,
-        ai_failures: keepLast(failures, { at: now.toISOString(), reason }),
+        ai_failures: keepLast(failures, { at: now.toISOString(), reason, ...(rejected ? { text: rejected.slice(0, 400) } : {}) }),
         ai_next_at: gaveUp ? null : nextRetryAt(anchor, attempts, now).toISOString(),
       })
       .eq('id', row.id);
@@ -175,7 +175,7 @@ async function attemptExplanation(db: Db, key: string, prompt: { version: number
   if (answer.rateLimited) stats.rate_limited = true;
   if (!answer.text) return wait(answer.problem ?? 'no reply');
   const checked = checkGeneratedText(answer.text, checkFacts, 'explanation', { recentTexts });
-  if (!checked.ok) return fail(checked.reason);
+  if (!checked.ok) return fail(checked.reason, answer.text);
   await db
     .from('signal_candidates')
     .update({ ai_text: checked.text, ai_status: 'done', ai_version: prompt.version, ai_attempts: attempts, ai_failures: [], ai_next_at: null })
@@ -279,14 +279,14 @@ export async function generateCloseTexts(db: Db, key: string) {
     const attempts = (row.close_text_attempts ?? 0) + 1;
     const failures: Failure[] = row.close_text_failures ?? [];
     const anchor = new Date(row.closed_at ?? row.published_at);
-    const fail = async (reason: string) => {
+    const fail = async (reason: string, rejected?: string) => {
       const gaveUp = row.close_text_until ? Date.now() >= Date.parse(row.close_text_until) : shouldGiveUp(anchor, new Date());
       await db
         .from('signals')
         .update({
           close_text_status: gaveUp ? 'gave_up' : 'pending',
           close_text_attempts: attempts,
-          close_text_failures: keepLast(failures, { at: new Date().toISOString(), reason }),
+          close_text_failures: keepLast(failures, { at: new Date().toISOString(), reason, ...(rejected ? { text: rejected.slice(0, 400) } : {}) }),
           close_text_next_at: gaveUp ? null : nextRetryAt(anchor, attempts, new Date()).toISOString(),
           close_text_facts: facts,
         })
@@ -322,7 +322,7 @@ export async function generateCloseTexts(db: Db, key: string) {
     }
     const checked = checkGeneratedText(answer.text, facts, 'close', { recentTexts });
     if (!checked.ok) {
-      await fail(checked.reason);
+      await fail(checked.reason, answer.text);
       continue;
     }
     await db

@@ -68,7 +68,7 @@ export function StateMessage(props: StateMessageProps) {
             accessibilityLabel={props.actionLabel}
             onPress={props.onAction}
             style={styles.link}>
-            <AppText variant="calloutSemibold" color="brandText">
+            <AppText variant="calloutSemibold" color="link">
               {props.actionLabel}
             </AppText>
           </PressableFeedback>

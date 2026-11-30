@@ -83,7 +83,7 @@ export default function SignUpScreen() {
           style={styles.footerLink}>
           <AppText variant="footnoteMedium" color="textSecondary">
             Already have an account?{' '}
-            <AppText variant="footnoteMedium" color="brandText">
+            <AppText variant="footnoteMedium" color="link">
               Sign in
             </AppText>
           </AppText>

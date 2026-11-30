@@ -21,7 +21,7 @@ export function TextLink({ label, onPress, accessibilityLabel }: TextLinkProps) 
       onPress={onPress}
       hitSlop={hitSlopFor(LINK_HEIGHT)}
       style={styles.link}>
-      <AppText variant="footnote" color="brandText">
+      <AppText variant="footnote" color="link">
         {label}
       </AppText>
     </PressableFeedback>

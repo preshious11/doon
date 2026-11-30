@@ -51,7 +51,8 @@ export function shouldGiveUp(anchor: Date, now: Date): boolean {
 /** How many of each kind of attempt this run may make. New signals are served first and are never starved by retries. */
 export function budgetFor(newWaiting: number, retriesDue: number): { fresh: number; retry: number } {
   const fresh = Math.min(newWaiting, NEW_PER_RUN);
-  const retry = Math.min(retriesDue, RETRIES_PER_RUN, TOTAL_PER_RUN - fresh);
+  // Backlog keeps a small share while new signals wait; when none wait, it may use the free slots.
+  const retry = Math.min(retriesDue, fresh > 0 ? RETRIES_PER_RUN : TOTAL_PER_RUN - 1, TOTAL_PER_RUN - fresh);
   return { fresh, retry: Math.max(0, retry) };
 }
 

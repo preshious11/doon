@@ -1,9 +1,6 @@
 // Copy for email confirmation and the setup steps. Wording for the first three is exact. Every step has a title that says what the step
 // is, one line that says what to do, and a button that says the action. Later rows override earlier rows with the same key.
 module.exports = [
-  { key: 'verified.title', screen: 'Email confirmed', file: 'src/app/account-verified.tsx', old: 'Email confirmed', text: 'Email confirmed', max: 40 },
-  { key: 'verified.subtitle', screen: 'Email confirmed', file: 'src/app/account-verified.tsx', old: 'Your account is ready.', text: 'Next, set up your account so we can show you the signals you care about.', max: 100 },
-  { key: 'verified.button', screen: 'Email confirmed', file: 'src/app/account-verified.tsx', old: 'Continue', text: 'Set up account', max: 30 },
   { key: 'setup.markets.title', screen: 'Setup: markets', file: 'src/app/setup/markets.tsx', old: 'Which markets do you trade?', text: 'What do you trade?', max: 40 },
   { key: 'setup.markets.line', screen: 'Setup: markets', file: 'src/app/setup/markets.tsx', old: 'Pick all that apply', text: 'Pick the markets you want signals for. You can change this later.', max: 90 },
   { key: 'setup.markets.button', screen: 'Setup: markets', file: 'src/app/setup/markets.tsx', old: 'Next', text: 'Continue', max: 20 },

@@ -14,7 +14,6 @@ import { View } from 'react-native';
 
 import { StateMessage } from '@/components/state-message';
 import { TermsGate } from '@/components/terms-gate';
-import { VerifiedHost } from '@/components/verified-sheet';
 import { AuthProvider, useAuth } from '@/state/auth-context';
 import { DataProvider, useData } from '@/state/data-context';
 import { SetupProvider } from '@/state/setup-context';
@@ -157,9 +156,7 @@ export default function RootLayout() {
           <AppThemeProvider>
             <DataGate>
               <TermsGate>
-                <VerifiedHost>
-                  <ThemedStack />
-                </VerifiedHost>
+                <ThemedStack />
               </TermsGate>
             </DataGate>
           </AppThemeProvider>

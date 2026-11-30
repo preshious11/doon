@@ -184,7 +184,7 @@ test('tries stop 24 hours after publication', () => {
 test('new signals are served first and retries never starve them', () => {
   const b = (n, r) => { const x = schedule.budgetFor(n, r); return `${x.fresh}/${x.retry}`; };
   assert.equal(b(5, 10), '3/1');
-  assert.equal(b(0, 10), '0/1');
+  assert.equal(b(0, 10), '0/3');
   assert.equal(b(1, 1), '1/1');
   assert.equal(b(4, 0), '3/0');
   assert.ok(schedule.budgetFor(9, 9).fresh >= schedule.budgetFor(9, 9).retry);

@@ -5,39 +5,35 @@ The strings not listed here have not been rewritten yet (see the report).
 
 | Screen | Key | Old | New | Limit |
 | --- | --- | --- | --- | --- |
-| Onboarding | onboarding.slide1.title | Signals you can trust | Clear trade setups | 40 |
-| Onboarding | onboarding.slide1.body | Clear entries, stop-losses, and targets for every setup—built for disciplined execution. | Every signal comes with an entry, a stop and targets. | 90 |
-| Onboarding | onboarding.slide2.title | Every market in one feed | All your markets in one place | 40 |
-| Onboarding | onboarding.slide2.body | Get actionable setups across stocks, forex, crypto, and major currencies | Crypto, forex, stocks and more, in one feed. | 90 |
-| Onboarding | onboarding.slide3.title | Learn while you trade | Learn as you go | 40 |
-| Onboarding | onboarding.slide3.body | Stay ahead with daily market breakdowns and bite-sized trading lessons. | Short lessons and daily market notes, written for your level. | 90 |
-| Setup | setup.pickOne | Please choose one | Pick one | 40 |
-| Setup | setup.pickAll | Please select all that apply | Pick all that apply | 40 |
+| Onboarding | onboarding.slide1.title | Signals you can trust | Signals you can trust | 40 |
+| Onboarding | onboarding.slide1.body | Clear entries, stop-losses, and targets for every setup—built for disciplined execution. | Clear entries, stop-losses, and targets for every setup—built for disciplined execution. | 90 |
+| Onboarding | onboarding.slide2.title | Every market in one feed | Every market in one feed | 40 |
+| Onboarding | onboarding.slide2.body | Get actionable setups across stocks, forex, crypto, and major currencies | Get actionable setups across stocks, forex, crypto, and major currencies | 90 |
+| Onboarding | onboarding.slide3.title | Learn while you trade | Learn while you trade | 40 |
+| Onboarding | onboarding.slide3.body | Stay ahead with daily market breakdowns and bite-sized trading lessons. | Stay ahead with daily market breakdowns and bite-sized trading lessons. | 90 |
+| Setup | setup.pickOne | Please choose one | Please choose one | 40 |
+| Setup | setup.pickAll | Please select all that apply | Please select all that apply | 40 |
 | Setup: watchlist | setup.watchlist.title | Pick assets to follow | What do you want to follow? | 40 |
-| Setup | setup.watchlist.note | Notifications cover watchlist signals, target and stop updates, and major market alerts. | Alerts come from your markets. Following an asset keeps it handy. | 90 |
-| Sign in | signIn.subtitle | Sign in to access all signals across stocks, crypto, and forex. | Sign in to see today’s signals. | 90 |
-| Sign up | signUp.subtitle | Real-time setups and market insights for stocks, currencies, and crypto. | Create an account to get signals for your markets. | 90 |
-| Email confirmed | verified.title | Email confirmed | Email confirmed | 40 |
-| Email confirmed | verified.subtitle | Your account is ready. | Next, set up your account so we can show you the signals you care about. | 100 |
-| Account verified | verified.body | You are all set to customize your experience, pick your preferred markets, and build your watchlist. | Next, tell us what you trade. | 90 |
-| Email confirmed | verified.button | Continue | Set up account | 30 |
+| Setup | setup.watchlist.note | Notifications cover watchlist signals, target and stop updates, and major market alerts. | Notifications cover watchlist signals, target and stop updates, and major market alerts. | 90 |
+| Sign in | signIn.subtitle | Sign in to access all signals across stocks, crypto, and forex. | Sign in to access all signals across stocks, crypto, and forex. | 90 |
+| Sign up | signUp.subtitle | Real-time setups and market insights for stocks, currencies, and crypto. | Real-time setups and market insights for stocks, currencies, and crypto. | 90 |
 | Account deleted | deleted.title | Account deleted | Account deleted | 40 |
-| Account deleted | deleted.body | Your account, watchlist and settings have been removed. You can create a new account at any time. | Your account and data are gone. You can sign up again any time. | 90 |
+| Account deleted | deleted.body | Your account, watchlist and settings have been removed. You can create a new account at any time. | Your account, watchlist and settings have been removed. You can create a new account at any time. | 110 |
 | Account deleted | deleted.button | Back to start | Back to start | 20 |
-| Google sign-in | callback.title | Couldn't finish Google sign-in | Couldn’t finish Google sign-in | 40 |
-| Google sign-in | callback.body | Sign-in took too long. Please try again. | That took too long. Try again. | 90 |
+| Google sign-in | callback.title | Couldn't finish Google sign-in | Couldn't finish Google sign-in | 40 |
+| Google sign-in | callback.body | Sign-in took too long. Please try again. | Sign-in took too long. Please try again. | 90 |
 | Google sign-in | callback.button | Back to sign in | Back to sign in | 20 |
-| Delete account sheet | deleteAccount.title | Delete account? | Delete your account? | 50 |
-| Delete account sheet | deleteAccount.subtitle | This permanently deletes your account, watchlist and preferences. It can't be undone. | This removes your account, watchlist and settings for good. | 90 |
-| Delete account sheet | deleteAccount.button | Delete account | Delete | 20 |
-| Sign out sheet | signOut.subtitle | You can sign back in with your email. | You can sign back in any time. | 90 |
-| Markets sheet | markets.sheet.subtitle | Signals and alerts follow the markets you pick. | Your signals and alerts follow these. | 90 |
-| Platforms sheet | platforms.sheet.subtitle | Where you place your trades. Used to match signal formats. | Where you place your trades. | 90 |
-| Trading level sheet | level.sheet.subtitle | This changes the explanations you see, not the signals. | This changes how much we explain. Signals stay the same. | 90 |
-| Sort sheet | sort.signals.subtitle | Choose how active signals are ordered. | How to order active signals. | 90 |
-| Sort sheet | sort.stats.subtitle | Choose how closed signals are ordered. | How to order closed signals. | 90 |
-| Stats market sheet | stats.assets.subtitle | Show results for one market. | Results for one market. | 90 |
-| Theme sheet | theme.sheet.subtitle | Choose how Doon looks on this device. | How Doon looks on this phone. | 90 |
+| Delete account sheet | deleteAccount.title | Delete account? | Delete account? | 50 |
+| Delete account sheet | deleteAccount.subtitle | This permanently deletes your account, watchlist and preferences. It can't be undone. | This permanently deletes your account, watchlist and preferences. It can't be undone. | 90 |
+| Delete account sheet | deleteAccount.button | Delete account | Delete account | 20 |
+| Sign out sheet | signOut.subtitle | You can sign back in with your email. | You can sign back in with your email. | 90 |
+| Markets sheet | markets.sheet.subtitle | Signals and alerts follow the markets you pick. | Signals and alerts follow the markets you pick. | 90 |
+| Platforms sheet | platforms.sheet.subtitle | Where you place your trades. Used to match signal formats. | Where you place your trades. Used to match signal formats. | 90 |
+| Trading level sheet | level.sheet.subtitle | This changes the explanations you see, not the signals. | This changes the explanations you see, not the signals. | 90 |
+| Sort sheet | sort.signals.subtitle | Choose how active signals are ordered. | Choose how active signals are ordered. | 90 |
+| Sort sheet | sort.stats.subtitle | Choose how closed signals are ordered. | Choose how closed signals are ordered. | 90 |
+| Stats market sheet | stats.assets.subtitle | Show results for one market. | Show results for one market. | 90 |
+| Theme sheet | theme.sheet.subtitle | Choose how Doon looks on this device. | Choose how Doon looks on this device. | 90 |
 | Notifications sheet | notifications.sheet.subtitle | Choose what Doon sends you. | Choose what Doon sends you. | 90 |
 | Notification permission sheet | notifications.permission.title | Doon would like to send you notifications | Doon would like to send you notifications | 50 |
 | Notification permission sheet | notifications.permission.allow | Allow | Allow | 20 |
@@ -46,44 +42,44 @@ The strings not listed here have not been rewritten yet (see the report).
 | Notification settings sheet | notifications.off.subtitle | Turn them on for Doon in your phone settings. | Turn them on for Doon in your phone settings. | 90 |
 | Notification settings sheet | notifications.off.open | Open Settings | Open Settings | 20 |
 | Notification settings sheet | notifications.off.later | Not now | Not now | 20 |
-| Notifications sheet | notifications.signals.label | Signal alerts | Signal alerts | 40 |
-| Notifications sheet | notifications.signals.caption | New setups, entries, targets and stops | New setups, entries, targets and stops | 90 |
+| Notifications sheet | notifications.signals.label | Signal alerts | New signals | 40 |
+| Notifications sheet | notifications.signals.caption | New setups, entries, targets and stops | When a vetted setup is published | 90 |
 | Notifications sheet | notifications.market.caption | Big moves in the markets you trade | Big moves in the markets you trade | 90 |
 | Notifications sheet | notifications.news.caption | Headlines for your markets | Headlines for your markets | 90 |
-| Home | home.empty.title | No active signals right now | No signals right now | 40 |
-| Home | home.empty.body | The market is quiet now. We'll notify you when the next one is live. | We’ll tell you when the next one is ready. | 90 |
-| Home | home.empty.action | See recent results | See results | 20 |
-| Signals | signals.empty.title | No signals match | Nothing here yet | 40 |
-| Signals | signals.empty.body | Try a different market, or check back soon. New vetted signals appear here as soon as they are live. | Try another market, or check back soon. | 90 |
-| Signals | signals.empty.action | Show selected markets | Show all | 20 |
-| Watchlist | watchlist.empty.title | Your watchlist is empty | Nothing on your watchlist | 40 |
-| Watchlist | watchlist.empty.body | Add the assets you follow to see their prices and signals here. | Add assets to follow their prices and signals here. | 90 |
-| Search | search.offline.title | No connection | You’re offline | 40 |
-| Search | search.offline.body | You're offline. Connect to the internet to search, then try again. | Connect to the internet and try again. | 90 |
-| Search | search.noResults.body | Check the spelling or try a symbol like BTC/USDT, EUR/USD or NVDA. | Try a symbol, like BTC/USDT or EUR/USD. | 90 |
-| Stats | stats.empty.title | No closed signals yet | No results yet | 40 |
-| Stats | stats.empty.body | No closed signals yet. Once a signal closes, your results will appear here. | Your results show up here once a signal closes. | 90 |
-| Stats | stats.filterEmpty | Closed signals for this filter appear here. | No closed signals match this filter. | 90 |
+| Home | home.empty.title | No active signals right now | No active signals right now | 40 |
+| Home | home.empty.body | The market is quiet now. We'll notify you when the next one is live. | The market is quiet now. We'll notify you when the next one is live. | 90 |
+| Home | home.empty.action | See recent results | See recent results | 20 |
+| Signals | signals.empty.title | No signals match | No signals match | 40 |
+| Signals | signals.empty.body | Try a different market, or check back soon. New vetted signals appear here as soon as they are live. | Try a different market, or check back soon. New vetted signals appear here as soon as they are live. | 110 |
+| Signals | signals.empty.action | Show selected markets | Show all markets | 20 |
+| Watchlist | watchlist.empty.title | Your watchlist is empty | Your watchlist is empty | 40 |
+| Watchlist | watchlist.empty.body | Add the assets you follow to see their prices and signals here. | Add the assets you follow to see their prices and signals here. | 90 |
+| Search | search.offline.title | No connection | No connection | 40 |
+| Search | search.offline.body | You're offline. Connect to the internet to search, then try again. | You're offline. Connect to the internet to search, then try again. | 90 |
+| Search | search.noResults.body | Check the spelling or try a symbol like BTC/USDT, EUR/USD or NVDA. | Check the spelling or try a symbol like BTC/USDT, EUR/USD or NVDA. | 90 |
+| Stats | stats.empty.title | No closed signals yet | No closed signals yet | 40 |
+| Stats | stats.empty.body | No closed signals yet. Once a signal closes, your results will appear here. | Your signal record appears here after the first signals close with a target hit or a stop out. | 100 |
+| Stats | stats.filterEmpty | Closed signals for this filter appear here. | Closed signals for this filter appear here. | 90 |
 | Add assets | addWatchlist.empty.title | No matching assets | No matching assets | 40 |
-| Add assets | addWatchlist.empty.body | Try a different name or market. | Try another name or market. | 90 |
+| Add assets | addWatchlist.empty.body | Try a different name or market. | Try a different name or market. | 90 |
 | Asset | asset.notFound.title | Asset not found | Asset not found | 40 |
-| Asset | asset.notFound.body | This asset is no longer available. | It may have been removed. | 90 |
-| Asset | asset.notFound.action | Search assets | Search | 20 |
+| Asset | asset.notFound.body | This asset is no longer available. | This asset is no longer available. | 90 |
+| Asset | asset.notFound.action | Search assets | Search assets | 20 |
 | Signal | signal.notFound.title | Signal not found | Signal not found | 40 |
-| Signal | signal.notFound.body | This signal is no longer available. | It may have been removed. | 90 |
-| Signal | signal.notFound.action | See active signals | See signals | 20 |
-| Signal | signal.chartMissing | The price chart for this asset is not available right now. The levels below still apply. | The chart isn’t available right now. The levels below still apply. | 90 |
+| Signal | signal.notFound.body | This signal is no longer available. | This signal is no longer available. | 90 |
+| Signal | signal.notFound.action | See active signals | See active signals | 20 |
+| Signal | signal.chartMissing | The price chart for this asset is not available right now. The levels below still apply. | The price chart for this asset is not available right now. The levels below still apply. | 90 |
 | Lesson | lesson.notFound.title | Lesson not found | Lesson not found | 40 |
-| Lesson | lesson.notFound.body | This lesson is no longer available. | It may have been removed. | 90 |
-| News | news.notFound.title | Article not found | Story not found | 40 |
-| News | news.notFound.body | This story is no longer available. | It may have been removed. | 90 |
+| Lesson | lesson.notFound.body | This lesson is no longer available. | This lesson is no longer available. | 90 |
+| News | news.notFound.title | Article not found | Article not found | 40 |
+| News | news.notFound.body | This story is no longer available. | This story is no longer available. | 90 |
 | Help | help.notFound.title | Topic not found | Topic not found | 40 |
-| Help | help.notFound.body | This help topic is not available. | It may have been removed. | 90 |
-| Notifications | notifications.empty.title | You&apos;re all caught up | You’re all caught up | 40 |
-| Notifications | notifications.empty.body | New signals, results and market alerts will show up here. | New signals and alerts will show up here. | 90 |
-| Offline | offline.title | You're offline | You’re offline | 40 |
-| Offline | offline.body | Signals and prices need a connection. Check your network and try again. | Signals and prices need a connection. | 90 |
-| App start | boot.title | Couldn't load Doon | Couldn’t load Doon | 40 |
+| Help | help.notFound.body | This help topic is not available. | This help topic is not available. | 90 |
+| Notifications | notifications.empty.title | You&apos;re all caught up | You're all caught up | 40 |
+| Notifications | notifications.empty.body | New signals, results and market alerts will show up here. | New signals, results and market alerts will show up here. | 90 |
+| Offline | offline.title | You're offline | You're offline | 40 |
+| Offline | offline.body | Signals and prices need a connection. Check your network and try again. | Signals and prices need a connection. Check your network and try again. | 90 |
+| App start | boot.title | Couldn't load Doon | Couldn't load Doon | 40 |
 | App start | boot.body | Check your connection and try again. | Check your connection and try again. | 90 |
 | Signal detail | facts.rule.ema_cross.buy |  | Rule: EMA 20 crossed above EMA 50 on the {timeframe} chart. | 100 |
 | Signal detail | facts.rule.ema_cross.sell |  | Rule: EMA 20 crossed below EMA 50 on the {timeframe} chart. | 100 |

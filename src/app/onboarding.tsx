@@ -108,7 +108,7 @@ export default function OnboardingScreen() {
         <View style={styles.dots}>
           <PageDots count={onboardingSlides.length} scrollX={scrollX} pageWidth={width} current={page} />
         </View>
-        <Button label={isLast ? 'Get started' : 'Next'} onPress={onNext} />
+        <Button label={isLast ? 'Get Started' : 'Next'} onPress={onNext} />
         <PressableFeedback
           accessibilityRole="link"
           accessibilityLabel="Already have an account? Sign in"
@@ -116,7 +116,7 @@ export default function OnboardingScreen() {
           style={styles.link}>
           <AppText variant="footnoteMedium" color="textSecondary">
             Already have an account?{' '}
-            <AppText variant="footnoteMedium" color="brandText">
+            <AppText variant="footnoteMedium" color="link">
               Sign in
             </AppText>
           </AppText>
