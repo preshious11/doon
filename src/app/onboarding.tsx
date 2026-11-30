@@ -140,8 +140,8 @@ const useStyles = createStyles((colors) => ({
     flex: 1,
     justifyContent: 'flex-end',
     paddingHorizontal: spacing.lg,
-    // Fixed gaps on every slide: headline to body 12, body to dots 8, dots to the button 24.
-    paddingBottom: spacing.sm,
+    // Fixed gaps on every slide: headline to body 12, body to dots 12, dots to the button 24.
+    paddingBottom: spacing.md,
     gap: spacing.md,
   },
   titleBox: { justifyContent: 'flex-end' },
