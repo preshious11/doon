@@ -37,3 +37,34 @@ Screenshots are in `Docs/ui-refinement/` (names start with `after-`). Two `befor
 - Sign-up (item 3): one line saying the terms are accepted and that this is not financial advice.
 - Lesson card (item 5): the level pill is gone. A short line was added under the title.
 - Signals and Add assets (item 4): the filter pills are hidden when the person has one market.
+
+## Round 2 (branch polish/copy-and-design)
+
+How it was checked: `scripts/ui-walk.sh` sets the emulator to four screen sizes and two font scales and saves a screenshot of each signed-out
+screen to `Docs/ui-refinement/after/`. The emulator is Android only. The two "iPhone" sizes use an iPhone SE and an iPhone 15 Pro Max
+width and height in points, so they show how the layout behaves at those sizes; they are not iOS renderings.
+
+| Size | Pixels | Density |
+| --- | --- | --- |
+| Android small | 720 x 1280 | 320 |
+| Android large | 1280 x 2856 | 480 |
+| iPhone small (SE) | 750 x 1334 | 320 |
+| iPhone large (15 Pro Max) | 1290 x 2796 | 450 |
+
+Each size at font scale 1.0 and 1.3, for onboarding, sign up, sign in, forgot password, terms and privacy: 48 screenshots.
+
+| Screen | Result | What changed |
+| --- | --- | --- |
+| Onboarding | Looked at: Android large at 1.0, Android small at 1.3. | Page dots are left-aligned with the text, as in Figma. Body to dots 12, dots to button 24. No empty lines are reserved under short body text. Wording is the Figma wording. At 1.3 the body takes three lines and still fits. |
+| Sign up | Looked at: Android small at 1.3. | Nothing cut off: the content scrolls and the footer sits below it. The social buttons are below the fold at that size and are reached by scrolling. "Sign in" link is white with an underline. |
+| Sign in | Looked at: iPhone small at 1.3. | The two links under the button ("Forgot password?", "Create account") showed one word each. Fixed in `text-link.tsx`: the link fills the row and centres its text, so it wraps. Not yet confirmed on screen (see below). |
+| Forgot password, Terms, Privacy | Captured at all sizes, not yet looked at one by one. | None. |
+
+## Found and not fixed
+- The lime square at the top of sign up and sign in shows no glyph inside it at the small sizes. It shows at Android large. It may be the image not reloading after the emulator changes density; needs a look on a real device.
+- The violet glow image `src/assets/glow/hero-violet.png` is purple-tinted. It is your asset, so it was only reported.
+
+## Not done in this round
+- Signed-in screens (Home, Signals, signal detail, Watchlist, Stats, Explore, News, Learn, Search, Profile and its sheets, Help, empty and error states) at the four sizes and at font scale 1.3. They need a signed-in account on the emulator. The earlier round has Android large screenshots of Home, Explore, News and Learn.
+- iOS: no simulator on Windows, so nothing was checked on iOS rendering.
+- The link fix in `text-link.tsx` was not checked on screen: the emulator display went black after the change and did not recover before the end of the round.
