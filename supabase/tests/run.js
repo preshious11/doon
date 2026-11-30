@@ -23,6 +23,22 @@ function env(name) {
     ssl: { rejectUnauthorized: false },
   });
   await client.connect();
+  // Never leave a session behind: the server drops it if it sits idle inside a test transaction, and gives up on locks instead of waiting for ever.
+  await client.query("set idle_in_transaction_session_timeout = '60s'");
+  await client.query("set lock_timeout = '30s'");
+  const close = async () => {
+    try {
+      await client.query('rollback');
+    } catch {}
+    try {
+      await client.end();
+    } catch {}
+  };
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => close().finally(() => process.exit(130)));
+  process.on('uncaughtException', (e) => {
+    console.error(e.message);
+    close().finally(() => process.exit(1));
+  });
   const files = fs.readdirSync(__dirname).filter((f) => f.endsWith('.sql')).sort();
   let failed = 0;
   for (const file of files) {
@@ -49,7 +65,7 @@ function env(name) {
       await client.query('rollback');
     }
   }
-  await client.end();
+  await close();
   console.log(failed ? `\n${failed} failed` : '\nall passed');
   process.exit(failed ? 1 : 0);
 })();
