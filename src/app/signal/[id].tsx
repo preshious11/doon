@@ -5,9 +5,8 @@ import { AppText } from '@/components/app-text';
 import { BackButton } from '@/components/back-button';
 import { Screen } from '@/components/screen';
 import { SectionHeader } from '@/components/section-header';
-import { RuleLessonLink } from '@/components/rule-lesson-link';
 import { JournalButton } from '@/components/journal-button';
-import { SecondaryButton } from '@/components/secondary-button';
+import { SettingsCard, SettingsRow } from '@/components/settings-list';
 import { SignalHistory } from '@/components/signal-history';
 import { SignalDetailActions } from '@/components/signal-detail-actions';
 import { AssetChart } from '@/components/asset-chart';
@@ -22,6 +21,12 @@ import { radius, spacing } from '@/theme';
 import { createStyles } from '@/theme/theme-context';
 import { useLive } from '@/data/live';
 import { useCopy } from '@/lib/copy';
+
+// The written reason is long and repeats the card, so the page shows its first two sentences.
+function shortExplanation(text: string): string {
+  const sentences = text.match(/[^.!?]+[.!?]+(\s|$)/g);
+  return sentences && sentences.length > 2 ? sentences.slice(0, 2).join('').trim() : text;
+}
 
 export default function SignalDetailScreen() {
   'use no memo'; // prices move every second; the compiler must not cache what this screen reads
@@ -118,7 +123,7 @@ export default function SignalDetailScreen() {
             <View style={styles.why}>
               {detail.explanation.text ? (
                 <AppText variant="subhead" color="textSecondary">
-                  {detail.explanation.text}
+                  {shortExplanation(detail.explanation.text)}
                 </AppText>
               ) : (
                 detail.explanation.lines.map((line) => (
@@ -127,22 +132,15 @@ export default function SignalDetailScreen() {
                   </AppText>
                 ))
               )}
-              {detail.explanation.caption ? (
-                <AppText variant="footnote" color="textTertiary">
-                  {detail.explanation.caption}
-                </AppText>
-              ) : null}
             </View>
           </View>
         ) : null}
 
-        <RuleLessonLink signalId={detail.id} />
-
         {detail.status !== 'closed' ? (
-          <View style={styles.tools}>
-            <SecondaryButton label={t('size.action')} onPress={() => router.push({ pathname: '/position-size-sheet', params: { id: detail.id } })} />
+          <SettingsCard>
+            <SettingsRow label={t('size.action')} icon={require('@/assets/icons/chart-bars.svg')} onPress={() => router.push({ pathname: '/position-size-sheet', params: { id: detail.id } })} />
             <JournalButton signalId={detail.id} />
-          </View>
+          </SettingsCard>
         ) : null}
 
         <SignalHistory signalId={detail.id} />
@@ -163,7 +161,6 @@ export default function SignalDetailScreen() {
 }
 
 const useStyles = createStyles((colors) => ({
-  tools: { flexDirection: 'row', gap: spacing.sm },
   content: { gap: spacing.xxl },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   section: { gap: spacing.md },

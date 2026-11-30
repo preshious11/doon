@@ -40,7 +40,7 @@ export function AppText({
   return createElement(
     Text,
     {
-      style: [base, { fontSize, lineHeight, color: colors[color] }, long, color === 'link' && { textDecorationLine: 'underline' }, tabular && { fontVariant: ['tabular-nums'] }, style],
+      style: [base, { fontSize, lineHeight, color: colors[color] }, long, tabular && { fontVariant: ['tabular-nums'] }, style],
       maxFontSizeMultiplier,
       textBreakStrategy: balanced ? 'balanced' : undefined,
       ...rest,

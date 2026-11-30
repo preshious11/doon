@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 
-import { SecondaryButton } from '@/components/secondary-button';
+import { SettingsRow } from '@/components/settings-list';
 import { useRemote } from '@/hooks/use-remote';
 import { useCopy } from '@/lib/copy';
 import { supabase } from '@/lib/supabase';
@@ -21,6 +21,7 @@ export function JournalButton({ signalId }: { signalId: string }) {
   const entryId = added ?? (result.state === 'ready' ? result.data : null);
 
   const press = async () => {
+    if (busy || result.state === 'loading') return;
     if (entryId) return router.push({ pathname: '/journal/[id]', params: { id: entryId } });
     setBusy(true);
     const { data, error } = await supabase.from('journal_entries').insert({ signal_id: signalId }).select('id').single();
@@ -28,5 +29,5 @@ export function JournalButton({ signalId }: { signalId: string }) {
     if (!error && data) setAdded((data as { id: string }).id);
   };
 
-  return <SecondaryButton label={entryId ? t('journal.action.open') : t('journal.action')} onPress={press} disabled={busy || result.state === 'loading'} />;
+  return <SettingsRow label={entryId ? t('journal.action.open') : t('journal.action')} icon={require('@/assets/icons/book-open-02.svg')} onPress={press} />;
 }
