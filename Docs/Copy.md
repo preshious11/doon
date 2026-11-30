@@ -219,3 +219,11 @@ The strings not listed here have not been rewritten yet (see the report).
 | Position size sheet | size.device |  | Your last values are kept on this phone only. | 70 |
 | Position size sheet | size.missing |  | This signal could not be found. | 50 |
 | Signal detail: lesson | lesson.rule.link |  | What is this? | 24 |
+| Signals: sort and filter | sort.signals.title |  | Sort and filter | 24 |
+| Signals: sort and filter | filter.timeframe |  | Timeframe | 20 |
+| Signals: sort and filter | filter.rr |  | Minimum reward to risk | 30 |
+| Signals: sort and filter | filter.rr.any |  | Any | 12 |
+| Signals: sort and filter | filter.rr.value |  | At least {n} to 1 | 24 |
+| Signals: sort and filter | filter.apply |  | Show {n} signals | 24 |
+| Signals: sort and filter | filter.apply.one |  | Show 1 signal | 24 |
+| Signals: sort and filter | filter.reset |  | Reset filters | 24 |

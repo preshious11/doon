@@ -74,4 +74,12 @@ module.exports = [
   row('size.device', 'Position size sheet', 'Your last values are kept on this phone only.', 70),
   row('size.missing', 'Position size sheet', 'This signal could not be found.', 50),
   row('lesson.rule.link', 'Signal detail: lesson', 'What is this?', 24),
+  row('sort.signals.title', 'Signals: sort and filter', 'Sort and filter', 24),
+  row('filter.timeframe', 'Signals: sort and filter', 'Timeframe', 20),
+  row('filter.rr', 'Signals: sort and filter', 'Minimum reward to risk', 30),
+  row('filter.rr.any', 'Signals: sort and filter', 'Any', 12),
+  row('filter.rr.value', 'Signals: sort and filter', 'At least {n} to 1', 24),
+  row('filter.apply', 'Signals: sort and filter', 'Show {n} signals', 24),
+  row('filter.apply.one', 'Signals: sort and filter', 'Show 1 signal', 24),
+  row('filter.reset', 'Signals: sort and filter', 'Reset filters', 24),
 ];

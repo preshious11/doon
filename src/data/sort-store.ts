@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react';
 
 import type { MarketKind } from '@/data/types';
+import { readDevice, writeDevice } from '@/lib/device-store';
+import { DEFAULT_FILTERS, sanitizeFilters, type SignalFilters } from '@/lib/signal-filters';
 
 type Store<T> = {
   get: () => T;
@@ -46,3 +48,29 @@ export const useStatsAsset = () => [useStore(statsAsset), statsAsset.set] as con
 export const useSignalsSort = () => [useStore(signalsSort), signalsSort.set] as const;
 export const useChartInterval = () => [useStore(chartInterval), chartInterval.set] as const;
 export const useWatchOrder = () => [useStore(watchOrder), watchOrder.set] as const;
+
+// The market pill chosen on the Signals screen. It lives here so the sort and filter sheet can count the signals that match it.
+const signalsMarket = createStore<'all' | MarketKind>('all');
+export const useSignalsMarket = () => [useStore(signalsMarket), signalsMarket.set] as const;
+
+// The filters on the Signals list. They are remembered on this phone only.
+const signalsFilters = createStore<SignalFilters>(DEFAULT_FILTERS);
+let filtersLoaded = false;
+const KNOWN_TIMEFRAMES = ['15m', '15M', '1H', '4H', '1D'];
+
+export function setSignalsFilters(next: SignalFilters) {
+  signalsFilters.set(next);
+  writeDevice('signal-filters', next);
+}
+
+/** Reads the saved filters once, when the Signals screen first opens. */
+function loadSignalsFilters() {
+  if (filtersLoaded) return;
+  filtersLoaded = true;
+  readDevice<unknown>('signal-filters', DEFAULT_FILTERS).then((saved) => signalsFilters.set(sanitizeFilters(saved, KNOWN_TIMEFRAMES)));
+}
+
+export function useSignalsFilters() {
+  loadSignalsFilters();
+  return [useStore(signalsFilters), setSignalsFilters] as const;
+}

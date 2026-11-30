@@ -1,5 +1,4 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
@@ -12,7 +11,7 @@ import { SignalCard } from '@/components/signal-card';
 import { StateMessage } from '@/components/state-message';
 import { getMarketAlert, getSignals } from '@/data/catalogue';
 import { sortSignals } from '@/data/sort-signals';
-import { useSignalsSort } from '@/data/sort-store';
+import { setSignalsFilters, useSignalsFilters, useSignalsMarket, useSignalsSort } from '@/data/sort-store';
 import { marketPills } from '@/data/market-pills';
 import type { MarketKind } from '@/data/types';
 import { useSetup } from '@/state/setup-context';
@@ -21,6 +20,7 @@ import { useLive } from '@/data/live';
 import { useRefresh } from '@/hooks/use-refresh';
 import { useCopy } from '@/lib/copy';
 import { canShowAll, emptyReason, emptyWording } from '@/lib/empty-state';
+import { applyFilters, DEFAULT_FILTERS, filtersActive } from '@/lib/signal-filters';
 
 type Filter = 'all' | MarketKind;
 
@@ -30,16 +30,18 @@ export default function SignalsScreen() {
   'use no memo'; // prices move every second; the compiler must not cache what this screen reads
   const t = useCopy();
   useLive();
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filter, setFilter] = useSignalsMarket();
+  const [filters] = useSignalsFilters();
   const refreshControl = useRefresh();
   const { markets: userMarkets, watchlist } = useSetup();
   const alert = getMarketAlert(userMarkets, watchlist);
   const [sort] = useSignalsSort();
   const pills = marketPills<MarketKind>(userMarkets);
   const selectedFilter = filter === 'all' || userMarkets.includes(filter) ? filter : 'all';
-  const signals = sortSignals(getSignals(selectedFilter === 'all' ? undefined : selectedFilter, userMarkets), sort);
+  const signals = sortSignals(applyFilters(getSignals(selectedFilter === 'all' ? undefined : selectedFilter, userMarkets), filters), sort);
   const noneAtAll = signals.length === 0 && selectedFilter === 'all';
-  const wording = signals.length === 0 ? emptyWording(emptyReason(selectedFilter, userMarkets, new Date()), t) : null;
+  const filtered = filtersActive(filters);
+  const wording = signals.length === 0 && !filtered ? emptyWording(emptyReason(selectedFilter, userMarkets, new Date()), t) : null;
 
   return (
     <Screen scroll tabBarClearance topOffset={spacing.sm} refreshControl={refreshControl}
@@ -88,8 +90,8 @@ export default function SignalsScreen() {
             icon={require('@/assets/icons/empty-pulse.svg')}
             title={wording?.title ?? t('signals.empty.title')}
             body={wording?.body ?? t('signals.empty.body')}
-            actionLabel={canShowAll(selectedFilter, userMarkets) ? t('signals.empty.action') : undefined}
-            onAction={canShowAll(selectedFilter, userMarkets) ? () => setFilter('all') : undefined}
+            actionLabel={filtered ? t('filter.reset') : canShowAll(selectedFilter, userMarkets) ? t('signals.empty.action') : undefined}
+            onAction={filtered ? () => setSignalsFilters(DEFAULT_FILTERS) : canShowAll(selectedFilter, userMarkets) ? () => setFilter('all') : undefined}
           />
         </View>
       ) : (

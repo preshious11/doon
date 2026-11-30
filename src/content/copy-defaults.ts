@@ -215,4 +215,12 @@ export const copyDefaults: Record<string, string> = {
   "size.device": "Your last values are kept on this phone only.",
   "size.missing": "This signal could not be found.",
   "lesson.rule.link": "What is this?",
+  "sort.signals.title": "Sort and filter",
+  "filter.timeframe": "Timeframe",
+  "filter.rr": "Minimum reward to risk",
+  "filter.rr.any": "Any",
+  "filter.rr.value": "At least {n} to 1",
+  "filter.apply": "Show {n} signals",
+  "filter.apply.one": "Show 1 signal",
+  "filter.reset": "Reset filters",
 };
