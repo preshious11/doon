@@ -1,3 +1,4 @@
+import { coinColors } from '@/theme/coin-colors';
 /**
  * src/utils/logo-helper.ts - Doon Asset Logo Resolver
  * Supports 'BTC/USDT', 'EURUSD', 'XAUUSD', 'AAPL', 'SPX'.
@@ -100,7 +101,7 @@ function resolveSingle(symbol: string): LogoEntry {
       png2x: `logos/crypto/${slug}@2x.png`,
       png3x: `logos/crypto/${slug}@3x.png`,
     },
-    brandColor: '#6366F1',
+    brandColor: coinColors.fallback,
     source: 'Doon Logo Suite',
   };
 }

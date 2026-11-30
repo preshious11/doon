@@ -1,3 +1,4 @@
+import { coinColors } from '@/theme/coin-colors';
 import { visibleCloseText } from '@/lib/close-line';
 import { alertStatesNonCryptoMove, showsMarketPrice } from '@/lib/price-visibility';
 import { contentMarkets, includesContent, includesMarket } from './market-scope';
@@ -45,17 +46,17 @@ export const classOf: Record<MarketKind, AssetRow['asset_class']> = {
 
 // Brand colours of the currency discs. They are coin identities, not interface colours.
 const discs: Record<string, CoinLeg> = {
-  USD: { char: '$', color: '#2E7D33' },
-  EUR: { char: '€', color: '#003399' },
-  GBP: { char: '£', color: '#C8102E' },
-  JPY: { char: '¥', color: '#BC002D' },
-  AUD: { char: 'A$', color: '#00843D', fontSize: 8 },
-  CAD: { char: 'C$', color: '#D52B1E', fontSize: 8 },
-  XAU: { char: 'Au', color: '#D4B038', fontSize: 9 },
-  XAG: { char: 'Ag', color: '#9AA0A6', fontSize: 9 },
-  USOIL: { char: 'Oil', color: '#5B4B3A', fontSize: 8 },
+  USD: { char: '$', color: coinColors.USD },
+  EUR: { char: '€', color: coinColors.EUR },
+  GBP: { char: '£', color: coinColors.GBP },
+  JPY: { char: '¥', color: coinColors.JPY },
+  AUD: { char: 'A$', color: coinColors.AUD, fontSize: 8 },
+  CAD: { char: 'C$', color: coinColors.CAD, fontSize: 8 },
+  XAU: { char: 'Au', color: coinColors.XAU, fontSize: 9 },
+  XAG: { char: 'Ag', color: coinColors.XAG, fontSize: 9 },
+  USOIL: { char: 'Oil', color: coinColors.USOIL, fontSize: 8 },
 };
-const indexColour = '#3366CC';
+const indexColour = coinColors.index;
 
 function logoLeg(key: string, fallback: CoinLeg): CoinLeg {
   const logo = logos[key];
@@ -65,8 +66,8 @@ function logoLeg(key: string, fallback: CoinLeg): CoinLeg {
 export function iconFor(asset: AssetRow): PairIconSpec {
   const [base, quote] = asset.symbol.split('/');
   if (asset.asset_class === 'crypto') {
-    const a = logoLeg(`crypto/${base.toLowerCase()}`, { char: base[0], color: '#617DEB' });
-    const b = logoLeg(`crypto/${quote.toLowerCase()}`, { char: quote[0], color: '#26A17D' });
+    const a = logoLeg(`crypto/${base.toLowerCase()}`, { char: base[0], color: coinColors.fallback });
+    const b = logoLeg(`crypto/${quote.toLowerCase()}`, { char: quote[0], color: coinColors.quote });
     return { kind: 'coins', legs: [b, a] };
   }
   if (asset.asset_class === 'forex') {
