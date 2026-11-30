@@ -67,16 +67,26 @@ export default function PositionSizeSheet() {
   return (
     <SheetFrame title={t('size.title')} subtitle={t('size.subtitle')}>
       <View style={styles.stack}>
-        <TextField label={t('size.account')} value={account} onChangeText={setAccount} keyboardType="decimal-pad" inputMode="decimal" returnKeyType="done" />
-        <TextField
-          label={t('size.risk')}
-          value={risk}
-          onChangeText={setRisk}
-          keyboardType="decimal-pad"
-          inputMode="decimal"
-          returnKeyType="done"
-          error={result.ok === false && (result.reason === 'risk' || result.reason === 'riskCap') ? problem : undefined}
-        />
+        <View style={styles.field}>
+          <AppText variant="footnoteBold" color="textSecondary">
+            {t('size.account')}
+          </AppText>
+          <TextField label={t('size.account')} value={account} onChangeText={setAccount} keyboardType="decimal-pad" inputMode="decimal" returnKeyType="done" />
+        </View>
+        <View style={styles.field}>
+          <AppText variant="footnoteBold" color="textSecondary">
+            {t('size.risk')}
+          </AppText>
+          <TextField
+            label={t('size.risk')}
+            value={risk}
+            onChangeText={setRisk}
+            keyboardType="decimal-pad"
+            inputMode="decimal"
+            returnKeyType="done"
+            error={result.ok === false && (result.reason === 'risk' || result.reason === 'riskCap') ? problem : undefined}
+          />
+        </View>
 
         {result.ok ? (
           <>
@@ -129,6 +139,7 @@ function Line({ label, value }: { label: string; value: string }) {
 
 const useStyles = createStyles((colors) => ({
   stack: { gap: spacing.lg, paddingBottom: spacing.lg },
+  field: { gap: spacing.sm },
   card: { backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.lg, gap: spacing.md },
   line: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md },
   label: { flexShrink: 1 },

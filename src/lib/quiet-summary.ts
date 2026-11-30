@@ -25,7 +25,7 @@ export function quietLines(summary: QuietSummary | null | undefined, t: Translat
   if (![assets, frames, found, down].every((n) => Number.isInteger(n) && n >= 0)) return [];
   if (assets === 0) return [];
 
-  const lines = [t('quiet.checked', { assets, timeframes: frames })];
+  const lines = [t('quiet.checked', { assets: t(assets === 1 ? 'quiet.assets.one' : 'quiet.assets', { n: assets }), timeframes: t(frames === 1 ? 'quiet.frames.one' : 'quiet.frames', { n: frames }) })];
   if (found === 0) {
     lines.push(t('quiet.none'));
   } else {

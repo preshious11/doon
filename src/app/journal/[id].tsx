@@ -144,6 +144,6 @@ const useStyles = createStyles((colors) => ({
   card: { backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.lg, gap: spacing.md },
   line: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md },
   lineLabel: { flexShrink: 1 },
-  noteInput: { minHeight: touchTarget * 2, textAlignVertical: 'top' },
+  noteInput: { minHeight: touchTarget * 2, textAlignVertical: 'top', borderRadius: radius.md },
   remove: { minHeight: touchTarget, alignItems: 'center', justifyContent: 'center' },
 }));

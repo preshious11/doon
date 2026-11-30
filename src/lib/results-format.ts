@@ -53,3 +53,8 @@ export function sampleLine(row: Pick<ResultsRow, 'n' | 'date_from' | 'date_to'>,
   if (row.n === 0 || !row.date_from || !row.date_to) return t('results.sample.none');
   return t(row.n === 1 ? 'results.sample.one' : 'results.sample', { n: row.n, from: formatDay(row.date_from), to: formatDay(row.date_to) });
 }
+
+/** "1h" -> "1H", "4h" -> "4H", "1d" -> "1D": the way the rest of the app writes a timeframe. */
+export function timeframeLabel(key: string): string {
+  return key.replace(/^(\d+)([hd])$/, (_, n: string, unit: string) => n + unit.toUpperCase());
+}

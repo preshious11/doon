@@ -4,7 +4,11 @@ const { load } = require('./helpers.cjs');
 const { quietLines } = load('src/lib/quiet-summary.ts', {});
 
 const words = {
-  'quiet.checked': 'In the last 24 hours we checked {assets} assets on {timeframes} timeframes.',
+  'quiet.checked': 'In the last 24 hours we checked {assets} on {timeframes}.',
+  'quiet.assets': '{n} assets',
+  'quiet.assets.one': '{n} asset',
+  'quiet.frames': '{n} timeframes',
+  'quiet.frames.one': '{n} timeframe',
   'quiet.none': 'The rules found no setups.',
   'quiet.found': 'The rules found {found} setups. {down} were turned down.',
   'quiet.found.reason': 'The rules found {found} setups. {down} were turned down, mostly because {reason}.',
@@ -22,6 +26,10 @@ test('three plain lines: what was checked, what was found and the main reason, w
     'The rules found 10 setups. 8 were turned down, mostly because they were too close to another open idea.',
     'The next check is at 12:35.',
   ]);
+});
+
+test('one asset and one timeframe are singular', () => {
+  assert.equal(lines({ ...base, assets_checked: 1, timeframes_checked: 1 })[0], 'In the last 24 hours we checked 1 asset on 1 timeframe.');
 });
 
 test('when nothing was found it says so, and no reason is given', () => {
