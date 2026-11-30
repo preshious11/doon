@@ -147,8 +147,8 @@ const useStyles = createStyles((colors) => ({
   titleBox: { justifyContent: 'flex-end' },
   title: { maxWidth: readingWidth.headline },
   body: { maxWidth: readingWidth.body },
-  // Centred under the text, with 24 between the dots and the button.
-  dots: { marginBottom: spacing.md, alignItems: 'center' },
+  // Left-aligned with the text, as in Figma, with 24 between the dots and the button.
+  dots: { marginBottom: spacing.md, alignItems: 'flex-start' },
   footer: { paddingHorizontal: spacing.lg, gap: spacing.md },
   link: { minHeight: linkHeight, alignItems: 'center', justifyContent: 'center' },
 }));
