@@ -21,7 +21,7 @@ export function TextLink({ label, onPress, accessibilityLabel }: TextLinkProps) 
       onPress={onPress}
       hitSlop={hitSlopFor(LINK_HEIGHT)}
       style={styles.link}>
-      <AppText variant="footnote" color="link">
+      <AppText variant="footnote" color="link" style={styles.label}>
         {label}
       </AppText>
     </PressableFeedback>
@@ -33,7 +33,8 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     alignItems: 'center',
     justifyContent: 'center',
-    alignSelf: 'center',
+    alignSelf: 'stretch',
     paddingHorizontal: spacing.lg,
   },
+  label: { textAlign: 'center' },
 });
