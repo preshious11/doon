@@ -6,6 +6,8 @@ import { BackButton } from '@/components/back-button';
 import { Screen } from '@/components/screen';
 import { SectionHeader } from '@/components/section-header';
 import { RuleLessonLink } from '@/components/rule-lesson-link';
+import { JournalButton } from '@/components/journal-button';
+import { SecondaryButton } from '@/components/secondary-button';
 import { SignalHistory } from '@/components/signal-history';
 import { SignalDetailActions } from '@/components/signal-detail-actions';
 import { AssetChart } from '@/components/asset-chart';
@@ -136,6 +138,13 @@ export default function SignalDetailScreen() {
 
         <RuleLessonLink signalId={detail.id} />
 
+        {detail.status !== 'closed' ? (
+          <View style={styles.tools}>
+            <SecondaryButton label={t('size.action')} onPress={() => router.push({ pathname: '/position-size-sheet', params: { id: detail.id } })} />
+            <JournalButton signalId={detail.id} />
+          </View>
+        ) : null}
+
         <SignalHistory signalId={detail.id} />
 
         {detail.news.length > 0 ? (
@@ -154,6 +163,7 @@ export default function SignalDetailScreen() {
 }
 
 const useStyles = createStyles((colors) => ({
+  tools: { flexDirection: 'row', gap: spacing.sm },
   content: { gap: spacing.xxl },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   section: { gap: spacing.md },
