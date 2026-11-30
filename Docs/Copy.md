@@ -81,6 +81,19 @@ The strings not listed here have not been rewritten yet (see the report).
 | Offline | offline.body | Signals and prices need a connection. Check your network and try again. | Signals and prices need a connection. Check your network and try again. | 90 |
 | App start | boot.title | Couldn't load Doon | Couldn't load Doon | 40 |
 | App start | boot.body | Check your connection and try again. | Check your connection and try again. | 90 |
+| Signals and Home: empty | closed.title.stocks |  | The stock market is closed | 40 |
+| Signals and Home: empty | closed.title.forex |  | The forex market is closed | 40 |
+| Signals and Home: empty | closed.title.indices |  | Index markets are closed | 40 |
+| Signals and Home: empty | closed.title.commodities |  | Commodity markets are closed | 40 |
+| Signals and Home: empty | closed.title.several |  | Your markets are closed | 40 |
+| Signals and Home: empty | closed.body |  | New signals appear when trading opens. | 90 |
+| Signals: empty | signals.empty.market.title |  | No {market} signals right now | 40 |
+| Signals: empty | signals.empty.market.body |  | New signals appear here as soon as they are live. | 90 |
+| Signals: empty | market.noun.crypto |  | crypto | 20 |
+| Signals: empty | market.noun.forex |  | forex | 20 |
+| Signals: empty | market.noun.stocks |  | stock | 20 |
+| Signals: empty | market.noun.indices |  | index | 20 |
+| Signals: empty | market.noun.commodities |  | commodity | 20 |
 | Signal detail | facts.rule.ema_cross.buy |  | Rule: EMA 20 crossed above EMA 50 on the {timeframe} chart. | 100 |
 | Signal detail | facts.rule.ema_cross.sell |  | Rule: EMA 20 crossed below EMA 50 on the {timeframe} chart. | 100 |
 | Signal detail | facts.rule.breakout.buy |  | Rule: the {timeframe} candle closed above the highest high of the previous 20 candles. | 110 |

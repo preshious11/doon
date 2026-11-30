@@ -20,6 +20,7 @@ import { spacing } from '@/theme';
 import { useLive } from '@/data/live';
 import { useRefresh } from '@/hooks/use-refresh';
 import { useCopy } from '@/lib/copy';
+import { canShowAll, emptyReason, emptyWording } from '@/lib/empty-state';
 
 type Filter = 'all' | MarketKind;
 
@@ -38,6 +39,7 @@ export default function SignalsScreen() {
   const selectedFilter = filter === 'all' || userMarkets.includes(filter) ? filter : 'all';
   const signals = sortSignals(getSignals(selectedFilter === 'all' ? undefined : selectedFilter, userMarkets), sort);
   const noneAtAll = signals.length === 0 && selectedFilter === 'all';
+  const wording = signals.length === 0 ? emptyWording(emptyReason(selectedFilter, userMarkets, new Date()), t) : null;
 
   return (
     <Screen scroll tabBarClearance topOffset={spacing.sm} refreshControl={refreshControl}
@@ -84,10 +86,10 @@ export default function SignalsScreen() {
           <StateMessage
             kind="empty"
             icon={require('@/assets/icons/empty-pulse.svg')}
-            title={t('signals.empty.title')}
-            body={t('signals.empty.body')}
-            actionLabel={t('signals.empty.action')}
-            onAction={() => setFilter('all')}
+            title={wording?.title ?? t('signals.empty.title')}
+            body={wording?.body ?? t('signals.empty.body')}
+            actionLabel={canShowAll(selectedFilter, userMarkets) ? t('signals.empty.action') : undefined}
+            onAction={canShowAll(selectedFilter, userMarkets) ? () => setFilter('all') : undefined}
           />
         </View>
       ) : (

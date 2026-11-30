@@ -1,0 +1,2 @@
+delete from app_copy where key in ('closed.title.stocks','closed.title.forex','closed.title.indices','closed.title.commodities','closed.title.several','closed.body','signals.empty.market.title','signals.empty.market.body','market.noun.crypto','market.noun.forex','market.noun.stocks','market.noun.indices','market.noun.commodities');
+delete from supabase_migrations.schema_migrations where version = '20261128002800';

@@ -21,6 +21,7 @@ import { useAuth } from '@/state/auth-context';
 import { useSetup } from '@/state/setup-context';
 import { spacing } from '@/theme';
 import { useCopy } from '@/lib/copy';
+import { emptyReason, emptyWording } from '@/lib/empty-state';
 
 const dateLabel = () =>
   new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -45,6 +46,7 @@ export default function HomeScreen() {
   const alert = getMarketAlert(userMarkets, watchlist);
   const markets = getTopMarkets(userMarkets);
   const signals = getActiveSignals(userMarkets);
+  const closedWording = signals.length === 0 ? emptyWording(emptyReason('all', userMarkets, new Date()), t) : null;
   const news = getMarketNews(userMarkets).slice(0, 3);
   const lessons = getLessons(userMarkets).slice(0, 3);
 
@@ -91,8 +93,8 @@ export default function HomeScreen() {
             icon={require('@/assets/icons/empty-bolt.svg')}
             iconSize="sm"
             iconFill="surfaceAlt"
-            title={t('home.empty.title')}
-            body={t('home.empty.body')}
+            title={closedWording?.title ?? t('home.empty.title')}
+            body={closedWording?.body ?? t('home.empty.body')}
             actionLabel={t('home.empty.action')}
             actionStyle="link"
             onAction={() => router.push('/stats')}
