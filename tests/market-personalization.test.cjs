@@ -21,7 +21,7 @@ const cache = {
   levels: [], alerts: [{ id:'crypto', asset_class:'crypto', headline:'Bitcoin moves', created_at:new Date().toISOString() }],
 };
 const catalogue = load('src/data/catalogue.ts', {
-  '@/lib/close-line': load('src/lib/close-line.ts'), '@/lib/price-visibility': load('src/lib/price-visibility.ts'), '@/lib/copy': { copy: (k) => k }, '@/lib/fact-lines': load('src/lib/fact-lines.ts'), './market-pills': load('src/data/market-pills.ts'), './trade-result': load('src/data/trade-result.ts'), './market-scope': scope, './live': { liveQuote: () => null }, './logo-plates': { logoPlates: {} }, './logos': { logos: {} }, './prefs': { prefs: {levelId:'starting'} }, './store': { store: { get: () => cache } },
+  '@/theme/coin-colors': load('src/theme/coin-colors.ts'), '@/lib/close-line': load('src/lib/close-line.ts'), '@/lib/price-visibility': load('src/lib/price-visibility.ts'), '@/lib/copy': { copy: (k) => k }, '@/lib/fact-lines': load('src/lib/fact-lines.ts'), './market-pills': load('src/data/market-pills.ts'), './trade-result': load('src/data/trade-result.ts'), './market-scope': scope, './live': { liveQuote: () => null }, './logo-plates': { logoPlates: {} }, './logos': { logos: {} }, './prefs': { prefs: {levelId:'starting'} }, './store': { store: { get: () => cache } },
 });
 assert.equal(catalogue.getSignals(undefined, ['forex']).length, 1);
 assert.equal(catalogue.getSignals(undefined, ['forex'])[0].pair, 'EUR/USD');
