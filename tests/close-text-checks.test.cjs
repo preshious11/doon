@@ -21,7 +21,7 @@ const facts = {
 };
 
 const good =
-  'The price reached the entry level of 0.4580 about two hours after the signal was published. It then hit the first target at 0.4460 before turning back to the stop level at 0.4700. The trade closed with a result of 0R.';
+  'The price reached the entry level of 0.4580 about two hours after the signal was published. It then hit the first target at 0.4460 before turning back to the stop level at 0.4700. The result counts at the first target: 1R.';
 
 const check = (text, f = facts) => checkGeneratedText(text, f, 'close');
 const reasonOf = (text, f) => {

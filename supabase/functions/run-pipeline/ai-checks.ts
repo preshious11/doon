@@ -71,21 +71,25 @@ function swappedLevel(text: string, facts: Facts): string | null {
   if (!levels) return null;
   const values: Record<string, number> = {};
   for (const [name, v] of Object.entries(levels)) if (v !== undefined && v !== null) values[name] = Number(v);
+  // The number must follow the name inside the same clause: no comma, semicolon or other level word in between.
+  const gap = String.raw`(?:(?!\b(?:entry|stop|target|tp)\b)[^.\d,;]){0,40}`;
+  const number = String.raw`(\d[\d,]*(?:\.\d+)?)`;
+  const ask = (name: string, words: string) => ({ name, pattern: new RegExp(String.raw`\b(?:` + words + ')' + gap + number, 'i') });
   const asks: { name: string; pattern: RegExp }[] = [
-    { name: 'entry', pattern: /\bentry(?: price| level| point)?[^.\d]{0,40}(\d[\d,]*(?:\.\d+)?)/i },
-    { name: 'stop', pattern: /\bstop(?: loss| level)?[^.\d]{0,40}(\d[\d,]*(?:\.\d+)?)/i },
-    { name: 'tp1', pattern: /\b(?:first target|target 1|tp ?1)[^.\d]{0,30}(\d[\d,]*(?:\.\d+)?)/i },
-    { name: 'tp2', pattern: /\b(?:second target|target 2|tp ?2)[^.\d]{0,30}(\d[\d,]*(?:\.\d+)?)/i },
-    { name: 'tp3', pattern: /\b(?:third target|final target|last target|target 3|tp ?3)[^.\d]{0,30}(\d[\d,]*(?:\.\d+)?)/i },
+    ask('entry', 'entry(?: price| level| point)?'),
+    ask('stop', 'stop(?: loss| level)?'),
+    ask('tp1', 'first target|target 1|tp ?1'),
+    ask('tp2', 'second target|target 2|tp ?2'),
+    ask('tp3', 'third target|final target|last target|target 3|tp ?3'),
   ];
-  for (const ask of asks) {
-    const match = text.match(ask.pattern);
+  for (const item of asks) {
+    const match = text.match(item.pattern);
     if (!match) continue;
     const said = asNumber(match[1]);
-    const mine = values[ask.name];
+    const mine = values[item.name];
     if (mine === undefined || said === mine) continue;
-    const other = Object.entries(values).find(([name, v]) => name !== ask.name && v === said);
-    if (other) return `says the ${ask.name} is ${match[1]}, which is the ${other[0]} level`;
+    const other = Object.entries(values).find(([name, v]) => name !== item.name && v === said);
+    if (other) return `says the ${item.name} is ${match[1]}, which is the ${other[0]} level`;
   }
   return null;
 }
@@ -129,6 +133,67 @@ export function closeStyleProblem(text: string, recentTexts: string[] = []): str
   const startsWithPrice = /^\s*the price\b/i.test(text);
   if (startsWithPrice && recentTexts.some((t) => /^\s*the price\b/i.test(t))) return 'starts with "The price" like a recent text';
   return null;
+}
+
+/** Forward-looking or interpretive claims. A text describes what the chart did and where the idea fails; it never says what may follow. */
+const FORWARD_LOOKING: RegExp[] = [
+  /\bmomentum\b/i,
+  /\bpotential\b/i,
+  /\bmay be (?:shifting|turning|changing|starting)\b/i,
+  /\b(?:may|might|could|can) (?:signal|indicate|suggest|point to|lead to|mean|shift|reverse|continue|turn)\b/i,
+  /\b(?:a|the) sign (?:that|of)\b/i,
+  /\btraders (?:often |usually |typically )?(?:watch|see|read|treat|view|take|look)\b/i,
+  /\btaking control\b/i,
+  /\b(?:likely|unlikely|expected to|about to|poised|bullish|bearish)\b/i,
+  /\b(?:reversal|trend change|change in trend)\b/i,
+];
+
+export function forwardLooking(text: string): string | null {
+  for (const pattern of FORWARD_LOOKING) {
+    const found = text.match(pattern);
+    if (found) return `forward-looking wording: "${found[0]}"`;
+  }
+  return null;
+}
+
+const INDICATOR_OPENING = /^\s*(?:the\s+)?(?:ema\b|exponential moving average|moving average|atr\b|average true range|rsi\b|macd\b)/i;
+
+const firstWords = (text: string, n: number) =>
+  text.toLowerCase().replace(/[^a-z0-9/ ]+/g, ' ').split(/\s+/).filter(Boolean).slice(0, n).join(' ');
+
+/** The opening must not be an indicator name and must not repeat how a recent text for the same rule began. */
+export function openingProblem(text: string, recentTexts: string[] = []): string | null {
+  if (INDICATOR_OPENING.test(text)) return 'starts with an indicator name';
+  const mine = firstWords(text, 3);
+  if (mine && recentTexts.some((t) => firstWords(t, 3) === mine)) return 'starts the same way as a recent text';
+  return null;
+}
+
+/** At least one concrete detail from this signal's facts: the asset, the stop size in percent, or the risk to reward. */
+export function usesConcreteDetail(text: string, facts: Facts): string | null {
+  const asset = String(facts.asset ?? '').split(' (')[0];
+  const base = asset.split('/')[0];
+  const lower = text.toLowerCase();
+  if (asset && lower.includes(asset.toLowerCase())) return null;
+  if (base && base.length >= 3 && new RegExp(`\\b${base.toLowerCase()}\\b`).test(lower)) return null;
+  const derived = facts.derived as { stop_distance_percent?: string } | undefined;
+  if (derived?.stop_distance_percent && text.includes(`${derived.stop_distance_percent}%`)) return null;
+  const rr = facts.reward_to_risk as Record<string, string> | undefined;
+  if (rr && Object.values(rr).some((v) => new RegExp(`\\b${v.replace('.', '\\.')}\\s?(?:R\\b|times|to 1|:1)`).test(text))) return null;
+  return 'uses no detail from this signal (the asset, the stop size in percent or the risk to reward)';
+}
+
+/** The asset name may start at most one close text in five. */
+export function assetOpeningProblem(text: string, asset: string, recentTexts: string[]): string | null {
+  const symbol = asset.split(' (')[0].toLowerCase();
+  const base = symbol.split('/')[0];
+  const startsWithAsset = (t: string) => {
+    const head = t.trim().toLowerCase();
+    return head.startsWith(symbol) || new RegExp(`^${base}\\b`).test(head);
+  };
+  if (!startsWithAsset(text)) return null;
+  const lastFour = recentTexts.slice(0, 4);
+  return lastFour.some(startsWithAsset) ? 'starts with the asset name, and one of the last four texts did' : null;
 }
 
 export function explanationShape(text: string): string | null {

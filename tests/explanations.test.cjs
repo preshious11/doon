@@ -24,6 +24,7 @@ const facts = {
   rule: 'breakout',
   levels: { entry: '100', stop: '103', tp1: '97', tp2: '94', tp3: '91' },
   distance_entry_to_stop: '3',
+  derived: { stop_distance_percent: '3' },
   reward_to_risk: { tp1: '1', tp2: '2', tp3: '3' },
   atr14: '2',
   measured: { close: '100', prior_20_candle_low: '101.5', prior_20_candle_high: '103', candle_range: '1', candle_range_in_atr: '0.5', ema50: '105.2', ema50_direction: 'falling', close_vs_ema50: 'below' },
@@ -31,7 +32,7 @@ const facts = {
 };
 
 const good =
-  'The price closed below the lowest low of the previous 20 candles on the 1-hour chart, at 100, while the 50-candle moving average, the average closing price over 50 candles, is falling. The entry is 100 and the stop is 103, which is where this idea is treated as wrong. Traders watch moves out of a recent range because they can show one side taking control.';
+  'SOL/USDT closed below the lowest low of the previous 20 candles on the 1-hour chart, at 100, while the 50-candle moving average, the average closing price over 50 candles, is falling. The idea sells on that move: the entry is 100 and the stop is 103, which is where this idea is treated as wrong. The stop sits 3% above the entry.';
 const check = (text, f = facts, kind = 'explanation', ctx) => checkGeneratedText(text, f, kind, ctx);
 const why = (text, f, kind, ctx) => {
   const r = check(text, f, kind, ctx);
@@ -48,7 +49,7 @@ test('every number must appear in the facts', () => {
 });
 
 test('the direction must match the signal', () => {
-  assert.match(why(good.replace('The entry is 100', 'You could buy at 100')), /direction/);
+  assert.match(why(good.replace('the entry is 100', 'you could buy at 100')), /direction/);
 });
 
 test('the timeframe must match the signal', () => {
@@ -58,7 +59,7 @@ test('the timeframe must match the signal', () => {
 
 test('levels must be the signal\'s own, not swapped', () => {
   assert.match(why(good.replace('the stop is 103', 'the stop is 94')), /level does not match/);
-  assert.match(why(good.replace('The entry is 100', 'The entry is 103')), /level does not match/);
+  assert.match(why(good.replace('the entry is 100', 'the entry is 103')), /level does not match/);
 });
 
 test('an indicator or pattern that is not in the facts cannot be mentioned', () => {
@@ -70,7 +71,7 @@ test('an indicator or pattern that is not in the facts cannot be mentioned', () 
 
 test('the banned phrases are rejected', () => {
   for (const phrase of ['guaranteed to work. You should', 'It will reach the target. Stay tuned']) assert.ok(why(good + ' ' + phrase), phrase);
-  assert.match(why(good.replace('Traders watch', "It's important to note that traders watch")), /banned phrase/);
+  assert.match(why(good.replace('The idea sells', "It's important to note that the idea sells")), /banned phrase/);
 });
 
 test('hypothetical wording is rejected', () => {
@@ -86,7 +87,7 @@ test('no markdown, no emoji, no exclamation marks', () => {
 });
 
 test('an explanation has 2 to 4 sentences', () => {
-  assert.match(why('The 1-hour candle closed below the lowest low of the previous 20 candles, at 100, with a stop at 103 and a stop reason that is stated in a single sentence only.'), /fewer than 2/);
+  assert.match(why('SOL/USDT closed below the lowest low of the previous 20 candles on the 1-hour chart, at 100, with a stop at 103 and a stop reason that is stated in a single sentence only.'), /fewer than 2/);
   assert.match(why(good + ' One more sentence here. And another one here. And a last one.'), /more than 4/);
 });
 
@@ -101,16 +102,17 @@ const closeFacts = {
   timeframe: '1-hour',
   levels: { entry: '0.4580', stop: '0.4700', tp1: '0.4460', tp2: '0.4340', tp3: '0.4220' },
   what_happened_in_order: [
-    { step: 'the entry was reached', price: '0.4580', time_after_publication: 'about two hours' },
-    { step: 'the first target was reached', price: '0.4460', time_after_publication: 'about four hours' },
-    { step: 'the stop was hit', price: '0.4700', time_after_publication: 'about half a day' },
+    { step: 'the entry was reached', price: '0.4580', when: 'about two hours after publication' },
+    { step: 'the first target was reached', price: '0.4460', when: 'about two hours after the entry was reached' },
+    { step: 'the stop was hit', price: '0.4700', when: 'about eight hours after the first target was reached' },
   ],
   final: 'stopped out',
   highest_target_reached: 1,
-  result: '0R',
+  result: '1R',
+  how_the_result_was_counted: 'The first target was reached first, and then the price fell back to the stop. The result counts at the first target: 1R.',
   total_time_from_publication_to_close: 'about half a day',
 };
-const closeGood = 'Entry came about two hours after the signal went out, at 0.4580. The first target at 0.4460 followed about four hours in, then the stop at 0.4700 was hit after about half a day. Final result: 0R.';
+const closeGood = 'The entry was reached about two hours after publication, at 0.4580. The first target, 0.4460, followed about two hours after the entry was reached, and the stop at 0.4700 was hit about eight hours after the first target was reached. The result counts at the first target: 1R.';
 const closeWhy = (text, ctx, f = closeFacts) => why(text, f, 'close', ctx);
 
 test('a close text in the new style passes', () => {
@@ -118,18 +120,18 @@ test('a close text in the new style passes', () => {
 });
 
 test('results are written 3R and −1R: no space before R, a real minus sign, never a hyphen', () => {
-  assert.match(closeWhy(closeGood.replace('0R', '3 R')), /space before R/);
-  assert.match(closeWhy(closeGood.replace('Final result: 0R.', 'Final result: -1R.')), /minus sign/);
-  assert.equal(check(closeGood.replace('0R', '−1R'), { ...closeFacts, result: '−1R' }, 'close').ok, true);
+  assert.match(closeWhy(closeGood.replace('1R', '3 R')), /space before R/);
+  assert.match(closeWhy(closeGood.replace('counts at the first target: 1R.', 'counts at the first target: -1R.')), /minus sign/);
+  assert.equal(check(closeGood.replace('1R', '−1R'), { ...closeFacts, result: '−1R' }, 'close').ok, true);
 });
 
 test('the word "position" is not used', () => {
-  assert.match(closeWhy(closeGood.replace('Entry came', 'The position opened')), /position/);
+  assert.match(closeWhy(closeGood.replace('The entry was reached', 'The position opened')), /position/);
 });
 
 test('not more than one text in five starts with "The price"', () => {
-  const opening = closeGood.replace('Entry came about two hours', 'The price reached the entry about two hours');
-  assert.equal(check(opening, closeFacts, 'close', { recentTexts: ['Entry came late.', 'It stopped out.'] }).ok, true);
+  const opening = closeGood.replace('The entry was reached about two hours', 'The price reached the entry about two hours');
+  assert.equal(check(opening, closeFacts, 'close', { recentTexts: ['The entry came late.', 'It stopped out.'] }).ok, true);
   assert.match(closeWhy(opening, { recentTexts: ['The price hit the stop.', 'It stopped out.'] }), /The price/);
 });
 
@@ -139,8 +141,8 @@ test('no hypothetical wording and nothing after the close in a close text', () =
 });
 
 test('durations come as ready words, so numbers the facts do not hold are rejected', () => {
-  assert.match(closeWhy(closeGood.replace('about four hours', 'about 11 hours')), /number not in the facts/);
-  assert.match(closeWhy(closeGood.replace('about four hours', 'about nine hours')), /number not in the facts/);
+  assert.match(closeWhy(closeGood.replace('about eight hours', 'about 11 hours')), /number not in the facts/);
+  assert.match(closeWhy(closeGood.replace('about eight hours', 'about nine hours')), /number not in the facts/);
 });
 
 test('durations in the facts are ready words', () => {
@@ -182,7 +184,7 @@ test('tries stop 24 hours after publication', () => {
 test('new signals are served first and retries never starve them', () => {
   const b = (n, r) => { const x = schedule.budgetFor(n, r); return `${x.fresh}/${x.retry}`; };
   assert.equal(b(5, 10), '3/1');
-  assert.equal(b(0, 10), '0/2');
+  assert.equal(b(0, 10), '0/1');
   assert.equal(b(1, 1), '1/1');
   assert.equal(b(4, 0), '3/0');
   assert.ok(schedule.budgetFor(9, 9).fresh >= schedule.budgetFor(9, 9).retry);

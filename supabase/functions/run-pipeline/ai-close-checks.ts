@@ -29,5 +29,11 @@ export function closeTextProblem(text: string, facts: unknown): string | null {
     const top = Math.max(0, ...named);
     if (top > highest && REACH_WORDS.test(text)) return `says target ${top} was reached but the last one reached was ${highest}`;
   }
+  const final = (facts as { final?: string } | null)?.final;
+  // A signal that reached a target and then went to the stop or expired is a mixed sequence. The text must say how the result was counted.
+  if (highest >= 1 && (final === 'stopped out' || final === 'expired') && !/\bcount(?:s|ed)\b/i.test(text)) {
+    return 'a target was reached before the stop or expiry, so the text must say how the result was counted';
+  }
+  if (/\bexpired at\b/i.test(text)) return 'says "expired at" a price; say what the price was when the time ran out';
   return null;
 }

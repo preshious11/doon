@@ -1,7 +1,7 @@
 // Checks run on every generated text before it is saved. No Deno or network code here, so it can be tested on its own.
 // A text that fails any check is thrown away and the plain rule text is used instead.
 
-import { closeStyleProblem, explanationShape, hypotheticalWording, matchesFacts } from './ai-checks.ts';
+import { assetOpeningProblem, closeStyleProblem, explanationShape, forwardLooking, hypotheticalWording, matchesFacts, openingProblem, usesConcreteDetail } from './ai-checks.ts';
 import { closeTextProblem } from './ai-close-checks.ts';
 
 export const BANNED_PHRASES = [
@@ -99,11 +99,20 @@ export function checkGeneratedText(
   const mismatch = matchesFacts(text, facts as Parameters<typeof matchesFacts>[1]);
   if (mismatch) return { ok: false, reason: mismatch };
   if (kind === 'close') {
-    const closeProblem = closeTextProblem(text, facts) ?? closeStyleProblem(text, context.recentTexts);
+    const closeProblem =
+      closeTextProblem(text, facts) ??
+      closeStyleProblem(text, context.recentTexts) ??
+      assetOpeningProblem(text, String((facts as { asset?: string })?.asset ?? ''), context.recentTexts ?? []);
     if (closeProblem) return { ok: false, reason: closeProblem };
   } else {
     const shape = explanationShape(text);
     if (shape) return { ok: false, reason: shape };
+    const forward = forwardLooking(text);
+    if (forward) return { ok: false, reason: forward };
+    const opening = openingProblem(text, context.recentTexts);
+    if (opening) return { ok: false, reason: opening };
+    const detail = usesConcreteDetail(text, facts as Parameters<typeof usesConcreteDetail>[1]);
+    if (detail) return { ok: false, reason: detail };
   }
   const numbers = numbersAllowed(text, facts);
   if (!numbers.ok) return { ok: false, reason: `number not in the facts: ${numbers.unknown.join(', ')}` };

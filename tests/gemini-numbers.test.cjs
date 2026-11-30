@@ -11,7 +11,7 @@ const facts = {
   rule: 'EMA 20 crossed above EMA 50. Stop is 1.5 x ATR(14) below entry; targets are 1, 2 and 3 times that risk.',
   result_r: 2,
 };
-const GOOD = 'Price pushed up through a slower average on the one-hour chart, which often marks the start of a rise. The idea fails if it drops back to 0.4410, where the stop sits. The first target is 0.4632.';
+const GOOD = 'ADA/USDT pushed up through a slower average on the one-hour chart, which often marks the start of a rise. The idea fails if it drops back to 0.4410, where the stop sits. The first target is 0.4632.';
 
 test('a number that is in the facts is allowed', () => {
   assert.equal(numbersAllowed('The stop is 0.4410.', facts).ok, true);
@@ -68,8 +68,8 @@ test('surrounding quotes are stripped before saving', () => {
 });
 
 test('numbers spelled out in words must be in the facts too', () => {
-  assert.equal(checkGeneratedText('Price closed below the lowest point of the last twenty candles on the one-hour chart. The idea fails if it climbs back to 0.4410, where the stop sits.', facts).ok, true);
-  const r = checkGeneratedText('The price dropped after nearly seven hours and then kept sliding lower on the one-hour chart. The idea fails at 0.4410 where the stop sits.', facts);
+  assert.equal(checkGeneratedText('ADA/USDT closed below the lowest point of the last twenty candles on the one-hour chart. The idea fails if it climbs back to 0.4410, where the stop sits.', facts).ok, true);
+  const r = checkGeneratedText('ADA/USDT dropped after nearly seven hours and then kept sliding lower on the one-hour chart. The idea fails at 0.4410 where the stop sits.', facts);
   assert.equal(r.ok, false);
   assert.match(r.reason, /number not in the facts/);
 });

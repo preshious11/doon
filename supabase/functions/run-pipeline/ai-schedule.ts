@@ -7,10 +7,29 @@ export const HOURLY_MINUTES = 60;
 export const WINDOW_HOURS = 24;
 
 // The AI has a free daily quota. New signals always come first; retries only use what is left of a small cap per run.
+// Order of priority: explanations for new signals, then close texts for signals closed in the last 48 hours, then the backlog (retries
+// for older signals) with a small share of each run.
 export const NEW_PER_RUN = 3;
-export const RETRIES_PER_RUN = 2;
+export const RETRIES_PER_RUN = 1;
 export const TOTAL_PER_RUN = 4;
 export const CLOSE_PER_RUN = 2;
+export const CLOSE_TEXT_HOURS = 48;
+
+/** A reply from the provider that says nothing about the text (limit reached, outage, timeout). It is not a failed attempt. */
+export const PROVIDER_PREFIX = 'provider: ';
+export const isProviderProblem = (reason: string): boolean => reason.startsWith(PROVIDER_PREFIX);
+
+/** How long to wait after a provider problem: 10 minutes, doubling for each one in a row, at most 2 hours. */
+export function providerBackoffMinutes(problemsInARow: number): number {
+  return Math.min(10 * 2 ** Math.max(0, problemsInARow), 120);
+}
+
+/** How many provider problems the most recent entries show in a row. */
+export function trailingProviderProblems(reasons: string[]): number {
+  let n = 0;
+  for (let i = reasons.length - 1; i >= 0 && isProviderProblem(reasons[i]); i -= 1) n += 1;
+  return n;
+}
 
 /** When the next try is due, given how many tries have been made so far (1 after the first). Never earlier than `now`. */
 export function nextRetryAt(anchor: Date, attemptsMade: number, now: Date): Date {

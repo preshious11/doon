@@ -125,6 +125,6 @@ begin
   assert not has_function_privilege('authenticated', 'build_candidate_facts(signal_candidates)', 'EXECUTE'), 'signed-in users must not call the facts builder';
   assert has_function_privilege('service_role', 'close_out_explanations()', 'EXECUTE'), 'the pipeline can close out';
   assert (select count(*) from rule_explainers where is_active) = 2, 'both production rules have an active explainer';
-  assert (select count(*) from ai_prompts where is_active and key = 'signal_text' and version = 2) = 1, 'prompt version 2 is the active one';
+  assert (select count(*) from ai_prompts where is_active and key = 'signal_text' and version = 3) = 1, 'prompt version 3 is the active one';
   assert (select count(*) from ai_prompts where is_active and key = 'close_text') = 1, 'the close text has its own prompt';
 end $$;

@@ -5,8 +5,8 @@
 //   * generateCloseTexts: the "how it closed" note, written after the close, with the same checks and schedule.
 // The Gemini key is an Edge Function secret. It is never sent to the app.
 import { checkGeneratedText } from './ai-safety.ts';
-import { buildCloseFacts } from './ai-facts.ts';
-import { budgetFor, newestFirst, nextRetryAt, shouldGiveUp, CLOSE_PER_RUN } from './ai-schedule.ts';
+import { buildCloseFacts, withDerivedFacts } from './ai-facts.ts';
+import { budgetFor, newestFirst, nextRetryAt, shouldGiveUp, CLOSE_PER_RUN, CLOSE_TEXT_HOURS, PROVIDER_PREFIX, isProviderProblem, providerBackoffMinutes, trailingProviderProblems } from './ai-schedule.ts';
 
 // deno-lint-ignore no-explicit-any
 type Db = any;
@@ -24,6 +24,18 @@ async function timedFetch(url: string, init: RequestInit, ms: number): Promise<R
 }
 
 type Answer = { text: string | null; transient: boolean; rateLimited: boolean; problem?: string };
+
+/** What the provider says about the limit it applied, from a 429 reply (the quota name and value), so the real limits can be read from the logs. */
+async function quotaNote(res: Response): Promise<string> {
+  try {
+    const body = await res.json();
+    const violations = (body?.error?.details ?? []).flatMap((d: { violations?: { quotaId?: string; quotaValue?: string }[] }) => d?.violations ?? []);
+    const text = violations.map((v: { quotaId?: string; quotaValue?: string }) => `${v.quotaId ?? '?'}=${v.quotaValue ?? '?'}`).join(', ');
+    return text ? ` (${text})` : '';
+  } catch {
+    return '';
+  }
+}
 
 async function ask(system: string, userText: string, key: string): Promise<Answer> {
   let transient = false;
@@ -47,7 +59,7 @@ async function ask(system: string, userText: string, key: string): Promise<Answe
       if (!res.ok) {
         transient = res.status === 429 || res.status >= 500;
         rateLimited = rateLimited || res.status === 429;
-        problem = `${model} HTTP ${res.status}`;
+        problem = `${model} HTTP ${res.status}${res.status === 429 ? await quotaNote(res) : ''}`;
         continue;
       }
       const body = await res.json();
@@ -71,6 +83,17 @@ async function activePrompt(db: Db, key: string): Promise<{ version: number; tex
 
 type Failure = { at: string; reason: string };
 const keepLast = (failures: Failure[], add: Failure): Failure[] => [...failures, add].slice(-5);
+const checkFailures = (failures: Failure[]): Failure[] => failures.filter((f) => !isProviderProblem(f.reason));
+
+/** The ways to open an explanation, one picked from the candidate's id so neighbouring signals do not read alike. */
+const OPENING_STYLES = [
+  'Open with what the price did on this chart, in plain words.',
+  'Open with the asset and the timeframe, then what happened on the chart.',
+  'Open with how far away the stop is, as a percent of the entry, then why it is there.',
+  'Open with the risk to reward (what the targets pay compared with the stop), then what the chart did.',
+  'Open with what the average or the range did, described as a movement, then say which side it is on.',
+];
+export const openingStyleFor = (id: string): string => OPENING_STYLES[[...id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % OPENING_STYLES.length];
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // "Why this signal"
@@ -94,10 +117,11 @@ async function attemptExplanation(db: Db, key: string, prompt: { version: number
     const { data } = await db.from('signal_candidates').select('ai_facts').eq('id', row.id).single();
     facts = data?.ai_facts ?? null;
   }
-  const attempts = (row.ai_attempts ?? 0) + 1;
   const failures = row.ai_failures ?? [];
+  const attempts = (row.ai_attempts ?? 0) + 1;
+  // Only a text that failed a check counts as a failed attempt, and only that can end in "gave up".
   const fail = async (reason: string) => {
-    const gaveUp = shouldGiveUp(anchor, now);
+    const gaveUp = row.ai_until ? now.getTime() >= Date.parse(row.ai_until) : shouldGiveUp(anchor, now);
     await db
       .from('signal_candidates')
       .update({
@@ -111,16 +135,46 @@ async function attemptExplanation(db: Db, key: string, prompt: { version: number
     stats.reasons.push(reason);
     if (gaveUp) stats.gave_up += 1;
   };
+  // A rate limit, an outage or a timeout says nothing about the text. Wait longer each time, do not count an attempt, and move the
+  // 24-hour limit by the same wait so the time spent waiting never causes "gave up".
+  const wait = async (problem: string) => {
+    const waitMinutes = providerBackoffMinutes(trailingProviderProblems(failures.map((f) => f.reason)));
+    const next = new Date(now.getTime() + waitMinutes * 60_000);
+    await db
+      .from('signal_candidates')
+      .update({
+        ai_failures: keepLast(failures, { at: now.toISOString(), reason: `${PROVIDER_PREFIX}${problem}` }),
+        ai_next_at: next.toISOString(),
+        ...(row.ai_until ? { ai_until: new Date(Date.parse(row.ai_until) + waitMinutes * 60_000).toISOString() } : {}),
+      })
+      .eq('id', row.id);
+    stats.waiting += 1;
+    stats.reasons.push(`${PROVIDER_PREFIX}${problem}`);
+  };
   if (!facts) return fail('no facts could be measured for this signal');
 
+  const checkFacts = withDerivedFacts(facts);
   const { data: note } = await db.rpc('active_rule_explainer', { p_rule: row.rule ?? '' });
-  const user = `Facts:\n${JSON.stringify({ ...facts, mentionable: undefined })}\n\nRule note:\n${JSON.stringify(note ?? {})}\n${
-    failures.length ? `\nprevious_failures: ${JSON.stringify(failures.map((f) => f.reason))}\n` : ''
+  // How the other texts for this rule began, so this one does not begin the same way.
+  const { data: recent } = await db
+    .from('signal_candidates')
+    .select('ai_text')
+    .eq('rule', row.rule ?? '')
+    .eq('ai_status', 'done')
+    .not('ai_text', 'is', null)
+    .neq('id', row.id)
+    .order('created_at', { ascending: false })
+    .limit(6);
+  const recentTexts: string[] = (recent ?? []).map((r: { ai_text: string }) => r.ai_text);
+  const avoid = recentTexts.map((t) => t.split(/\s+/).slice(0, 4).join(' '));
+  const previous = checkFailures(failures).map((f) => f.reason);
+  const user = `Facts:\n${JSON.stringify({ ...checkFacts, mentionable: undefined })}\n\nRule note:\n${JSON.stringify(note ?? {})}\n\nopening_style: ${openingStyleFor(row.id)}\navoid_openings: ${JSON.stringify(avoid)}\n${
+    previous.length ? `previous_failures: ${JSON.stringify(previous)}\n` : ''
   }\nWrite the note. Plain text only.`;
   const answer = await ask(prompt.text, user, key);
   if (answer.rateLimited) stats.rate_limited = true;
-  if (!answer.text) return fail(`AI unavailable: ${answer.problem ?? 'no reply'}`);
-  const checked = checkGeneratedText(answer.text, facts, 'explanation');
+  if (!answer.text) return wait(answer.problem ?? 'no reply');
+  const checked = checkGeneratedText(answer.text, checkFacts, 'explanation', { recentTexts });
   if (!checked.ok) return fail(checked.reason);
   await db
     .from('signal_candidates')
@@ -129,8 +183,8 @@ async function attemptExplanation(db: Db, key: string, prompt: { version: number
   stats.ready += 1;
 }
 
-type Stats = { tried: number; ready: number; failed: number; gave_up: number; rate_limited: boolean; reasons: string[]; note?: string };
-const newStats = (): Stats => ({ tried: 0, ready: 0, failed: 0, gave_up: 0, rate_limited: false, reasons: [] });
+type Stats = { tried: number; ready: number; failed: number; waiting: number; gave_up: number; rate_limited: boolean; reasons: string[]; note?: string };
+const newStats = (): Stats => ({ tried: 0, ready: 0, failed: 0, waiting: 0, gave_up: 0, rate_limited: false, reasons: [] });
 
 export async function generateExplanations(db: Db, key: string) {
   const stats = { fresh: newStats(), retry: newStats() };
@@ -147,6 +201,7 @@ export async function generateExplanations(db: Db, key: string) {
     .select('id, rule, ai_facts, ai_failures, ai_attempts, ai_until, created_at')
     .eq('ai_status', 'pending')
     .eq('ai_attempts', 0)
+    .or(`ai_next_at.is.null,ai_next_at.lte.${now.toISOString()}`)
     .not('rule', 'is', null)
     .gte('created_at', new Date(now.getTime() - 3 * 3_600_000).toISOString())
     .order('created_at', { ascending: false })
@@ -207,6 +262,8 @@ export async function generateCloseTexts(db: Db, key: string) {
     .eq('is_sample', false)
     .or(`close_text_next_at.is.null,close_text_next_at.lte.${now.toISOString()}`)
     .gt('close_text_until', now.toISOString())
+    // Only signals that closed in the last 48 hours get a written text. Older ones keep the plain result line.
+    .gte('closed_at', new Date(now.getTime() - CLOSE_TEXT_HOURS * 3_600_000).toISOString())
     .order('closed_at', { ascending: false })
     .limit(CLOSE_PER_RUN);
   if (error) throw new Error(error.message);
@@ -223,7 +280,7 @@ export async function generateCloseTexts(db: Db, key: string) {
     const failures: Failure[] = row.close_text_failures ?? [];
     const anchor = new Date(row.closed_at ?? row.published_at);
     const fail = async (reason: string) => {
-      const gaveUp = shouldGiveUp(anchor, new Date());
+      const gaveUp = row.close_text_until ? Date.now() >= Date.parse(row.close_text_until) : shouldGiveUp(anchor, new Date());
       await db
         .from('signals')
         .update({
@@ -238,14 +295,29 @@ export async function generateCloseTexts(db: Db, key: string) {
       stats.reasons.push(reason);
       if (gaveUp) stats.gave_up += 1;
     };
+    // A rate limit or an outage is not a failed attempt: wait longer each time and move the 24-hour limit by the wait.
+    const wait = async (problem: string) => {
+      const waitMinutes = providerBackoffMinutes(trailingProviderProblems(failures.map((f) => f.reason)));
+      await db
+        .from('signals')
+        .update({
+          close_text_failures: keepLast(failures, { at: new Date().toISOString(), reason: `${PROVIDER_PREFIX}${problem}` }),
+          close_text_next_at: new Date(Date.now() + waitMinutes * 60_000).toISOString(),
+          ...(row.close_text_until ? { close_text_until: new Date(Date.parse(row.close_text_until) + waitMinutes * 60_000).toISOString() } : {}),
+        })
+        .eq('id', row.id);
+      stats.waiting += 1;
+      stats.reasons.push(`${PROVIDER_PREFIX}${problem}`);
+    };
     const avoid = recentTexts.map((t) => t.split(/\s+/).slice(0, 2).join(' '));
+    const previous = checkFailures(failures).map((f) => f.reason);
     const user = `Facts (this signal has closed):\n${JSON.stringify(facts)}\n\navoid_openings: ${JSON.stringify(avoid)}\n${
-      failures.length ? `previous_failures: ${JSON.stringify(failures.map((f) => f.reason))}\n` : ''
+      previous.length ? `previous_failures: ${JSON.stringify(previous)}\n` : ''
     }\nWrite the note. Plain text only.`;
     const answer = await ask(prompt.text, user, key);
     if (answer.rateLimited) stats.rate_limited = true;
     if (!answer.text) {
-      await fail(`AI unavailable: ${answer.problem ?? 'no reply'}`);
+      await wait(answer.problem ?? 'no reply');
       continue;
     }
     const checked = checkGeneratedText(answer.text, facts, 'close', { recentTexts });
