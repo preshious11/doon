@@ -95,11 +95,9 @@ export default function OnboardingScreen() {
                   {item.title}
                 </AppText>
               </View>
-              <View style={{ minHeight: typography.subhead.lineHeight * scale * 3 }}>
-                <AppText variant="subhead" color="textSecondary" balanced style={styles.body}>
-                  {item.body}
-                </AppText>
-              </View>
+              <AppText variant="subhead" color="textSecondary" balanced style={styles.body}>
+                {item.body}
+              </AppText>
             </View>
           </View>
         )}
