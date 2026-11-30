@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { BackButton } from '@/components/back-button';
+import { ContactUsRow } from '@/components/contact-us-row';
 import { Screen } from '@/components/screen';
 import { SettingsRow, SettingsSection } from '@/components/settings-list';
 import { helpTopics } from '@/data/help';
@@ -43,6 +44,7 @@ export default function HelpScreen() {
             icon={require('@/assets/icons/mail.svg')}
             onPress={() => router.push('/help/contact')}
           />
+          <ContactUsRow />
         </SettingsSection>
       </View>
     </Screen>

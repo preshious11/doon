@@ -6,6 +6,7 @@ import { FilterPills } from '@/components/filter-pills';
 import { NotificationBell } from '@/components/notification-bell';
 import { HeaderActions, HeaderButton, ScreenHeader } from '@/components/header-actions';
 import { MarketAlertCard } from '@/components/market-alert-card';
+import { QuietSummary } from '@/components/quiet-summary';
 import { Screen } from '@/components/screen';
 import { SignalCard } from '@/components/signal-card';
 import { StateMessage } from '@/components/state-message';
@@ -93,6 +94,7 @@ export default function SignalsScreen() {
             actionLabel={filtered ? t('filter.reset') : canShowAll(selectedFilter, userMarkets) ? t('signals.empty.action') : undefined}
             onAction={filtered ? () => setSignalsFilters(DEFAULT_FILTERS) : canShowAll(selectedFilter, userMarkets) ? () => setFilter('all') : undefined}
           />
+          {noneAtAll && !filtered ? <QuietSummary /> : null}
         </View>
       ) : (
         <View style={styles.stack}>

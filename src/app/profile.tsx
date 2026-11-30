@@ -135,6 +135,14 @@ export default function ProfileScreen() {
           />
         </SettingsSection>
 
+        <SettingsSection title={t('about.section')}>
+          <SettingsRow
+            label={t('about.row')}
+            icon={require('@/assets/icons/help-trading-platforms.svg')}
+            onPress={() => router.push('/data-sources')}
+          />
+        </SettingsSection>
+
         <SettingsCard>
           <SettingsRow
             label="Sign out"

@@ -156,6 +156,25 @@ The strings not listed here have not been rewritten yet (see the report).
 | Explore: Bitcoin sentiment | sentiment.label.neutral |  | Neutral | 20 |
 | Explore: Bitcoin sentiment | sentiment.label.greed |  | Greed | 20 |
 | Explore: Bitcoin sentiment | sentiment.label.extremeGreed |  | Extreme greed | 20 |
+| Home and Signals: empty state | quiet.checked |  | In the last 24 hours we checked {assets} assets on {timeframes} timeframes. | 90 |
+| Home and Signals: empty state | quiet.none |  | The rules found no setups. | 60 |
+| Home and Signals: empty state | quiet.found |  | The rules found {found} setups. {down} were turned down. | 90 |
+| Home and Signals: empty state | quiet.found.reason |  | The rules found {found} setups. {down} were turned down, mostly because {reason}. | 140 |
+| Home and Signals: empty state | quiet.next |  | The next check is at {time}. | 50 |
+| Home and Signals: empty state | quiet.reason.too_close |  | they were too close to another open idea | 70 |
+| Home and Signals: empty state | quiet.reason.recent |  | the asset had a signal a short while ago | 70 |
+| Home and Signals: empty state | quiet.reason.limit |  | the limit of new signals was reached | 70 |
+| Home and Signals: empty state | quiet.reason.late |  | they were found too late to use | 70 |
+| Home and Signals: empty state | quiet.reason.closed |  | the market was closed | 70 |
+| Home and Signals: empty state | quiet.reason.quality |  | they did not pass the quality checks | 70 |
+| Help | contact.label |  | Contact us | 24 |
+| Help: Contact us | contact.subject |  | Doon support | 40 |
+| Help: Contact us | contact.intro |  | Write your message above this line. These two lines help us find your report. | 120 |
+| Profile | about.section |  | About | 16 |
+| Profile | about.row |  | Data sources | 24 |
+| Data sources | about.title |  | Data sources | 24 |
+| Data sources | about.error |  | This page could not be loaded. | 60 |
+| Data sources | about.empty |  | There are no data sources to show yet. | 60 |
 | Signal detail: history | history.title |  | History | 24 |
 | Signal detail: history | history.empty |  | Nothing has happened to this signal yet. | 60 |
 | Signal detail: history | history.error |  | The history could not be loaded. | 60 |

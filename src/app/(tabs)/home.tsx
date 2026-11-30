@@ -8,6 +8,7 @@ import { LessonCard } from '@/components/lesson-card';
 import { MarketAlertCard } from '@/components/market-alert-card';
 import { MarketTile, useMarketTileWidth } from '@/components/market-tile';
 import { NewsCard } from '@/components/news-card';
+import { QuietSummary } from '@/components/quiet-summary';
 import { Screen } from '@/components/screen';
 import { SectionHeader } from '@/components/section-header';
 import { SignalCard } from '@/components/signal-card';
@@ -88,6 +89,7 @@ export default function HomeScreen() {
       <View style={styles.section}>
         <SectionHeader title="Active signals" onAction={() => router.navigate('/signals')} />
         {signals.length === 0 ? (
+          <>
           <StateMessage
             kind="empty"
             icon={require('@/assets/icons/empty-bolt.svg')}
@@ -99,6 +101,8 @@ export default function HomeScreen() {
             actionStyle="link"
             onAction={() => router.push('/stats')}
           />
+          <QuietSummary />
+          </>
         ) : (
           <View style={styles.stack}>
             {signals.map((signal) => (
