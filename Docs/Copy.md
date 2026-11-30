@@ -227,3 +227,34 @@ The strings not listed here have not been rewritten yet (see the report).
 | Signals: sort and filter | filter.apply |  | Show {n} signals | 24 |
 | Signals: sort and filter | filter.apply.one |  | Show 1 signal | 24 |
 | Signals: sort and filter | filter.reset |  | Reset filters | 24 |
+| Journal | journal.title |  | Journal | 24 |
+| Journal | journal.loading |  | Loading your journal | 30 |
+| Journal | journal.error |  | Your journal could not be loaded. | 60 |
+| Journal | journal.empty.title |  | No trades yet | 30 |
+| Journal | journal.empty.body |  | When you click I took this trade on a signal, it is added here. | 90 |
+| Journal | journal.missing |  | This entry could not be found. | 60 |
+| Signal detail: journal | journal.action |  | I took this trade | 24 |
+| Signal detail: journal | journal.action.open |  | In your journal | 24 |
+| Journal | journal.buy |  | Buy | 10 |
+| Journal | journal.sell |  | Sell | 10 |
+| Journal | journal.open |  | Open | 12 |
+| Journal | journal.mine |  | Yours {r} | 24 |
+| Journal | journal.trades |  | Trades | 16 |
+| Journal | journal.totalR |  | Signals total | 20 |
+| Journal | journal.summary.none |  | No finished trades yet | 40 |
+| Journal entry | journal.entry |  | Entry | 16 |
+| Journal entry | journal.stop |  | Stop | 16 |
+| Journal entry | journal.target |  | Target {n} | 16 |
+| Journal entry | journal.outcome |  | Signal result | 24 |
+| Journal entry | journal.outcomeNote |  | Filled in when the signal closes. | 60 |
+| Journal entry | journal.myResult |  | Your result in R (optional) | 40 |
+| Journal entry | journal.note |  | Your note | 24 |
+| Journal entry | journal.save |  | Save | 16 |
+| Journal entry | journal.delete |  | Delete entry | 24 |
+| Journal entry | journal.delete.title |  | Delete this entry? | 40 |
+| Journal entry | journal.delete.body |  | It is removed from your journal. The signal is not affected. | 90 |
+| Journal entry | journal.delete.keep |  | Keep | 16 |
+| Journal entry | journal.delete.confirm |  | Delete | 16 |
+| Journal entry | journal.errResult |  | Enter your result as a number, for example -0.5 or 2. | 70 |
+| Journal entry | journal.errNote |  | A note can be up to 1000 characters. | 60 |
+| Journal entry | journal.errSave |  | This could not be saved. Check your connection and try again. | 80 |

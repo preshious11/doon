@@ -7,6 +7,7 @@ import { Icon } from '@/components/icon';
 import { Screen } from '@/components/screen';
 import { SettingsCard, SettingsRow, SettingsSection, SettingsSwitchRow } from '@/components/settings-list';
 import { haptics } from '@/utils/haptics';
+import { useCopy } from '@/lib/copy';
 import { experienceOptions, marketShortLabels } from '@/content/setup-options';
 import { getRecordSummary } from '@/data/catalogue';
 import { useSetup } from '@/state/setup-context';
@@ -17,6 +18,7 @@ import { maskEmail } from '@/utils/email';
 const themeLabels = { light: 'Light', dark: 'Dark', system: 'System' } as const;
 
 export default function ProfileScreen() {
+  const t = useCopy();
   const styles = useStyles();
   const { email, experience, markets, platforms, watchlist, theme, notifications, hapticsOn, setHapticsOn } = useSetup();
   const level = experienceOptions.find((option) => option.id === experience)?.label;
@@ -54,6 +56,11 @@ export default function ProfileScreen() {
             icon={require('@/assets/icons/analytics-01.svg')}
             value={getRecordSummary('30d').closed === 0 ? 'No results yet' : `${getRecordSummary('30d').winRate} win rate · 30D`}
             onPress={() => router.push('/stats')}
+          />
+          <SettingsRow
+            label={t('journal.title')}
+            icon={require('@/assets/icons/book-open-02.svg')}
+            onPress={() => router.push('/journal')}
           />
           <SettingsRow
             label="Trading level"

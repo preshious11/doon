@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Icon } from '@/components/icon';
 import { PressableFeedback } from '@/components/pressable-feedback';
+import { JournalButton } from '@/components/journal-button';
 import { SecondaryButton } from '@/components/secondary-button';
 import { useCopy } from '@/lib/copy';
 import { openPlatform } from '@/components/signal-detail-platform-row';
@@ -33,6 +34,7 @@ export function SignalDetailActions({ detail }: { detail: SignalDetail }) {
       {!closed ? (
         <View style={styles.row}>
           <SecondaryButton label={t('size.action')} onPress={() => router.push({ pathname: '/position-size-sheet', params: { id: detail.id } })} />
+          <JournalButton signalId={detail.id} />
         </View>
       ) : null}
       <View style={styles.row}>
