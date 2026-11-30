@@ -8,8 +8,9 @@ export function equityBars(totals: readonly number[], limit = 60): EquityBars {
   const size = Math.ceil(totals.length / limit);
   const sampled: number[] = [];
   for (let i = size - 1; i < totals.length + size - 1; i += size) sampled.push(totals[Math.min(i, totals.length - 1)]);
-  const min = Math.min(0, ...sampled);
-  const max = Math.max(0, ...sampled);
+  // The scale comes from every total, so the labels match the real lowest and highest points even when bars are grouped.
+  const min = Math.min(0, ...totals);
+  const max = Math.max(0, ...totals);
   const span = max - min || 1;
   const at = (v: number) => (v - min) / span;
   return { bars: sampled.map((v) => ({ from: at(0), to: at(v) })), zero: at(0), min, max };

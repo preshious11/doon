@@ -10,7 +10,7 @@ import { StateMessage } from '@/components/state-message';
 import { useRemote } from '@/hooks/use-remote';
 import { useCopy } from '@/lib/copy';
 import type { JournalRow, JournalSummary } from '@/lib/journal';
-import { formatPercent, formatR, formatDay } from '@/lib/results-format';
+import { formatPercent, formatR, formatDay, timeframeLabel } from '@/lib/results-format';
 import { supabase } from '@/lib/supabase';
 import { radius, spacing } from '@/theme';
 import { createStyles } from '@/theme/theme-context';
@@ -62,7 +62,7 @@ export default function JournalScreen() {
                   {row.symbol}
                 </AppText>
                 <AppText variant="caption" color="textTertiary">
-                  {`${row.direction === 'buy' ? t('journal.buy') : t('journal.sell')} · ${row.timeframe} · ${formatDay(row.created_at)}`}
+                  {`${row.direction === 'buy' ? t('journal.buy') : t('journal.sell')} · ${timeframeLabel(row.timeframe)} · ${formatDay(row.created_at)}`}
                 </AppText>
               </View>
               <View style={styles.rowEnd}>

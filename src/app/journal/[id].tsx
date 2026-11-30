@@ -14,7 +14,7 @@ import { store } from '@/data/store';
 import { useRemote } from '@/hooks/use-remote';
 import { useCopy } from '@/lib/copy';
 import { MAX_NOTE, parseResult, type JournalRow } from '@/lib/journal';
-import { formatR } from '@/lib/results-format';
+import { formatR, timeframeLabel } from '@/lib/results-format';
 import { supabase } from '@/lib/supabase';
 import { radius, spacing, touchTarget } from '@/theme';
 import { createStyles } from '@/theme/theme-context';
@@ -89,7 +89,7 @@ function Entry({ row }: { row: JournalRow }) {
         {row.symbol}
       </AppText>
       <AppText variant="footnote" color="textSecondary">
-        {`${row.direction === 'buy' ? t('journal.buy') : t('journal.sell')} · ${row.timeframe}`}
+        {`${row.direction === 'buy' ? t('journal.buy') : t('journal.sell')} · ${timeframeLabel(row.timeframe)}`}
       </AppText>
 
       <View style={styles.card}>
@@ -144,6 +144,6 @@ const useStyles = createStyles((colors) => ({
   card: { backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.lg, gap: spacing.md },
   line: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md },
   lineLabel: { flexShrink: 1 },
-  noteInput: { minHeight: touchTarget * 2, textAlignVertical: 'top' },
+  noteInput: { minHeight: touchTarget * 2, textAlignVertical: 'top', borderRadius: radius.md },
   remove: { minHeight: touchTarget, alignItems: 'center', justifyContent: 'center' },
 }));

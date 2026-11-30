@@ -156,7 +156,11 @@ The strings not listed here have not been rewritten yet (see the report).
 | Explore: Bitcoin sentiment | sentiment.label.neutral |  | Neutral | 20 |
 | Explore: Bitcoin sentiment | sentiment.label.greed |  | Greed | 20 |
 | Explore: Bitcoin sentiment | sentiment.label.extremeGreed |  | Extreme greed | 20 |
-| Home and Signals: empty state | quiet.checked |  | In the last 24 hours we checked {assets} assets on {timeframes} timeframes. | 90 |
+| Home and Signals: empty state | quiet.checked |  | In the last 24 hours we checked {assets} on {timeframes}. | 90 |
+| Home and Signals: empty state | quiet.assets |  | {n} assets | 20 |
+| Home and Signals: empty state | quiet.assets.one |  | {n} asset | 20 |
+| Home and Signals: empty state | quiet.frames |  | {n} timeframes | 20 |
+| Home and Signals: empty state | quiet.frames.one |  | {n} timeframe | 20 |
 | Home and Signals: empty state | quiet.none |  | The rules found no setups. | 60 |
 | Home and Signals: empty state | quiet.found |  | The rules found {found} setups. {down} were turned down. | 90 |
 | Home and Signals: empty state | quiet.found.reason |  | The rules found {found} setups. {down} were turned down, mostly because {reason}. | 140 |

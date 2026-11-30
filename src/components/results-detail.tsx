@@ -8,7 +8,7 @@ import { SectionHeader } from '@/components/section-header';
 import { StateMessage } from '@/components/state-message';
 import { useRemote } from '@/hooks/use-remote';
 import { useCopy } from '@/lib/copy';
-import { formatPercent, formatProfitFactor, formatR, sampleLine, type ResultsRow } from '@/lib/results-format';
+import { formatPercent, formatProfitFactor, formatR, sampleLine, timeframeLabel, type ResultsRow } from '@/lib/results-format';
 import { supabase } from '@/lib/supabase';
 import { radius, spacing, touchTarget } from '@/theme';
 import { createStyles } from '@/theme/theme-context';
@@ -80,7 +80,7 @@ export function ResultsDetail() {
       <EquityCurve totals={result.data.curve.map((p) => Number(p.cumulative_r_final_exit ?? 0))} sample={sampleLine(all, t)} />
 
       <Breakdown title={t('results.byRule')} rows={rules} label={(row) => t(`rule.${row.key}`)} />
-      <Breakdown title={t('results.byTimeframe')} rows={timeframes} label={(row) => row.key} />
+      <Breakdown title={t('results.byTimeframe')} rows={timeframes} label={(row) => timeframeLabel(row.key)} />
 
       <View style={styles.card}>
         <AppText variant="footnoteBold" color="textSecondary">

@@ -51,3 +51,17 @@ test('long records are reduced to at most 60 bars and still end on the last tota
   assert.equal(r.max, 199);
   assert.equal(r.bars[r.bars.length - 1].to, 1);
 });
+
+test('timeframes are written the way the rest of the app writes them', () => {
+  assert.equal(f.timeframeLabel('1h'), '1H');
+  assert.equal(f.timeframeLabel('4h'), '4H');
+  assert.equal(f.timeframeLabel('1d'), '1D');
+  assert.equal(f.timeframeLabel('15m'), '15m');
+});
+
+test('the chart scale uses the true lowest and highest totals even when bars are grouped', () => {
+  const totals = Array.from({ length: 130 }, (_, i) => (i === 61 ? -50 : -1));
+  const r = c.equityBars(totals);
+  assert.equal(r.min, -50);
+  assert.ok(r.bars.every((b) => b.to >= 0 && b.to <= 1));
+});

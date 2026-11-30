@@ -1,7 +1,11 @@
 // "No signals today, and why": the lines under an empty state on Home and Signals. Plain, short, and never an internal name.
 const row = (key, text, max) => ({ key, screen: 'Home and Signals: empty state', file: 'src/components/quiet-summary.tsx', old: '', text, max });
 module.exports = [
-  row('quiet.checked', 'In the last 24 hours we checked {assets} assets on {timeframes} timeframes.', 90),
+  row('quiet.checked', 'In the last 24 hours we checked {assets} on {timeframes}.', 90),
+  row('quiet.assets', '{n} assets', 20),
+  row('quiet.assets.one', '{n} asset', 20),
+  row('quiet.frames', '{n} timeframes', 20),
+  row('quiet.frames.one', '{n} timeframe', 20),
   row('quiet.none', 'The rules found no setups.', 60),
   row('quiet.found', 'The rules found {found} setups. {down} were turned down.', 90),
   row('quiet.found.reason', 'The rules found {found} setups. {down} were turned down, mostly because {reason}.', 140),
