@@ -13,16 +13,30 @@ function env(name) {
   return line ? line.slice(name.length + 1).trim() : undefined;
 }
 
+// These tests insert, update and delete rows (and roll them back). They run ONLY on a test database, never on the production project.
+// Build it with: node supabase/dev/replay.js --name doon_test --keep   (replays every migration into a database called doon_test).
+const TEST_DB = process.env.DOON_DB || 'doon_test';
+if (!/^doon_(test|replay_)[a-z0-9_]*$/.test(TEST_DB)) {
+  console.error(`Refusing to run: "${TEST_DB}" is not a test database. The database tests only run on a database whose name starts with doon_test or doon_replay_.`);
+  process.exit(2);
+}
+
 (async () => {
   const client = new Client({
     host: env('SUPABASE_DB_HOST') || 'aws-1-eu-west-1.pooler.supabase.com',
     port: 5432,
     user: env('SUPABASE_DB_USER') || 'postgres.etiqisoxcvfiokptdfyd',
     password: env('SUPABASE_DB_PASSWORD'),
-    database: process.env.DOON_DB || 'postgres',
+    database: TEST_DB,
     ssl: { rejectUnauthorized: false },
   });
   await client.connect();
+  const who = (await client.query('select current_database() as name')).rows[0].name;
+  if (who !== TEST_DB || !/^doon_(test|replay_)/.test(who)) {
+    console.error(`Refusing to run: connected to "${who}", which is not a test database.`);
+    await client.end();
+    process.exit(2);
+  }
   // Never leave a session behind: the server drops it if it sits idle inside a test transaction, and gives up on locks instead of waiting for ever.
   await client.query("set idle_in_transaction_session_timeout = '60s'");
   await client.query("set lock_timeout = '30s'");

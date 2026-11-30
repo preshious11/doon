@@ -3,6 +3,7 @@
 //
 //   node supabase/dev/replay.js            replay, test, drop
 //   node supabase/dev/replay.js --keep     leave the scratch database for inspection
+//   node supabase/dev/replay.js --name doon_test --keep    (re)build the standing test database that `npm run test:db` uses
 //
 // Supabase's own pieces (the auth schema, pg_cron, pg_net, Vault) are replaced by small stand-ins so the migrations can run
 // on a plain database. Everything else is the real migration text.
@@ -87,9 +88,16 @@ create publication supabase_realtime;
 
 (async () => {
   const keep = process.argv.includes('--keep');
-  const name = `doon_replay_${Date.now()}`;
+  const named = process.argv.indexOf('--name');
+  const name = named > -1 ? process.argv[named + 1] : `doon_replay_${Date.now()}`;
+  // Only a database whose name starts with doon_test or doon_replay_ may be created or dropped here. Production is called postgres.
+  if (!/^doon_(test|replay_)[a-z0-9_]*$/.test(name)) throw new Error(`refusing to touch a database called "${name}"`);
   const admin = new Client({ ...base, database: 'postgres' });
   await admin.connect();
+  if (named > -1) {
+    await admin.query(`select pg_terminate_backend(pid) from pg_stat_activity where datname = '${name}' and pid <> pg_backend_pid()`);
+    await admin.query(`drop database if exists ${name}`);
+  }
   await admin.query(`create database ${name}`);
   console.log(`scratch database ${name} created (empty)`);
   const db = new Client({ ...base, database: name });
