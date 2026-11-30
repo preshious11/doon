@@ -220,7 +220,9 @@ begin
   assert why like 'max new published signals per hour%', 'expected hourly cap, got: ' || coalesce(why, 'pass');
 
   -- Move that published signal to 2 hours ago and add a second buy in same class -> hits max 2 active per class+direction.
+  perform set_config('doon.audited_override', 'on', true); -- test fixture only: production code never does this
   update signals set direction = 'buy', entry_price = 100, stop_loss = 97, tp1 = 103, tp2 = 106, tp3 = 109, published_at = now() - interval '2 hours' where asset_id = a1 and not is_sample;
+  perform set_config('doon.audited_override', 'off', true);
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, tp2, tp3, status, is_sample, published_at)
   values (a2, 'buy', '1h', 100, 97, 103, 106, 109, 'active', false, now() - interval '2 hours');
   why := vet_candidate(c);

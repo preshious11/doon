@@ -1,0 +1,15 @@
+drop trigger signals_levels_locked on signals;
+drop trigger signals_no_delete on signals;
+drop trigger signal_events_no_delete on signal_events;
+drop trigger signals_no_truncate on signals;
+drop trigger signal_events_no_truncate on signal_events;
+create trigger signals_no_delete before delete on signals for each row execute function forbid_delete();
+create trigger signal_events_no_delete before delete on signal_events for each row execute function forbid_delete();
+drop function audited_signal_change(uuid, jsonb, text, text);
+drop function audited_signal_delete(uuid, text, text);
+drop function guard_signal_levels();
+drop function guard_signal_delete();
+drop function forbid_truncate();
+drop function signal_override_open();
+drop table signal_audit;
+delete from supabase_migrations.schema_migrations where version = '20261130000100';
