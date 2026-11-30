@@ -35,7 +35,7 @@ export default function SignalsSortSheet() {
   const timeframes = [...new Set(getSignals(undefined, markets).map((signal) => signal.timeframe).filter((value): value is string => !!value))];
 
   return (
-    <SheetFrame
+    <SheetFrame fill
       title={t('sort.signals.title')}
       subtitle={t('sort.signals.subtitle')}
       footer={

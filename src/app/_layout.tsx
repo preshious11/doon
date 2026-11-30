@@ -36,12 +36,12 @@ const compactSheetRoutes = [
   'delete-account-sheet',
   'stats-sort-sheet',
   'stats-assets-sheet',
-  'signals-sort-sheet',
   'chart-interval-sheet',
   'position-size-sheet',
 ] as const;
 
 const scrollableSheetRoutes = [
+  'signals-sort-sheet',
   'platforms-sheet',
   'signal-platforms-sheet',
 ] as const;
