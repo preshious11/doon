@@ -7,6 +7,7 @@ import { BackButton } from '@/components/back-button';
 import { SidePill } from '@/components/side-pill';
 import { Icon } from '@/components/icon';
 import { PairIcon } from '@/components/pair-icon';
+import { ResultsDetail } from '@/components/results-detail';
 import { Pill } from '@/components/pill';
 import { PressableFeedback } from '@/components/pressable-feedback';
 import { Screen } from '@/components/screen';
@@ -215,6 +216,8 @@ export default function StatsScreen() {
           </View>
         )}
       </View>
+
+      <ResultsDetail />
     </Screen>
   );
 }

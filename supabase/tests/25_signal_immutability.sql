@@ -97,3 +97,23 @@ begin
   reset role;
   assert exists (select 1 from signals where id = sid), 'deleting an account never deletes signals';
 end $$;
+
+-- test: the signal history lists events and corrected levels, and keeps the reason private
+do $$
+declare a uuid; sid uuid; u uuid := gen_random_uuid(); n int;
+begin
+  select id into a from assets where asset_class = 'crypto' limit 1;
+  update signals set status = 'cancelled', closed_at = now() where asset_id = a and not is_sample and status in ('active', 'tp1_hit', 'tp2_hit');
+  insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, status, is_sample, published_at, expires_at)
+  values (a, 'buy', '1h', 100, 97, 103, 'active', false, now(), now() + interval '1 day') returning id into sid;
+  insert into signal_events (signal_id, kind) values (sid, 'published');
+  perform audited_signal_change(sid, '{"stop_loss": 96.5}'::jsonb, 'secret reason', 'test');
+  insert into auth.users (id, email, instance_id, aud, role) values (u, 'hist@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated');
+  perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from signal_history where signal_id = sid;
+  assert n = 2, 'one event and one correction, got ' || n;
+  assert (select (change->'stop_loss'->>'to')::numeric from signal_history where signal_id = sid and kind = 'levels_changed') = 96.5, 'the new stop is shown';
+  assert not (select to_jsonb(h)::text like '%secret reason%' from signal_history h where kind = 'levels_changed' and signal_id = sid), 'the reason stays private';
+  reset role;
+end $$;

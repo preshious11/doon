@@ -5,6 +5,7 @@ import { AppText } from '@/components/app-text';
 import { BackButton } from '@/components/back-button';
 import { Screen } from '@/components/screen';
 import { SectionHeader } from '@/components/section-header';
+import { SignalHistory } from '@/components/signal-history';
 import { SignalDetailActions } from '@/components/signal-detail-actions';
 import { AssetChart } from '@/components/asset-chart';
 import { SignalDetailHeader } from '@/components/signal-detail-header';
@@ -131,6 +132,8 @@ export default function SignalDetailScreen() {
             </View>
           </View>
         ) : null}
+
+        <SignalHistory signalId={detail.id} />
 
         {detail.news.length > 0 ? (
           <View style={styles.section}>

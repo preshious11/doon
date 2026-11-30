@@ -146,3 +146,57 @@ The strings not listed here have not been rewritten yet (see the report).
 | Setup: platforms | setup.platforms.button | Next | Continue | 20 |
 | Setup: watchlist | setup.watchlist.line | Please select all that apply | Pick assets to keep an eye on. You can change this later. | 90 |
 | Setup: watchlist | setup.watchlist.button | Complete | Finish setup | 20 |
+| Signal detail: history | history.title |  | History | 24 |
+| Signal detail: history | history.empty |  | Nothing has happened to this signal yet. | 60 |
+| Signal detail: history | history.error |  | The history could not be loaded. | 60 |
+| Signal detail: history | history.retry |  | Try again | 24 |
+| Signal detail: history | history.loading |  | Loading history | 30 |
+| Signal detail: history | history.kind.published |  | Signal published | 40 |
+| Signal detail: history | history.kind.entry_reached |  | Entry reached | 40 |
+| Signal detail: history | history.kind.tp1_hit |  | Target 1 reached | 40 |
+| Signal detail: history | history.kind.tp2_hit |  | Target 2 reached | 40 |
+| Signal detail: history | history.kind.tp3_hit |  | Target 3 reached | 40 |
+| Signal detail: history | history.kind.stopped |  | Stopped out | 40 |
+| Signal detail: history | history.kind.expired |  | Expired | 40 |
+| Signal detail: history | history.kind.cancelled |  | Cancelled before entry | 40 |
+| Signal detail: history | history.kind.manual_closed |  | Closed by Doon | 40 |
+| Signal detail: history | history.kind.levels_changed |  | A level was corrected | 40 |
+| Signal detail: history | history.change |  | {level} changed from {from} to {to} | 70 |
+| Signal detail: history | history.level.direction |  | Direction | 20 |
+| Signal detail: history | history.level.timeframe |  | Timeframe | 20 |
+| Signal detail: history | history.level.entry_price |  | Entry | 20 |
+| Signal detail: history | history.level.stop_loss |  | Stop | 20 |
+| Signal detail: history | history.level.tp1 |  | Target 1 | 20 |
+| Signal detail: history | history.level.tp2 |  | Target 2 | 20 |
+| Signal detail: history | history.level.tp3 |  | Target 3 | 20 |
+| Stats: detail | results.error |  | The detailed results could not be loaded. | 60 |
+| Stats: detail | results.retry |  | Try again | 24 |
+| Stats: detail | results.loading |  | Loading results | 30 |
+| Stats: detail | results.title |  | Held to the final exit | 40 |
+| Stats: detail | results.firstTarget |  | Reached the first target | 40 |
+| Stats: detail | results.finalExit |  | Average R if held to the final exit | 60 |
+| Stats: detail | results.firstTargetNote |  | A signal can reach the first target and then be stopped out. The second number counts the whole trade. | 140 |
+| Stats: detail | results.finished |  | Finished in profit | 30 |
+| Stats: detail | results.lost |  | Finished in loss | 30 |
+| Stats: detail | results.profitFactor |  | Profit factor | 30 |
+| Stats: detail | results.noLosses |  | No losses yet | 30 |
+| Stats: detail | results.drawdown |  | Largest drop | 30 |
+| Stats: detail | results.net |  | Total result | 30 |
+| Stats: detail | results.curve.title |  | Running total in R | 30 |
+| Stats: detail | results.curve.label |  | Running total of R over {n} signals, ending at {end}. | 80 |
+| Stats: detail | results.curve.empty |  | The chart appears after the first finished signal. | 70 |
+| Stats: detail | results.byRule |  | By rule | 20 |
+| Stats: detail | results.byTimeframe |  | By timeframe | 20 |
+| Stats: detail | results.counts.title |  | Not counted as wins or losses | 40 |
+| Stats: detail | results.cancelled |  | Cancelled | 20 |
+| Stats: detail | results.expired |  | Expired | 20 |
+| Stats: detail | results.neverEntered |  | Never entered | 20 |
+| Stats: detail | results.short |  | The record is still short. Under 30 signals is too few to say how the signals perform. | 120 |
+| Stats: detail | results.sample |  | {n} signals, {from} to {to} | 50 |
+| Stats: detail | results.sample.one |  | {n} signal, {from} to {to} | 50 |
+| Stats: detail | results.sample.none |  | No finished signals yet | 40 |
+| Stats: detail | results.howLink |  | How results are counted | 40 |
+| Stats: detail | results.past |  | Past results do not predict future results. | 70 |
+| Stats: detail | rule.ema_cross |  | EMA cross | 24 |
+| Stats: detail | rule.breakout |  | Breakout | 24 |
+| How results are counted | method.error |  | This page could not be loaded. | 60 |

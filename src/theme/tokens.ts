@@ -42,6 +42,9 @@ export const tabBar = {
 
 export const controlHeight = 36;
 
+/** Height of the running-total chart on the Stats screen. */
+export const chartHeight = 96;
+
 export const badgeSize = { dot: 8, icon: 40, glyph: 28, hero: 64 } as const;
 
 export const layout = {
