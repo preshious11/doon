@@ -5,12 +5,15 @@ import { View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Icon } from '@/components/icon';
 import { PressableFeedback } from '@/components/pressable-feedback';
+import { SecondaryButton } from '@/components/secondary-button';
+import { useCopy } from '@/lib/copy';
 import { openPlatform } from '@/components/signal-detail-platform-row';
 import type { SignalDetail } from '@/data/signal-detail-types';
 import { iconSize, radius, spacing, touchTarget } from '@/theme';
 import { createStyles, useColors } from '@/theme/theme-context';
 
 export function SignalDetailActions({ detail }: { detail: SignalDetail }) {
+  const t = useCopy();
   const styles = useStyles();
   const colors = useColors();
   const closed = detail.status === 'closed';
@@ -27,6 +30,11 @@ export function SignalDetailActions({ detail }: { detail: SignalDetail }) {
             ? 'Not financial advice. Trading carries risk.'
             : 'A target has been hit, so this entry is no longer open.'}
       </AppText>
+      {!closed ? (
+        <View style={styles.row}>
+          <SecondaryButton label={t('size.action')} onPress={() => router.push({ pathname: '/position-size-sheet', params: { id: detail.id } })} />
+        </View>
+      ) : null}
       <View style={styles.row}>
         {!tradeable ? (
           <PressableFeedback

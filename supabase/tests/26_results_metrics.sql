@@ -75,7 +75,7 @@ begin
   select jsonb_agg(to_jsonb(s) order by period, asset_class, symbol) into before_stats from signal_stats s;
   select * into r from results_summary where dimension = 'all';
   assert r.n = 4, 'four entered and finished trades, got ' || r.n;
-  assert r.first_target_count = 2 and r.first_target_rate = 50.0, 'two of four reached the first target';
+  assert r.first_target_count = 3 and r.first_target_rate = 75.0, 'three of four reached the first target (the expired one had reached target 1 before time ran out)';
   assert r.avg_r_rule = 1.00, 'rule R averages 1.00, got ' || r.avg_r_rule;
   assert r.avg_r_final_exit = 0.35, 'final exit R averages 0.35, got ' || r.avg_r_final_exit;
   assert r.profit_factor = 1.70, 'profit factor 3.4 / 2 = 1.70, got ' || r.profit_factor;

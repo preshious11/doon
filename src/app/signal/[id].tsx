@@ -5,6 +5,7 @@ import { AppText } from '@/components/app-text';
 import { BackButton } from '@/components/back-button';
 import { Screen } from '@/components/screen';
 import { SectionHeader } from '@/components/section-header';
+import { RuleLessonLink } from '@/components/rule-lesson-link';
 import { SignalHistory } from '@/components/signal-history';
 import { SignalDetailActions } from '@/components/signal-detail-actions';
 import { AssetChart } from '@/components/asset-chart';
@@ -132,6 +133,8 @@ export default function SignalDetailScreen() {
             </View>
           </View>
         ) : null}
+
+        <RuleLessonLink signalId={detail.id} />
 
         <SignalHistory signalId={detail.id} />
 

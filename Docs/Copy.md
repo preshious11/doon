@@ -200,3 +200,22 @@ The strings not listed here have not been rewritten yet (see the report).
 | Stats: detail | rule.ema_cross |  | EMA cross | 24 |
 | Stats: detail | rule.breakout |  | Breakout | 24 |
 | How results are counted | method.error |  | This page could not be loaded. | 60 |
+| Signal detail: position size | size.action |  | Position size | 24 |
+| Position size sheet | size.title |  | Position size | 24 |
+| Position size sheet | size.subtitle |  | Uses this signal entry and stop. | 60 |
+| Position size sheet | size.account |  | Account size | 24 |
+| Position size sheet | size.risk |  | Risk per trade, in % | 30 |
+| Position size sheet | size.riskAmount |  | Amount at risk | 30 |
+| Position size sheet | size.distance |  | Distance to the stop | 30 |
+| Position size sheet | size.units |  | Position size | 30 |
+| Position size sheet | size.lots |  | Lots | 20 |
+| Position size sheet | size.lotsNote |  | Assumes your account currency is the quote currency of the pair. | 80 |
+| Position size sheet | size.warn |  | Risking more than {percent}% of your account on one trade is high. | 80 |
+| Position size sheet | size.errAccount |  | Enter your account size. | 50 |
+| Position size sheet | size.errRisk |  | Enter a risk above 0. | 50 |
+| Position size sheet | size.errCap |  | The most you can enter is 10%. | 50 |
+| Position size sheet | size.errDistance |  | This signal has no distance between entry and stop. | 70 |
+| Position size sheet | size.estimate |  | These are estimates. Check the numbers with your broker. | 80 |
+| Position size sheet | size.device |  | Your last values are kept on this phone only. | 70 |
+| Position size sheet | size.missing |  | This signal could not be found. | 50 |
+| Signal detail: lesson | lesson.rule.link |  | What is this? | 24 |

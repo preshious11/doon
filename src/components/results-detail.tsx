@@ -96,7 +96,7 @@ export function ResultsDetail() {
       <PressableFeedback
         accessibilityRole="link"
         accessibilityLabel={t('results.howLink')}
-        onPress={() => router.push('/how-results-are-counted' as never) /* typed routes regenerate when Metro next starts */}
+        onPress={() => router.push('/how-results-are-counted')}
         style={styles.link}>
         <AppText variant="bodyMedium" color="link">
           {t('results.howLink')}

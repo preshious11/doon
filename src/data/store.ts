@@ -1,3 +1,4 @@
+import { ruleLessonRows, type RuleLessonRow } from '@/lib/rule-lessons';
 import { supabase } from '@/lib/supabase';
 
 export type AssetRow = {
@@ -46,6 +47,7 @@ export type SignalRow = {
   close_text?: string | null;
   close_text_status?: string | null;
   facts?: unknown;
+  rule?: string | null;
   explanation_status?: 'none' | 'pending' | 'ready' | 'gave_up' | null;
   explanation_text?: string | null;
   published_at: string;
@@ -156,7 +158,7 @@ function check<T>(label: string, result: { data: T[] | null; error: { message: s
 }
 
 export async function loadCatalogue(): Promise<void> {
-  const [assets, platforms, signals, signalEvents, marks, flags, stats, news, alerts, lessons, levels] = await Promise.all([
+  const [assets, platforms, signals, signalEvents, marks, flags, stats, news, alerts, lessons, levels, ruleLessons] = await Promise.all([
     supabase.from('assets').select('*, latest_prices(price, change_24h_pct, is_sample, fetched_at)').eq('is_active', true).order('symbol'),
     supabase.from('platforms').select('id, name, slug, logo_url, url, app_url, markets').eq('is_active', true).order('sort_order').order('name'),
     supabase.from('signals').select('*').order('published_at', { ascending: false }).limit(200),
@@ -168,6 +170,8 @@ export async function loadCatalogue(): Promise<void> {
     supabase.from('market_alerts').select('*').order('created_at', { ascending: false }).limit(5),
     supabase.from('lessons').select('id, title, level, reading_minutes, body, url, source_name, sections, cover_url, sort_order').order('sort_order'),
     supabase.from('experience_levels').select('id, label').order('sort_order'),
+    supabase.from('rule_lessons_current').select('rule, title, body, reading_minutes'),
+    supabase.from('rule_lessons_current').select('rule, title, body, reading_minutes'),
   ]);
   cache = {
     assets: check('assets', assets) as unknown as AssetRow[],
@@ -179,7 +183,8 @@ export async function loadCatalogue(): Promise<void> {
     stats: check('signal_stats', stats) as unknown as SignalStatRow[],
     news: check('news', news) as unknown as NewsRow[],
     alerts: check('alerts', alerts) as unknown as AlertRow[],
-    lessons: check('lessons', lessons) as unknown as LessonRow[],
+    lessons: [...(check('lessons', lessons) as unknown as LessonRow[]), ...ruleLessonRows(check('rule_lessons', ruleLessons) as unknown as RuleLessonRow[])],
     levels: check('levels', levels),
   };
 }
+

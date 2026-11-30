@@ -38,6 +38,7 @@ const compactSheetRoutes = [
   'stats-assets-sheet',
   'signals-sort-sheet',
   'chart-interval-sheet',
+  'position-size-sheet',
 ] as const;
 
 const scrollableSheetRoutes = [
