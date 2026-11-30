@@ -54,12 +54,9 @@ export function TermsAgreement({ mode, showTitle = true, busy, error, onAccept, 
         showsVerticalScrollIndicator>
         {showTitle ? (
           <AppText variant="title" accessibilityRole="header">
-            {mode === 'returning' ? t('legal.returning.title') : t('legal.modal.title')}
+            {t('legal.modal.title')}
           </AppText>
         ) : null}
-        <AppText variant="subheadMedium" color="textSecondary">
-          {mode === 'returning' ? t('legal.returning.intro') : t('legal.modal.intro')}
-        </AppText>
         {state.status === 'loading' ? <ActivityIndicator /> : null}
         {state.status === 'error' ? (
           <View style={styles.stack}>
@@ -70,11 +67,6 @@ export function TermsAgreement({ mode, showTitle = true, busy, error, onAccept, 
           </View>
         ) : null}
         {state.status === 'ready' ? state.documents.map((doc) => <Document key={doc.kind} view={doc} />) : null}
-        {state.status === 'ready' ? (
-          <AppText variant="footnote" color="textTertiary">
-            {t('legal.endMarker')}
-          </AppText>
-        ) : null}
       </ScrollView>
 
       <View style={styles.footer}>

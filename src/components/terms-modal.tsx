@@ -31,7 +31,7 @@ export function TermsModal({
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const ios = Platform.OS === 'ios';
-  const title = mode === 'returning' ? t('legal.returning.title') : t('legal.modal.title');
+  const title = t('legal.modal.title');
   return (
     <Modal
       visible={visible}

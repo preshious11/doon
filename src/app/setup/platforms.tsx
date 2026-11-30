@@ -8,11 +8,9 @@ import { SearchField } from '@/components/search-field';
 import { SetupStep } from '@/components/setup-step';
 import { getPlatformOptions } from '@/content/setup-options';
 import { useSetup } from '@/state/setup-context';
-import { useCopy } from '@/lib/copy';
 import { spacing } from '@/theme';
 
 export default function PlatformsScreen() {
-  const t = useCopy();
   const { platforms, togglePlatform } = useSetup();
   const [query, setQuery] = useState('');
   const matches = getPlatformOptions().filter((p) => p.label.toLowerCase().includes(query.trim().toLowerCase()));
@@ -20,9 +18,8 @@ export default function PlatformsScreen() {
   return (
     <SetupStep
       step={2}
-      hint={t('setup.platforms.line')}
-      title={t('setup.platforms.title')}
-      nextLabel={t('setup.platforms.button')}
+      hint="Please select all that apply"
+      title="Where do you place your trades?"
       nextDisabled={platforms.length === 0}
       onNext={() => router.push('/setup/watchlist')}
       onSkip={() => router.push('/setup/watchlist')}>

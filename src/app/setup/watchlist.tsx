@@ -30,9 +30,9 @@ export default function WatchlistSetupScreen() {
   return (
     <SetupStep
       step={3}
-      hint={t('setup.watchlist.line')}
+      hint="Please select all that apply"
       title={t('setup.watchlist.title')}
-      nextLabel={t('setup.watchlist.button')}
+      nextLabel="Complete"
       nextDisabled={watchlist.length === 0}
       onNext={finish}
       onSkip={finish}>

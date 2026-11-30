@@ -42,7 +42,6 @@ export default function NameSheet() {
   return (
     <SheetFrame
       title={t('profile.name.title')}
-      subtitle={t('profile.name.line')}
       footer={<Button label={t('profile.name.save')} onPress={save} disabled={busy} />}>
       <View style={{ paddingBottom: spacing.lg }}>
         <TextField
