@@ -3,6 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 import { generateExplanations, generateCloseTexts } from './ai-text.ts';
 import { ingestExternalProviders } from './providers.ts';
+import { refreshSentiment } from './sentiment.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': Deno.env.get('ALLOWED_ORIGIN') ?? 'null',
@@ -131,6 +132,19 @@ serve(async (req: Request) => {
       results['ai_close_text'] = { status: 'success', data: await generateCloseTexts(supabase, geminiKey) };
     } catch (aiErr: unknown) {
       results['ai_close_text'] = { status: 'failed', error: aiErr instanceof Error ? aiErr.message : String(aiErr) };
+    }
+
+    // 9. The Bitcoin fear and greed index, at most once every three hours. A failure here never touches signals.
+    try {
+      const fetchJson = async (url: string) => {
+        const response = await fetchWithTimeout(url, { headers: { accept: 'application/json' } });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json();
+      };
+      const outcome = await refreshSentiment(supabase as unknown as Parameters<typeof refreshSentiment>[0], fetchJson);
+      results['sentiment'] = { status: outcome.status === 'failed' || outcome.status === 'bad_answer' ? 'failed' : 'success', data: outcome };
+    } catch (sentimentErr: unknown) {
+      results['sentiment'] = { status: 'failed', error: sentimentErr instanceof Error ? sentimentErr.message : String(sentimentErr) };
     }
 
     return new Response(

@@ -146,6 +146,16 @@ The strings not listed here have not been rewritten yet (see the report).
 | Setup: platforms | setup.platforms.button | Next | Continue | 20 |
 | Setup: watchlist | setup.watchlist.line | Please select all that apply | Pick assets to keep an eye on. You can change this later. | 90 |
 | Setup: watchlist | setup.watchlist.button | Complete | Finish setup | 20 |
+| Explore: Bitcoin sentiment | sentiment.title |  | Bitcoin sentiment | 30 |
+| Explore: Bitcoin sentiment | sentiment.value |  | {value} out of 100 | 24 |
+| Explore: Bitcoin sentiment | sentiment.updated |  | Updated {when} | 30 |
+| Explore: Bitcoin sentiment | sentiment.credit |  | Source: Alternative.me | 30 |
+| Explore: Bitcoin sentiment | sentiment.a11y |  | Bitcoin sentiment: {value} out of 100, {label} | 70 |
+| Explore: Bitcoin sentiment | sentiment.label.extremeFear |  | Extreme fear | 20 |
+| Explore: Bitcoin sentiment | sentiment.label.fear |  | Fear | 20 |
+| Explore: Bitcoin sentiment | sentiment.label.neutral |  | Neutral | 20 |
+| Explore: Bitcoin sentiment | sentiment.label.greed |  | Greed | 20 |
+| Explore: Bitcoin sentiment | sentiment.label.extremeGreed |  | Extreme greed | 20 |
 | Signal detail: history | history.title |  | History | 24 |
 | Signal detail: history | history.empty |  | Nothing has happened to this signal yet. | 60 |
 | Signal detail: history | history.error |  | The history could not be loaded. | 60 |

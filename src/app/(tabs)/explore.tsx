@@ -8,6 +8,7 @@ import { HeaderActions, HeaderButton, ScreenHeader } from '@/components/header-a
 import { LessonCard } from '@/components/lesson-card';
 import { NewsCard } from '@/components/news-card';
 import { Screen } from '@/components/screen';
+import { SentimentCard } from '@/components/sentiment-card';
 import { SegmentedControl } from '@/components/segmented-control';
 import { getLessons, getMarketNews } from '@/data/catalogue';
 import { useLive } from '@/data/live';
@@ -50,6 +51,7 @@ export default function ExploreScreen() {
       </View>
       {section === 'news' ? (
         <View style={styles.list}>
+          <SentimentCard />
           <NewsCard items={getMarketNews(userMarkets)} />
         </View>
       ) : (
