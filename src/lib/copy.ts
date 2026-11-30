@@ -5,7 +5,8 @@ import { copyDefaults } from '@/content/copy-defaults';
 import { resolveCopy } from '@/lib/copy-core';
 import { supabase } from '@/lib/supabase';
 
-const CACHE_KEY = 'doon:app-copy';
+// Changed when the saved wording on phones must be thrown away (the old rewritten wording was saved under the previous key).
+const CACHE_KEY = 'doon:app-copy-2';
 
 // "cached" is what was stored on this phone last time; "remote" is what the backend returned this session.
 let cached: Record<string, string> = {};
