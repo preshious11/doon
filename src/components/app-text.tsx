@@ -1,7 +1,9 @@
+import { createElement } from 'react';
 import { Text, type TextProps } from 'react-native';
 
 import { useScale } from '@/hooks/use-scale';
 import { maxFontScale, readingWidth, scaleRange, typography, type ColorRole, type TypographyRole } from '@/theme';
+// @ts-ignore TS6142: theme-context is TSX, and this file may be compiled without JSX enabled.
 import { useColors } from '@/theme/theme-context';
 
 export type AppTextProps = TextProps & {
@@ -35,13 +37,14 @@ export function AppText({
   const fontSize = Math.max(scaleRange.minFontSize, Math.round(base.fontSize * scale));
   const lineHeight = Math.round(base.lineHeight * (fontSize / base.fontSize));
   const long = variant === 'articleBody' ? { maxWidth: readingWidth.body } : null;
-  return (
-    <Text
-      style={[base, { fontSize, lineHeight, color: colors[color] }, long, color === 'link' && { textDecorationLine: 'underline' }, tabular && { fontVariant: ['tabular-nums'] }, style]}
-      maxFontSizeMultiplier={maxFontSizeMultiplier}
-      textBreakStrategy={balanced ? 'balanced' : undefined}
-      {...rest}>
-      {balanced && typeof children === 'string' ? keepLastWordsTogether(children) : children}
-    </Text>
+  return createElement(
+    Text,
+    {
+      style: [base, { fontSize, lineHeight, color: colors[color] }, long, color === 'link' && { textDecorationLine: 'underline' }, tabular && { fontVariant: ['tabular-nums'] }, style],
+      maxFontSizeMultiplier,
+      textBreakStrategy: balanced ? 'balanced' : undefined,
+      ...rest,
+    },
+    balanced && typeof children === 'string' ? keepLastWordsTogether(children) : children,
   );
 }
