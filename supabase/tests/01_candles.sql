@@ -67,7 +67,7 @@ end $$;
 
 -- test: four-hour candles are built from hourly ones
 do $$
-declare a uuid; c record; d timestamptz := date_trunc('day', now()) - interval '3 days';
+declare a uuid; c record; d timestamptz := date_trunc('week', now()) - interval '5 days'; -- always a Wednesday: forex is closed at weekends
 begin
   select id into a from assets where symbol = 'EUR/USD';
   delete from candles where asset_id = a;
