@@ -34,7 +34,7 @@ insert into app_copy (key, locale, text, version, max_len) values
   ('home.empty.body', 'en', 'The market is quiet now. We''ll notify you when the next one is live.', 1, 90),
   ('home.empty.action', 'en', 'See recent results', 1, 20),
   ('signals.empty.title', 'en', 'No signals match', 1, 40),
-  ('signals.empty.body', 'en', 'Try a different market, or check back soon. New vetted signals appear here as soon as they are live.', 1, 110),
+  ('signals.empty.body', 'en', 'Try a different market, or check back soon.', 1, 110),
   ('signals.empty.action', 'en', 'Show all markets', 1, 20),
   ('watchlist.empty.title', 'en', 'Your watchlist is empty', 1, 40),
   ('watchlist.empty.body', 'en', 'Add the assets you follow to see their prices and signals here.', 1, 90),

@@ -39,12 +39,12 @@
   },
   "devDependencies": {
     "@types/react": "~19.3.2",
-    "@web3icons/core": "^4.0.61",
+    "@web3icons/core": "^4.0.62",
     "cryptocurrency-icons": "^0.18.1",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
     "pg": "^8.23.1",
-    "simple-icons": "^16.38.1",
+    "simple-icons": "^16.39.0",
     "typescript": "~6.0.3"
   },
   "scripts": {

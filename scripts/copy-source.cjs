@@ -53,7 +53,7 @@ module.exports = [
   { key: 'home.empty.body', screen: 'Home', file: 'src/app/(tabs)/home.tsx', old: "The market is quiet now. We'll notify you when the next one is live.", text: "The market is quiet now. We'll notify you when the next one is live.", max: 90 },
   { key: 'home.empty.action', screen: 'Home', file: 'src/app/(tabs)/home.tsx', old: 'See recent results', text: "See recent results", max: 20 },
   { key: 'signals.empty.title', screen: 'Signals', file: 'src/app/(tabs)/signals.tsx', old: 'No signals match', text: "No signals match", max: 40 },
-  { key: 'signals.empty.body', screen: 'Signals', file: 'src/app/(tabs)/signals.tsx', old: 'Try a different market, or check back soon. New vetted signals appear here as soon as they are live.', text: "Try a different market, or check back soon. New vetted signals appear here as soon as they are live.", max: 110 },
+  { key: 'signals.empty.body', screen: 'Signals', file: 'src/app/(tabs)/signals.tsx', old: 'Try a different market, or check back soon. ', text: "Try a different market, or check back soon.", max: 110 },
   { key: 'signals.empty.action', screen: 'Signals', file: 'src/app/(tabs)/signals.tsx', old: 'Show selected markets', text: "Show all markets", max: 20 },
   { key: 'watchlist.empty.title', screen: 'Watchlist', file: 'src/app/(tabs)/watchlist.tsx', old: 'Your watchlist is empty', text: "Your watchlist is empty", max: 40 },
   { key: 'watchlist.empty.body', screen: 'Watchlist', file: 'src/app/(tabs)/watchlist.tsx', old: 'Add the assets you follow to see their prices and signals here.', text: "Add the assets you follow to see their prices and signals here.", max: 90 },
