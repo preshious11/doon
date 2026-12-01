@@ -50,10 +50,6 @@ __pycache__/
 
 # markdown docs (excluded from remote)
 *.md
-!Docs/Copy.md
-!Docs/UI_Refinement.md
-!Docs/Hardcoded_Audit.md
-!Docs/Migrations.md
 
 
 # Production validation output
@@ -65,3 +61,6 @@ supabase/.temp/
 # Firebase config (private)
 google-services.json
 *-firebase-adminsdk-*.json
+
+# project docs, screenshots and audits stay on this computer
+Docs/
