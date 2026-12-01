@@ -46,7 +46,7 @@ export const copyDefaults: Record<string, string> = {
   "home.empty.body": "The market is quiet now. We'll notify you when the next one is live.",
   "home.empty.action": "See recent results",
   "signals.empty.title": "No signals match",
-  "signals.empty.body": "Try a different market, or check back soon. New vetted signals appear here as soon as they are live.",
+  "signals.empty.body": "Try a different market, or check back soon.",
   "signals.empty.action": "Show all markets",
   "watchlist.empty.title": "Your watchlist is empty",
   "watchlist.empty.body": "Add the assets you follow to see their prices and signals here.",

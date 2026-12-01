@@ -28,7 +28,6 @@ const compactSheetRoutes = [
   'theme-sheet',
   'name-sheet',
   'notifications-sheet',
-  'notification-permission-sheet',
   'notification-settings-sheet',
   'trading-level-sheet',
   'markets-sheet',

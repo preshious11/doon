@@ -9,7 +9,7 @@ const deniedCanAsk = { status: 'denied', canAskAgain: true };
 const deniedFinal = { status: 'denied', canAskAgain: false };
 
 test('first ask: Doon\'s sheet is shown once on a fresh install', () => {
-  assert.equal(openingStep(undetermined, false), 'show_sheet');
+  assert.equal(openingStep(undetermined, false), 'ask_system_now');
 });
 
 test('allowed: the device is registered and the sheet is never shown', () => {

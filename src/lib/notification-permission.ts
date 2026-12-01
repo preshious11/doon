@@ -1,13 +1,13 @@
 // The rules for asking about notifications, kept free of any phone code so they can be tested.
-//   * Doon's own sheet is shown once per install. Allow asks the system straight away. Don't allow closes it for good.
-//   * The person is never sent to the phone's Settings after tapping Allow.
+//   * The phone's own permission dialog is shown once per install, when Home first opens. Doon has no sheet of its own for it.
+//   * The person is never sent to the phone's Settings unprompted.
 //   * Settings is offered in exactly one place: when they tap a switch in Profile > Notifications while the phone has
 //     notifications off.
 
 export type OsStatus = 'granted' | 'denied' | 'undetermined';
 export type OsPermission = { status: OsStatus; canAskAgain: boolean };
 
-export type OpeningStep = 'register' | 'show_sheet' | 'nothing';
+export type OpeningStep = 'register' | 'ask_system_now' | 'nothing';
 export type AllowStep = 'register' | 'stay';
 export type SwitchStep = 'save' | 'ask_system' | 'show_settings_sheet';
 
@@ -17,7 +17,7 @@ export function openingStep(os: OsPermission, sheetShownBefore: boolean): Openin
   if (sheetShownBefore) return 'nothing';
   // The phone has already refused and will not show its dialog again: asking would do nothing, and Settings is never opened unprompted.
   if (os.status === 'denied' && !os.canAskAgain) return 'nothing';
-  return 'show_sheet';
+  return 'ask_system_now';
 }
 
 /** After Allow is tapped and the system has answered. */

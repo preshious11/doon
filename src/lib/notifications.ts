@@ -148,13 +148,16 @@ export async function openNotificationSettings(): Promise<void> {
   await Linking.openSettings().catch(() => undefined);
 }
 
-/** Called when Home opens. Registers the device if allowed, or shows Doon's sheet the first time only. */
+/** Called when Home opens. Registers the device if allowed, or asks with the phone's own dialog the first time only. */
 export async function maybeShowPermissionSheet(userId: string): Promise<void> {
   if (Platform.OS === 'web') return;
   await ensureNotificationChannels();
   const step = openingStep(await getPermissionDetails(), await wasPermissionSheetShown());
   if (step === 'register') await registerPushToken(userId);
-  else if (step === 'show_sheet') router.push('/notification-permission-sheet');
+  else if (step === 'ask_system_now') {
+    await markPermissionSheetShown();
+    await requestNotificationPermission(userId);
+  }
 }
 
 // Remove this device's push token for the account that is signing out, so the next person on the device does not
