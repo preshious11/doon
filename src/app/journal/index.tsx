@@ -110,11 +110,11 @@ function Metric({ label, value }: { label: string; value: string }) {
   const styles = useStyles();
   return (
     <View style={styles.metric}>
-      <AppText variant="caption" color="textTertiary">
-        {label}
-      </AppText>
       <AppText variant="title3Bold" tabular>
         {value}
+      </AppText>
+      <AppText variant="caption" color="textTertiary">
+        {label}
       </AppText>
     </View>
   );
