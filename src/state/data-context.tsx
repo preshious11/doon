@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { AppState } from 'react-native';
+import * as Notifications from 'expo-notifications';
+import { AppState, Platform } from 'react-native';
 
 import { applyStored, startLive, stopLive, touch } from '@/data/live';
 import {
@@ -106,7 +107,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
       if (state === 'active') refresh();
     });
     const reconciliation = setInterval(refresh, 60000);
+    // A push that arrives while the app is open also refreshes the list, so it shows up with the banner.
+    const pushArrived = Platform.OS === 'web' ? null : Notifications.addNotificationReceivedListener(() => { refresh(); });
     return () => {
+      pushArrived?.remove();
       if (timer) clearTimeout(timer);
       clearInterval(reconciliation);
       foreground.remove();

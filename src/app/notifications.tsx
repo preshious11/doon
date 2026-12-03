@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { useData } from '@/state/data-context';
 import { useSetup } from '@/state/setup-context';
 import { StyleSheet, View } from 'react-native';
 
@@ -10,12 +12,18 @@ import { Screen } from '@/components/screen';
 import { useLive } from '@/data/live';
 import { markAllNotificationsRead, useNotificationReadState } from '@/data/notification-read-store';
 import { getNotificationGroups } from '@/data/notifications';
+import { useRefresh } from '@/hooks/use-refresh';
 import { spacing } from '@/theme';
 
 export default function NotificationsScreen() {
   'use no memo'; // prices and notification read state update dynamically
   useLive();
   useNotificationReadState();
+  const refreshControl = useRefresh();
+  const { refresh } = useData();
+  useEffect(() => {
+    refresh().catch(() => undefined); // opening the list fetches the latest
+  }, [refresh]);
   const { watchlist, markets } = useSetup();
   const groups = getNotificationGroups(watchlist, markets);
   const allItems = groups.flatMap((group) => group.items);
@@ -23,7 +31,7 @@ export default function NotificationsScreen() {
   const latestAt = allItems.reduce((max, item) => Math.max(max, item.at), 0);
 
   return (
-    <Screen scroll topOffset={spacing.lg}
+    <Screen scroll topOffset={spacing.lg} refreshControl={refreshControl}
       header={
         <View style={styles.header}>
           <BackButton />
