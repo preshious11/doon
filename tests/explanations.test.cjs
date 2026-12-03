@@ -244,7 +244,7 @@ test('a closed signal without a text gets a plain result line from real numbers'
 // ---- the pipeline never holds a signal back and keeps the key on the server ----------------------------------------------------
 test('the pipeline publishes without waiting for any text', () => {
   const index = fs.readFileSync(edge + 'index.ts', 'utf8');
-  assert.ok(index.indexOf("generateExplanations(supabase") < index.indexOf("runRpc('vet_pending'"), 'explanations are tried before vetting');
+  assert.ok(index.indexOf("generateExplanations(supabase") > index.indexOf("runRpc('publish_approved'"), 'explanations are tried after the signal is published');
   assert.ok(index.includes("runRpc('vet_pending'") && index.includes("runRpc('publish_approved'"), 'vetting and publishing always run');
   const migration = fs.readFileSync('supabase/migrations/20261128001800_signal_explanations.sql', 'utf8');
   assert.ok(migration.includes("vet_pending() still waits for generated text"), 'the wait for text is removed in the database');

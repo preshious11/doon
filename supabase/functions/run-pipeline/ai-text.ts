@@ -11,6 +11,9 @@ import { budgetFor, newestFirst, nextRetryAt, shouldGiveUp, CLOSE_PER_RUN, CLOSE
 // deno-lint-ignore no-explicit-any
 type Db = any;
 
+// One call to the provider may take at most this long. Together with the pipeline's own 60 second wait this keeps a run well inside its limit.
+const CALL_LIMIT_MS = 5000;
+
 const MODELS = [Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.1-flash-lite'];
 
 async function timedFetch(url: string, init: RequestInit, ms: number): Promise<Response> {
@@ -54,12 +57,14 @@ async function ask(system: string, userText: string, key: string): Promise<Answe
             generationConfig: { temperature: 0.6, maxOutputTokens: 500, thinkingConfig: { thinkingBudget: 0 } },
           }),
         },
-        8000,
+        CALL_LIMIT_MS,
       );
       if (!res.ok) {
         transient = res.status === 429 || res.status >= 500;
         rateLimited = rateLimited || res.status === 429;
         problem = `${model} HTTP ${res.status}${res.status === 429 ? await quotaNote(res) : ''}`;
+        // A rate limit or an outage is the same for every model: stop here instead of spending the run's time (and the daily quota) on the others.
+        if (transient) break;
         continue;
       }
       const body = await res.json();
@@ -203,6 +208,8 @@ export async function generateExplanations(db: Db, key: string) {
     .eq('ai_attempts', 0)
     .or(`ai_next_at.is.null,ai_next_at.lte.${now.toISOString()}`)
     .not('rule', 'is', null)
+    // Only candidates that became signals get a text: a candidate that was turned down never needs one, and each one used to cost a request.
+    .not('published_signal_id', 'is', null)
     .gte('created_at', new Date(now.getTime() - 3 * 3_600_000).toISOString())
     .order('created_at', { ascending: false })
     .limit(10);
