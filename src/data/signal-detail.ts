@@ -93,7 +93,7 @@ function activeDetail(signal: Signal): SignalDetail {
     (ev) => ev.signal_id === signal.id && ev.kind === 'tp1_hit' && !signal.isSample,
   );
   const headline = signal.price ?? '\u2014';
-  const subline = signal.sinceEntryLabel ?? '';
+  const subline = signal.waiting ? 'Waiting for entry' : (signal.sinceEntryLabel ?? '');
   const sublineTone: SignalDetailTone = signal.resultTone === 'positive' ? 'positive' : signal.resultTone === 'negative' ? 'negative' : 'muted';
   return {
     id: signal.id,
@@ -114,7 +114,8 @@ function activeDetail(signal: Signal): SignalDetail {
       return source?.hit ? { ...row, hit: true, tone: 'positive' as const } : row;
     }),
     progressPct: signal.progressPct,
-    progressLabel: `${signal.progressPct}% to ${signal.progressTarget === 'the stop' ? 'the stop' : signal.progressTarget.replace(' ', '')}`,
+    waiting: signal.waiting,
+    progressLabel: signal.waiting ? 'Waiting for entry' : `${signal.progressPct}% to ${signal.progressTarget === 'the stop' ? 'the stop' : signal.progressTarget.replace(' ', '')}`,
     progressTone: signal.progressTone,
     summaryLabel: 'Risk to reward',
     summaryValue: riskReward(values),
@@ -152,7 +153,8 @@ function timelineFor(signalId: string): { label: string; when: string }[] {
 function closeSummaryFor(item: ClosedSignal): string {
   // A written text only when it has passed every check; otherwise a plain line built from the real numbers.
   if (item.closeText) return item.closeText;
-  return plainResultLine(item.outcome === 'target' ? 'target' : item.outcome === 'expired' ? 'expired' : 'stopped', item.highestTp, item.resultR ?? 0, copy);
+  const status = item.closedStatus === 'stopped' ? 'stopped' : item.closedStatus === 'expired' ? 'expired' : item.closedStatus === 'tp3_hit' ? 'target' : item.outcome === 'target' ? 'target' : item.outcome === 'expired' ? 'expired' : 'stopped';
+  return plainResultLine(status, item.highestTp, item.resultR ?? 0, copy);
 }
 
 function explanationFor(data: ExplanationData | undefined): ExplanationView {

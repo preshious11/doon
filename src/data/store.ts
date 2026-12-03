@@ -55,6 +55,8 @@ export type SignalRow = {
   result_r: number | null;
   result_pct?: number | null;
   highest_tp?: number;
+  /** Set when price reached the entry. A signal without it is still waiting and has no result yet. */
+  entry_reached_at?: string | null;
   is_sample: boolean;
 };
 

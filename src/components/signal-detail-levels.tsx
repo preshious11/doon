@@ -29,9 +29,11 @@ export function SignalDetailLevels({ detail }: { detail: SignalDetail }) {
         accessibilityLabel={detail.progressLabel}
         accessibilityValue={{ min: 0, max: 100, now: detail.progressPct }}
         style={styles.progress}>
-        <View style={styles.track}>
-          <View style={[styles.fill, { width: `${detail.progressPct}%`, backgroundColor: fill }]} />
-        </View>
+        {detail.waiting ? null : (
+          <View style={styles.track}>
+            <View style={[styles.fill, { width: `${detail.progressPct}%`, backgroundColor: fill }]} />
+          </View>
+        )}
         <AppText variant="caption" color="textSecondary" tabular>
           {detail.progressLabel}
         </AppText>

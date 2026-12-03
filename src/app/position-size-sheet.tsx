@@ -67,6 +67,9 @@ export default function PositionSizeSheet() {
   return (
     <SheetFrame title={t('size.title')} subtitle={t('size.subtitle')}>
       <View style={styles.stack}>
+        <AppText variant="footnote" color="textSecondary">
+          {t('risk.size')}
+        </AppText>
         <View style={styles.field}>
           <AppText variant="footnoteBold" color="textSecondary">
             {t('size.account')}

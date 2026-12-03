@@ -89,6 +89,12 @@ export default function SignalDetailScreen() {
           </View>
         )}
 
+        {detail.status !== 'closed' ? (
+          <AppText variant="footnote" color="textSecondary">
+            {t('risk.signal')}
+          </AppText>
+        ) : null}
+
         <View style={styles.section}>
           <SectionHeader title="Levels" />
           <SignalDetailLevels detail={detail} />

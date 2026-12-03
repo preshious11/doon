@@ -184,7 +184,9 @@ function toSignal(row: SignalRow): Signal | null {
   const target = reached === 0 ? row.tp1 : reached === 1 ? (row.tp2 ?? row.tp1) : (row.tp3 ?? row.tp1);
   // The trade's result is measured on the last final candle of the signal's own timeframe, the same for buys and sells.
   const mark = marksById().get(row.id);
-  const result = tradeResult({ side: row.direction, entry: row.entry_price, stop: row.stop_loss, target, current: mark ?? (price > 0 ? price : null) });
+  // Until price has reached the entry there is no trade, so no profit, loss or progress is shown.
+  const waiting = reached === 0 && !row.entry_reached_at;
+  const result = waiting ? null : tradeResult({ side: row.direction, entry: row.entry_price, stop: row.stop_loss, target, current: mark ?? (price > 0 ? price : null) });
   return {
     id: row.id,
     pair: asset.symbol,
@@ -195,7 +197,8 @@ function toSignal(row: SignalRow): Signal | null {
     isCrypto,
     // A current price only for crypto; other markets show the signal's status instead (see price-visibility.ts).
     price: isCrypto ? formatPrice(asset, price) : undefined,
-    statusLabel: signalStatusLabel(row.status),
+    statusLabel: waiting ? 'Waiting for entry' : signalStatusLabel(row.status),
+    waiting,
     sinceEntryLabel: result ? result.label : undefined,
     resultTone: result?.tone,
     resultPct: result?.pct,
@@ -407,7 +410,8 @@ export function getClosedSignals(scoped = true): ClosedSignal[] {
         explanation: explanationOf(row),
         highestTp: row.highest_tp ?? 0,
         resultR: r,
-        closeText: visibleCloseText(row.close_text, row.close_text_status),
+        closeText: visibleCloseText(row.close_text, row.close_text_status, row.status, row.highest_tp),
+        closedStatus: row.status === 'tp3_hit' || row.status === 'stopped' || row.status === 'expired' ? row.status : undefined,
         closedAt: row.closed_at,
         movePct: row.result_pct == null ? undefined : `${row.result_pct > 0 ? '+' : row.result_pct < 0 ? '−' : ''}${Math.abs(row.result_pct).toFixed(2)}%`,
       };
