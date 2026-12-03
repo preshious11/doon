@@ -1,7 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-import { generateExplanations, generateCloseTexts } from './ai-text.ts';
+import { generateExplanations, generateCloseTexts, flushRequestLog } from './ai-text.ts';
 import { ingestExternalProviders } from './providers.ts';
 import { refreshSentiment } from './sentiment.ts';
 
@@ -133,6 +133,7 @@ serve(async (req: Request) => {
     } catch (aiErr: unknown) {
       results['ai_close_text'] = { status: 'failed', error: aiErr instanceof Error ? aiErr.message : String(aiErr) };
     }
+    await flushRequestLog(supabase);
 
     // 9. The Bitcoin fear and greed index, at most once every three hours. A failure here never touches signals.
     try {

@@ -26,6 +26,19 @@ async function timedFetch(url: string, init: RequestInit, ms: number): Promise<R
   }
 }
 
+// Every request sent to the provider is counted, so the real number per day can be read from ai_requests (view ai_requests_per_day).
+type RequestLogRow = { model: string; kind: string; status: number | null; ok: boolean; ms: number; rate_limited: boolean };
+const requestLog: RequestLogRow[] = [];
+export async function flushRequestLog(db: Db): Promise<void> {
+  if (requestLog.length === 0) return;
+  const rows = requestLog.splice(0, requestLog.length);
+  try {
+    await db.from('ai_requests').insert(rows);
+  } catch {
+    // The log is for measuring; a failure to write it never touches a signal.
+  }
+}
+
 type Answer = { text: string | null; transient: boolean; rateLimited: boolean; problem?: string };
 
 /** What the provider says about the limit it applied, from a 429 reply (the quota name and value), so the real limits can be read from the logs. */
@@ -40,11 +53,12 @@ async function quotaNote(res: Response): Promise<string> {
   }
 }
 
-async function ask(system: string, userText: string, key: string): Promise<Answer> {
+async function ask(system: string, userText: string, key: string, kind: string): Promise<Answer> {
   let transient = false;
   let rateLimited = false;
   let problem = '';
   for (const model of MODELS) {
+    const startedAt = Date.now();
     try {
       const res = await timedFetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
@@ -59,6 +73,7 @@ async function ask(system: string, userText: string, key: string): Promise<Answe
         },
         CALL_LIMIT_MS,
       );
+      requestLog.push({ model, kind, status: res.status, ok: res.ok, ms: Date.now() - startedAt, rate_limited: res.status === 429 });
       if (!res.ok) {
         transient = res.status === 429 || res.status >= 500;
         rateLimited = rateLimited || res.status === 429;
@@ -73,6 +88,7 @@ async function ask(system: string, userText: string, key: string): Promise<Answe
       if (text) return { text, transient: false, rateLimited: false };
       problem = `${model} empty reply`;
     } catch (e) {
+      requestLog.push({ model, kind, status: null, ok: false, ms: Date.now() - startedAt, rate_limited: false });
       transient = true;
       problem = `${model} ${e instanceof Error ? e.message : String(e)}`;
     }
@@ -176,7 +192,7 @@ async function attemptExplanation(db: Db, key: string, prompt: { version: number
   const user = `Facts:\n${JSON.stringify({ ...checkFacts, mentionable: undefined })}\n\nRule note:\n${JSON.stringify(note ?? {})}\n\nopening_style: ${openingStyleFor(row.id)}\navoid_openings: ${JSON.stringify(avoid)}\n${
     previous.length ? `previous_failures: ${JSON.stringify(previous)}\n` : ''
   }\nWrite the note. Plain text only.`;
-  const answer = await ask(prompt.text, user, key);
+  const answer = await ask(prompt.text, user, key, 'explanation');
   if (answer.rateLimited) stats.rate_limited = true;
   if (!answer.text) return wait(answer.problem ?? 'no reply');
   const checked = checkGeneratedText(answer.text, checkFacts, 'explanation', { recentTexts });
@@ -331,7 +347,7 @@ export async function generateCloseTexts(db: Db, key: string) {
     const user = `Facts (this signal has closed):\n${JSON.stringify(facts)}\n\navoid_openings: ${JSON.stringify(avoid)}\n${
       previous.length ? `previous_failures: ${JSON.stringify(previous)}\n` : ''
     }\nWrite the note. Plain text only.`;
-    const answer = await ask(prompt.text, user, key);
+    const answer = await ask(prompt.text, user, key, 'close');
     if (answer.rateLimited) stats.rate_limited = true;
     if (!answer.text) {
       await wait(answer.problem ?? 'no reply');
