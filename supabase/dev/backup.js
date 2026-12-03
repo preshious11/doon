@@ -23,6 +23,7 @@ async function connect() {
     host: env('SUPABASE_DB_HOST') || 'aws-1-eu-west-1.pooler.supabase.com', port: 5432,
     user: env('SUPABASE_DB_USER') || 'postgres.etiqisoxcvfiokptdfyd', password: env('SUPABASE_DB_PASSWORD'),
     database: 'postgres', ssl: { rejectUnauthorized: false },
+    connectionTimeoutMillis: 30000, query_timeout: 240000, // a stuck connection fails and is retried instead of hanging the backup
   });
   c.on('error', () => undefined);
   await c.connect();

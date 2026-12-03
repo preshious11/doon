@@ -23,4 +23,5 @@ module.exports = [
   row('stats.full.title', 'Statistics', 'src/app/stats.tsx', '', 'Full history', 40),
   row('stats.window.none', 'Statistics', 'src/app/stats.tsx', '', 'No closed signals in this window yet.', 60),
   row('stats.profile', 'Profile', 'src/app/profile.tsx', '', 'Win rate {win} counted at the best target. Held to the final exit: {avg} per trade. {sample}.', 150),
+  row('history.kind.result_corrected', 'Signal detail: history', 'src/lib/signal-history.ts', '', 'Result corrected', 40),
 ];

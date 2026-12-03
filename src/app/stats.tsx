@@ -187,7 +187,7 @@ export default function StatsScreen() {
             How we count
           </AppText>
           <AppText variant="caption" color="textTertiary">
-            R is the result measured in units of risk: 1R is the distance from entry to the stop loss, so +2R means the signal gained twice what it risked and -1R means it lost what it risked. A signal is a win when it reaches TP1 (scored at the highest TP hit before any stop), a loss when stopped before TP1 (-1R), and expired (0R) if it closes after entry without hitting TP1 or stop. Your record counts signals published after you joined, in your markets, and they are never edited after the fact.
+            R is the result measured in units of risk: 1R is the distance from entry to the stop loss, so +2R means the signal gained twice what it risked and -1R means it lost what it risked. A signal is a win when it reaches TP1 (scored at the highest TP hit before any stop), a loss when stopped before TP1 (-1R), and expired (0R) if it closes after entry without hitting TP1 or stop. Your record counts signals published after you joined, in your markets. A result is only ever changed by a correction, and every correction is shown in the history of that signal.
           </AppText>
         </View>
       </View>
@@ -266,7 +266,7 @@ function Metric({
       <AppText variant="caption" color="textTertiary">
         {label}
       </AppText>
-      <AppText variant="title3Bold" color={color} tabular>
+      <AppText variant="title3Bold" color={color} tabular numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </AppText>
     </View>

@@ -20,7 +20,7 @@ function Metric({ label, value, tone = 'textPrimary' }: { label: string; value: 
       <AppText variant="caption" color="textTertiary">
         {label}
       </AppText>
-      <AppText variant="title3Bold" color={tone} tabular>
+      <AppText variant="title3Bold" color={tone} tabular numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </AppText>
     </View>

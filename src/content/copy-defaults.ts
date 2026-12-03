@@ -142,6 +142,7 @@ export const copyDefaults: Record<string, string> = {
   "stats.full.title": "Full history",
   "stats.window.none": "No closed signals in this window yet.",
   "stats.profile": "Win rate {win} counted at the best target. Held to the final exit: {avg} per trade. {sample}.",
+  "history.kind.result_corrected": "Result corrected",
   "profile.name.title": "Your name",
   "profile.name.line": "This is how we address you in the app.",
   "profile.name.label": "Name",

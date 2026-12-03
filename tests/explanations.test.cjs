@@ -271,3 +271,16 @@ test('a stop or expiry after a target says so, and an older text that does not i
   assert.equal(closeLine.visibleCloseText('Stopped after target 1. The result counts at target 1: 1R.', 'ready', 'stopped', 1), 'Stopped after target 1. The result counts at target 1: 1R.');
   assert.equal(closeLine.visibleCloseText('The stop was hit, resulting in −1R.', 'ready', 'stopped', 0), 'The stop was hit, resulting in −1R.');
 });
+
+test('history lists targets in order when they happen at the same moment, and shows a corrected result', () => {
+  const h = load('src/lib/signal-history.ts');
+  const rows = [
+    { id: 'c', signal_id: 's', kind: 'tp2_hit', occurred_at: '2026-12-03T13:00:00Z', change: null },
+    { id: 'a', signal_id: 's', kind: 'published', occurred_at: '2026-12-03T05:05:00Z', change: null },
+    { id: 'b', signal_id: 's', kind: 'tp1_hit', occurred_at: '2026-12-03T13:00:00Z', change: null },
+    { id: 'd', signal_id: 's', kind: 'result_corrected', occurred_at: '2026-12-03T21:00:00Z', change: null },
+  ];
+  const lines = h.historyLines(rows, (k) => k);
+  assert.equal(lines.map((l) => l.id).join(''), 'abcd');
+  assert.equal(lines[3].label, 'history.kind.result_corrected');
+});
