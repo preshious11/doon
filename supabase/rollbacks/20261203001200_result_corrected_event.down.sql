@@ -1,0 +1,1 @@
+-- A value cannot be removed from an enum. The kind stays; nothing uses it once the corrections are rolled back.
