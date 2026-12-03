@@ -24,9 +24,14 @@ export function JournalButton({ signalId }: { signalId: string }) {
     if (busy || result.state === 'loading') return;
     if (entryId) return router.push({ pathname: '/journal/[id]', params: { id: entryId } });
     setBusy(true);
-    const { data, error } = await supabase.from('journal_entries').insert({ signal_id: signalId }).select('id').single();
-    setBusy(false);
-    if (!error && data) setAdded((data as { id: string }).id);
+    try {
+      const { data, error } = await supabase.from('journal_entries').insert({ signal_id: signalId }).select('id').single();
+      if (!error && data) setAdded((data as { id: string }).id);
+    } catch {
+      // The entry was not saved; the button stays as it was.
+    } finally {
+      setBusy(false);
+    }
   };
 
   return <SettingsRow label={entryId ? t('journal.action.open') : t('journal.action')} icon={require('@/assets/icons/book-open-02.svg')} onPress={press} />;

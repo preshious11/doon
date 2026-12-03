@@ -1,8 +1,7 @@
 import type { LayoutChangeEvent } from 'react-native';
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, useRef, type ReactNode } from 'react';
 import { useAnimatedScrollHandler, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 
-import { useRef } from 'react';
 import { fitsOnScreen, initialHideState, settleTarget, stepHide, type HideState } from '@/lib/hide-on-scroll-core';
 
 const DURATION = 200;

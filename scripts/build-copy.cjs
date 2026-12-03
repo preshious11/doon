@@ -28,7 +28,7 @@ fs.writeFileSync('src/content/copy-defaults.ts', defaults);
 // is seeded by its own migration (scripts/copy-migration.cjs).
 
 // 3. review table
-const cell = (s) => String(s).replace(/\|/g, '\|').replace(/\n/g, ' ');
+const cell = (s) => String(s).replace(/\|/g, '\\|').replace(/\n/g, ' ');
 const md = `# Copy review
 
 Every string rewritten in this pass. Generated from scripts/copy-source.cjs. "Old" is what the app said before; "New" is what it says now.

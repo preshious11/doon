@@ -54,6 +54,5 @@ const useStyles = createStyles((colors) => ({
   },
   imageRail: { aspectRatio: mediaAspect },
   imageFull: { aspectRatio: mediaAspect },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   source: { flexShrink: 1 },
 }));

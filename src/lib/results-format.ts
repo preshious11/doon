@@ -27,6 +27,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 export function formatDay(iso: string): string {
   const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '-';
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
 
@@ -39,7 +40,7 @@ export function formatR(value: number | null | undefined): string {
 }
 
 export function formatPercent(value: number | null | undefined): string {
-  return value === null || value === undefined ? '-' : `${value.toFixed(1)}%`;
+  return value === null || value === undefined || !Number.isFinite(value) ? '-' : `${value.toFixed(1)}%`;
 }
 
 /** Profit factor, or the plain words when there are no losses (never infinity). */

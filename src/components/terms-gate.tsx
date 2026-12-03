@@ -35,6 +35,8 @@ export function TermsGate({ children }: { children: ReactNode }) {
         if (cancelled) return;
         // If the check cannot be made, do not lock the person out; it runs again next launch.
         setCheck({ status: 'done', mode: error ? 'none' : termsGateMode(data?.terms_version, current, createdAt) });
+      }, () => {
+        if (!cancelled) setCheck({ status: 'done', mode: 'none' });
       });
     return () => {
       cancelled = true;
@@ -59,7 +61,12 @@ function GateScreen({ mode, onAccepted }: { mode: Exclude<TermsGateMode, 'none'>
       if (busy) return;
       setBusy(true);
       setError(undefined);
-      const { error: failed } = await supabase.rpc('accept_terms', { p_version: version });
+      let failed: unknown = null;
+      try {
+        ({ error: failed } = await supabase.rpc('accept_terms', { p_version: version }));
+      } catch (caught) {
+        failed = caught;
+      }
       setBusy(false);
       if (failed) {
         setError(t('legal.saveError'));
@@ -74,13 +81,18 @@ function GateScreen({ mode, onAccepted }: { mode: Exclude<TermsGateMode, 'none'>
     if (busy) return;
     setBusy(true);
     // Only a brand-new account, made in this sign-up, is removed. Someone who already had an account is signed out and kept.
-    if (declineAction(mode) === 'delete_account') {
-      const removed = await deleteAccount();
-      if (removed.error) await signOut();
-    } else {
-      await signOut();
+    try {
+      if (declineAction(mode) === 'delete_account') {
+        const removed = await deleteAccount();
+        if (removed.error) await signOut();
+      } else {
+        await signOut();
+      }
+    } catch {
+      // Stay on the screen; the person can try again.
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   }, [busy, mode, deleteAccount, signOut]);
 
   return (

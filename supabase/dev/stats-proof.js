@@ -6,6 +6,7 @@ const { Client } = require('pg');
 function env(n) {
   if (process.env[n]) return process.env[n];
   const f = path.join(__dirname, '..', '..', '.env.local');
+  if (!fs.existsSync(f)) return undefined;
   const l = fs.readFileSync(f, 'utf8').split(/\r?\n/).find((x) => x.startsWith(n + '='));
   return l ? l.slice(n.length + 1).trim() : undefined;
 }

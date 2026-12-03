@@ -46,7 +46,7 @@ function ResultRow({ icon, title, subtitle, price, changeLabel, direction, resul
   return (
     <PressableFeedback
       accessibilityRole="button"
-      accessibilityLabel={`${title}, ${subtitle}${price ? `. ${price}, ${resultTone ? '' : direction === 'up' ? 'up ' : 'down '}${changeLabel}` : ''}`}
+      accessibilityLabel={`${title}, ${subtitle}${price ? `. ${price}${changeLabel ? `, ${resultTone ? '' : direction === 'up' ? 'up ' : 'down '}${changeLabel}` : ''}` : ''}`}
       onPress={onPress}
       style={styles.row}>
       <View style={styles.left}>

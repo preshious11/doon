@@ -17,6 +17,7 @@ const KNOWN = new Set(['published', 'entry_reached', 'tp1_hit', 'tp2_hit', 'tp3_
 /** "28 Nov, 14:05" in the phone's own time zone. */
 export function formatWhen(iso: string): string {
   const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '-';
   const two = (n: number) => String(n).padStart(2, '0');
   return `${d.getDate()} ${MONTHS[d.getMonth()]}, ${two(d.getHours())}:${two(d.getMinutes())}`;
 }
@@ -31,6 +32,7 @@ export function historyLines(rows: readonly HistoryRow[], t: Translate): History
       const detail =
         row.kind === 'levels_changed' && row.change
           ? Object.entries(row.change)
+              .filter(([, v]) => v !== null && typeof v === 'object')
               .map(([level, v]) => t('history.change', { level: t(`history.level.${level}`), from: trim(v.from), to: trim(v.to) }))
               .join('. ')
           : undefined;

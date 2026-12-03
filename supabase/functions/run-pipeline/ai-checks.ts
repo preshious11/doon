@@ -169,13 +169,15 @@ export function openingProblem(text: string, recentTexts: string[] = []): string
   return null;
 }
 
+const escapeRegex = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 /** At least one concrete detail from this signal's facts: the asset, the stop size in percent, or the risk to reward. */
 export function usesConcreteDetail(text: string, facts: Facts): string | null {
   const asset = String(facts.asset ?? '').split(' (')[0];
   const base = asset.split('/')[0];
   const lower = text.toLowerCase();
   if (asset && lower.includes(asset.toLowerCase())) return null;
-  if (base && base.length >= 3 && new RegExp(`\\b${base.toLowerCase()}\\b`).test(lower)) return null;
+  if (base && base.length >= 3 && new RegExp(`\\b${escapeRegex(base.toLowerCase())}\\b`).test(lower)) return null;
   const derived = facts.derived as { stop_distance_percent?: string } | undefined;
   if (derived?.stop_distance_percent && text.includes(`${derived.stop_distance_percent}%`)) return null;
   const rr = facts.reward_to_risk as Record<string, string> | undefined;
@@ -189,7 +191,7 @@ export function assetOpeningProblem(text: string, asset: string, recentTexts: st
   const base = symbol.split('/')[0];
   const startsWithAsset = (t: string) => {
     const head = t.trim().toLowerCase();
-    return head.startsWith(symbol) || new RegExp(`^${base}\\b`).test(head);
+    return head.startsWith(symbol) || new RegExp(`^${escapeRegex(base)}\\b`).test(head);
   };
   if (!startsWithAsset(text)) return null;
   const lastFour = recentTexts.slice(0, 4);

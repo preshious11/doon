@@ -107,6 +107,4 @@ export type TypographyRole = keyof typeof typography;
 
 export const maxDenseFontScale = 1.3;
 
-export const signalChart = { aspectRatio: 346 / 236 } as const;
-
 export const newsThumb = { width: 96, height: 72 } as const;

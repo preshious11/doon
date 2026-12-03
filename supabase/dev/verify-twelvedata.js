@@ -26,6 +26,11 @@ function env(name) {
 
   try {
     const { rows: [lim] } = await client.query(`select * from provider_limits where provider = 'twelvedata'`);
+    if (!lim) {
+      console.log('FAIL: no twelvedata row in provider_limits.');
+      process.exitCode = 1;
+      return;
+    }
     const { rows: [usage] } = await client.query(`
       select
         coalesce(sum(credits) filter (where called_at >= date_trunc('day', now() at time zone 'UTC') at time zone 'UTC'), 0)::int as used_day,

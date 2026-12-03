@@ -24,8 +24,11 @@ export async function loadCopy(): Promise<void> {
   try {
     const raw = await AsyncStorage.getItem(CACHE_KEY);
     if (raw) {
-      cached = JSON.parse(raw) as Record<string, string>;
-      changed();
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        cached = parsed as Record<string, string>;
+        changed();
+      }
     }
   } catch {
     // No saved copy yet; the bundled text is used.
@@ -33,7 +36,11 @@ export async function loadCopy(): Promise<void> {
   try {
     const { data, error } = await supabase.from('app_copy').select('key, text').eq('locale', 'en');
     if (error || !data) return;
-    remote = Object.fromEntries(data.map((row: { key: string; text: string }) => [row.key, row.text]));
+    remote = Object.fromEntries(
+      data
+        .filter((row: { key: string; text: string }) => typeof row.key === 'string' && typeof row.text === 'string')
+        .map((row: { key: string; text: string }) => [row.key, row.text]),
+    );
     changed();
     AsyncStorage.setItem(CACHE_KEY, JSON.stringify(remote)).catch(() => undefined);
   } catch {

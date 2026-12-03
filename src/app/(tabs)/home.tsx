@@ -136,6 +136,5 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   section: { marginTop: spacing.xxxl, gap: spacing.md },
   stack: { gap: spacing.md },
-  bleed: { marginHorizontal: -spacing.lg },
   rail: { paddingHorizontal: spacing.lg, gap: spacing.sm },
 });

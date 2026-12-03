@@ -20,8 +20,7 @@ export function durationWords(hours: number): string {
 /** A result in R with no space before the R and a real minus sign: 3R, −1R, 2.98R. */
 export function formatR(r: number): string {
   const rounded = Math.round(Math.abs(r) * 100) / 100;
-  const body = Number.isInteger(rounded) ? String(rounded) : String(rounded);
-  return `${r < 0 && rounded !== 0 ? '−' : ''}${body}R`;
+  return `${r < 0 && rounded !== 0 ? '−' : ''}${rounded}R`;
 }
 
 const STEP_WORDS: Record<string, string> = {

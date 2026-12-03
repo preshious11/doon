@@ -4,7 +4,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 export async function readDevice<T>(key: string, fallback: T): Promise<T> {
   try {
     const raw = await AsyncStorage.getItem(`doon:${key}`);
-    return raw ? ({ ...fallback, ...JSON.parse(raw) } as T) : fallback;
+    if (!raw) return fallback;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return fallback;
+    return { ...fallback, ...parsed } as T;
   } catch {
     return fallback;
   }

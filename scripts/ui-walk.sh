@@ -8,6 +8,14 @@ OUT="${1:-Docs/ui-refinement/after}"
 mkdir -p "$OUT"
 export MSYS_NO_PATHCONV=1
 
+# Always put the emulator back, even when the walk is interrupted.
+restore() {
+  adb shell wm size reset
+  adb shell wm density reset
+  adb shell settings put system font_scale 1.0
+}
+trap restore EXIT
+
 # name  width height density
 SIZES=(
   "android-small 720 1280 320"

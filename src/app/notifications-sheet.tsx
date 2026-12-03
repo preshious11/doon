@@ -17,7 +17,12 @@ export default function NotificationsSheet() {
   // still can) or offers Settings (when it cannot). Settings is never opened without this tap.
   const onSwitch = async (apply: () => void) => {
     apply();
-    const step = switchStep(await getPermissionDetails());
+    let step: ReturnType<typeof switchStep>;
+    try {
+      step = switchStep(await getPermissionDetails());
+    } catch {
+      return;
+    }
     if (step === 'save') return;
     if (step === 'ask_system') {
       const state = await requestNotificationPermission(userId);

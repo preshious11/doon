@@ -21,13 +21,17 @@ export function ContactUsRow() {
   const email = supportEmail(store.get().flags);
   if (!email) return null;
   const open = async () => {
-    const url = supportMailUrl(email, {
-      version: Constants.expoConfig?.version ?? 'unknown',
-      instanceId: await instanceId(),
-      subject: t('contact.subject'),
-      intro: t('contact.intro'),
-    });
-    Linking.openURL(url).catch(() => undefined);
+    try {
+      const url = supportMailUrl(email, {
+        version: Constants.expoConfig?.version ?? 'unknown',
+        instanceId: await instanceId(),
+        subject: t('contact.subject'),
+        intro: t('contact.intro'),
+      });
+      await Linking.openURL(url);
+    } catch {
+      // No mail app, or the stored id could not be read.
+    }
   };
   return <SettingsRow label={t('contact.label')} icon={require('@/assets/icons/mail.svg')} onPress={open} />;
 }

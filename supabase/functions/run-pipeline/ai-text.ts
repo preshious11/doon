@@ -232,13 +232,23 @@ export async function generateExplanations(db: Db, key: string) {
   for (const row of newestFirst((fresh ?? []) as (Candidate & { published_at?: string })[]).slice(0, budget.fresh)) {
     if (stats.fresh.rate_limited) break;
     stats.fresh.tried += 1;
-    await attemptExplanation(db, key, prompt, row, new Date(row.created_at), stats.fresh);
+    try {
+      await attemptExplanation(db, key, prompt, row, new Date(row.created_at), stats.fresh);
+    } catch (e) {
+      stats.fresh.failed += 1;
+      stats.fresh.reasons.push(`error: ${e instanceof Error ? e.message : String(e)}`);
+    }
   }
   const retries = dueRows as (Candidate & { published_at: string })[];
   for (const row of newestFirst(retries).slice(0, budget.retry)) {
     if (stats.fresh.rate_limited || stats.retry.rate_limited) break;
     stats.retry.tried += 1;
-    await attemptExplanation(db, key, prompt, row, new Date(row.published_at ?? row.created_at), stats.retry);
+    try {
+      await attemptExplanation(db, key, prompt, row, new Date(row.published_at ?? row.created_at), stats.retry);
+    } catch (e) {
+      stats.retry.failed += 1;
+      stats.retry.reasons.push(`error: ${e instanceof Error ? e.message : String(e)}`);
+    }
   }
   return stats;
 }

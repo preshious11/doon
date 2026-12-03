@@ -127,7 +127,7 @@ export function SetupProvider({ children }: { children: ReactNode }) {
     (id: ExperienceId) => {
       prefs.levelId = id;
       setState((s) => ({ ...s, experience: id }));
-      if (userId) saveExperience(userId, id);
+      if (userId) saveExperience(userId, id).catch(() => undefined);
     },
     [userId],
   );
@@ -158,13 +158,13 @@ export function SetupProvider({ children }: { children: ReactNode }) {
   );
   const finishOnboarding = useCallback(() => {
     setState((s) => ({ ...s, onboardingDone: true }));
-    if (userId) completeOnboarding(userId);
+    if (userId) completeOnboarding(userId).catch(() => undefined);
   }, [userId]);
 
   const setDisplayName = useCallback(
     async (name: string) => {
       if (!userId) return false;
-      const saved = await saveDisplayName(userId, name);
+      const saved = await saveDisplayName(userId, name).catch(() => false);
       if (saved) setState((s) => ({ ...s, displayName: name }));
       return saved;
     },
@@ -178,7 +178,7 @@ export function SetupProvider({ children }: { children: ReactNode }) {
       // Keep the latest value at once so a second change made straight away starts from this one, not from the old state.
       latest.current = { ...latest.current, notifications: next };
       setState((s) => ({ ...s, notifications: next }));
-      if (userId) saveNotifications(userId, next);
+      if (userId) saveNotifications(userId, next).catch(() => undefined);
     },
     [userId],
   );

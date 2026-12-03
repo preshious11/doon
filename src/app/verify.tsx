@@ -15,7 +15,9 @@ import { haptics } from '@/utils/haptics';
 const CODE_LENGTH = 6;
 
 export default function VerifyScreen() {
-  const { email = '', flow = 'signup' } = useLocalSearchParams<{ email?: string; flow?: 'signup' | 'reset' }>();
+  const params = useLocalSearchParams<{ email?: string; flow?: string }>();
+  const email = typeof params.email === 'string' ? params.email : '';
+  const flow: 'signup' | 'reset' = params.flow === 'reset' ? 'reset' : 'signup';
   const [code, setCode] = useState('');
   const { verifyCode, resendCode } = useAuth();
   const [resent, setResent] = useState(false);

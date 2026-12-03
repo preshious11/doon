@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useRef } from 'react';
 import { Alert } from 'react-native';
 
 import { useAuth } from '@/state/auth-context';
@@ -8,6 +9,7 @@ import { useCopy } from '@/lib/copy';
 export default function DeleteAccountSheet() {
   const t = useCopy();
   const { deleteAccount } = useAuth();
+  const busy = useRef(false);
   return (
     <SheetFrame
       title={t('deleteAccount.title')}
@@ -17,7 +19,13 @@ export default function DeleteAccountSheet() {
         tone="destructive"
         icon={require('@/assets/icons/trash.svg')}
         onPress={async () => {
-          const { error } = await deleteAccount();
+          if (busy.current) return;
+          busy.current = true;
+          const { error } = await deleteAccount()
+            .catch(() => ({ error: 'Something went wrong.' }))
+            .finally(() => {
+              busy.current = false;
+            });
           if (error) {
             Alert.alert('Could not delete your account', `${error} Your account was not deleted. Try again in a moment.`);
             return;

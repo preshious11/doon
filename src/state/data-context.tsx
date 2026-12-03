@@ -24,7 +24,11 @@ const shownReady = (status: DataStatus, signedIn: boolean) => signedIn && status
 export function DataProvider({ children }: { children: ReactNode }) {
   const { session } = useAuth();
   const signedIn = Boolean(session);
-  const [status, setStatus] = useState<DataStatus>('idle');
+  const [loadState, setLoadState] = useState<{ status: DataStatus; owner: string | null }>({ status: 'idle', owner: null });
+  const owner = session?.user.id ?? null;
+  // A result belongs to the account that loaded it; after the account changes it reads as not loaded until the new load lands.
+  const status: DataStatus = loadState.owner === owner ? loadState.status : 'idle';
+  const setStatus = useCallback((next: DataStatus) => setLoadState({ status: next, owner }), [owner]);
   const [attempt, setAttempt] = useState(0);
   const [refreshVersion, setRefreshVersion] = useState(0);
 
@@ -45,7 +49,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [signedIn, attempt]);
+  }, [signedIn, attempt, setStatus]);
 
   // Signals, news and alerts are pushed to the app as they change, so the lists never go stale.
   const ready = shownReady(status, signedIn);
@@ -121,7 +125,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const reload = useCallback(() => {
     setStatus('idle');
     setAttempt((current) => current + 1);
-  }, []);
+  }, [setStatus]);
 
   const refresh = useCallback(async () => {
     if (!signedIn) return;

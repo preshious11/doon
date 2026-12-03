@@ -566,6 +566,8 @@ def main():
 
     # Crypto
     crypto = fetch_coingecko_crypto()
+    if not crypto:
+        raise SystemExit("No crypto data could be fetched; keeping the existing instruments.json.")
 
     # Stocks
     stocks = fetch_sp500_nasdaq_dow()

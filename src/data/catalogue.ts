@@ -64,7 +64,7 @@ function logoLeg(key: string, fallback: CoinLeg): CoinLeg {
 }
 
 export function iconFor(asset: AssetRow): PairIconSpec {
-  const [base, quote] = asset.symbol.split('/');
+  const [base = '', quote = ''] = asset.symbol.split('/');
   if (asset.asset_class === 'crypto') {
     const a = logoLeg(`crypto/${base.toLowerCase()}`, { char: base[0], color: coinColors.fallback });
     const b = logoLeg(`crypto/${quote.toLowerCase()}`, { char: quote[0], color: coinColors.quote });
@@ -115,7 +115,9 @@ export function assetBySymbol(symbol: string): AssetRow | undefined {
 }
 
 export function ago(iso: string): string {
-  const minutes = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  const elapsed = Date.now() - new Date(iso).getTime();
+  if (!Number.isFinite(elapsed)) return '';
+  const minutes = Math.max(1, Math.round(elapsed / 60000));
   if (minutes < 60) return `${minutes} ${minutes === 1 ? 'min' : 'mins'} ago`;
   const hours = Math.round(minutes / 60);
   if (hours < 24) return `${hours} hr ago`;
@@ -126,7 +128,7 @@ export function ago(iso: string): string {
 const timeframeLabel = { '15m': '15m', '1h': '1H', '4h': '4H', '1d': '1D' } as const;
 
 export function timeframeOf(row: SignalRow): string {
-  return timeframeLabel[row.timeframe];
+  return timeframeLabel[row.timeframe] ?? row.timeframe;
 }
 
 function signalStatusLabel(status: SignalRow['status']): string {

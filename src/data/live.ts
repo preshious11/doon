@@ -24,7 +24,8 @@ export function startLive(list: AssetRow[]) {
         price: Number(asset.latest_prices.price),
         change: Number(asset.latest_prices.change_24h_pct ?? 0),
       });
-      storedAt.set(asset.symbol, asset.latest_prices.fetched_at ? new Date(asset.latest_prices.fetched_at).getTime() : 0);
+      const fetched = asset.latest_prices.fetched_at ? new Date(asset.latest_prices.fetched_at).getTime() : 0;
+      storedAt.set(asset.symbol, Number.isFinite(fetched) ? fetched : 0);
     }
   });
   notify();
@@ -46,7 +47,8 @@ const storedAt = new Map<string, number>();
 export const storedAtOf = (symbol: string) => storedAt.get(symbol);
 
 export function applyStored(symbol: string, price: number, change: number | null, observedAt?: string | null) {
-  storedAt.set(symbol, observedAt ? new Date(observedAt).getTime() : Date.now());
+  const observed = observedAt ? new Date(observedAt).getTime() : Date.now();
+  storedAt.set(symbol, Number.isFinite(observed) ? observed : Date.now());
   if (price > 0) {
     quotes.set(symbol, { price, change: change ?? quotes.get(symbol)?.change ?? 0 });
     notify();

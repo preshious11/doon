@@ -232,10 +232,10 @@ const marketWord: Record<MarketKind, string> = {
 };
 
 // True when we hold a written profile for this asset, as opposed to the generic fallback.
-export const hasAssetProfile = (symbol: string) => symbol in profiles;
+export const hasAssetProfile = (symbol: string) => Object.prototype.hasOwnProperty.call(profiles, symbol);
 
 export function getAssetProfile(symbol: string, market: MarketKind): AssetProfile {
-  const known = profiles[symbol];
+  const known = hasAssetProfile(symbol) ? profiles[symbol] : undefined;
   if (known) return { ...known, links: [...known.links, tradingViewLink(known.tvSymbol)] };
   const tvSymbol = symbol.replace(/[^A-Za-z0-9]/g, '');
   return {

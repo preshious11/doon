@@ -13,6 +13,16 @@ export type ProviderSummary = {
   finnhub: string;
 };
 
+async function fetchTimed(url: string, init: RequestInit = {}, timeoutMs = 8000): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function needsRefresh(supabase: SupabaseClient, assetId: string): Promise<boolean> {
   const { data } = await supabase.rpc('asset_needs_refresh', { p_asset_id: assetId });
   return Boolean(data);
@@ -50,7 +60,7 @@ async function runFreeCryptoApi(supabase: SupabaseClient, assets: AssetMeta[]): 
 
     const base = asset.symbol.split('/')[0];
     try {
-      const res = await fetch(`https://api.freecryptoapi.com/v1/getData?symbol=${encodeURIComponent(base)}`, {
+      const res = await fetchTimed(`https://api.freecryptoapi.com/v1/getData?symbol=${encodeURIComponent(base)}`, {
         headers: { Authorization: `Bearer ${key}`, 'User-Agent': 'DoonPipeline/1.0' },
       });
       if (res.status === 429 || res.status === 401 || res.status === 403) {
@@ -116,7 +126,7 @@ async function runAlphaVantage(supabase: SupabaseClient, assets: AssetMeta[]): P
         url = `https://www.alphavantage.co/query?function=EMA&symbol=${asset.symbol}&interval=60min&time_period=20&series_type=close&apikey=${key}`;
       }
 
-      const res = await fetch(url, { headers: { 'User-Agent': 'DoonPipeline/1.0' } });
+      const res = await fetchTimed(url, { headers: { 'User-Agent': 'DoonPipeline/1.0' } });
       if (res.status === 429 || res.status === 403) {
         await reserveOrWarn(supabase, 'alphavantage', 0, `Alpha Vantage HTTP ${res.status}; falling back`);
         break;
@@ -173,11 +183,11 @@ async function runFinnhub(supabase: SupabaseClient, assets: AssetMeta[]): Promis
 
     try {
       const [qRes, tRes] = await Promise.all([
-        fetch(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(fhSymbol)}&token=${key}`),
-        fetch(`https://finnhub.io/api/v1/scan/technical-indicator?symbol=${encodeURIComponent(fhSymbol)}&resolution=60&token=${key}`),
+        fetchTimed(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(fhSymbol)}&token=${key}`),
+        fetchTimed(`https://finnhub.io/api/v1/scan/technical-indicator?symbol=${encodeURIComponent(fhSymbol)}&resolution=60&token=${key}`),
       ]);
-      if (qRes.status === 429 || tRes.status === 429) {
-        await reserveOrWarn(supabase, 'finnhub', 0, 'Finnhub HTTP 429 rate limit; falling back');
+      if (qRes.status === 429 || tRes.status === 429 || qRes.status === 401 || qRes.status === 403) {
+        await reserveOrWarn(supabase, 'finnhub', 0, `Finnhub HTTP ${qRes.status === 429 || tRes.status === 429 ? 429 : qRes.status}; falling back`);
         break;
       }
       const qJson = qRes.ok ? await qRes.json() : null;
@@ -206,17 +216,22 @@ async function runFinnhub(supabase: SupabaseClient, assets: AssetMeta[]): Promis
 }
 
 export async function ingestExternalProviders(supabase: SupabaseClient): Promise<ProviderSummary> {
-  const { data: assets } = await supabase
+  const { data: assets, error: assetsError } = await supabase
     .from('assets')
     .select('id, symbol, asset_class, quote_symbol')
     .eq('is_active', true);
+  if (assetsError) throw new Error(`assets query: ${assetsError.message}`);
 
   const list = (assets ?? []) as AssetMeta[];
-  const [freecryptoapi, alphavantage, finnhub] = await Promise.all([
+  // One provider failing must not hide what the others did.
+  const settled = await Promise.allSettled([
     runFreeCryptoApi(supabase, list),
     runAlphaVantage(supabase, list),
     runFinnhub(supabase, list),
   ]);
+  const [freecryptoapi, alphavantage, finnhub] = settled.map((r) =>
+    r.status === 'fulfilled' ? r.value : `failed: ${r.reason instanceof Error ? r.reason.message : String(r.reason)}`,
+  );
 
   return { freecryptoapi, alphavantage, finnhub };
 }

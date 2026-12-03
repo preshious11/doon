@@ -39,7 +39,12 @@ type WriteResult = PromiseLike<{ error: { message: string } | null }>;
 // Every save checks its result and tries once more after a short pause, so a brief network drop does not silently lose a choice.
 async function write(label: string, run: () => WriteResult): Promise<boolean> {
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const { error } = await run();
+    let error: { message: string } | null;
+    try {
+      ({ error } = await run());
+    } catch (thrown) {
+      error = { message: thrown instanceof Error ? thrown.message : 'request failed' };
+    }
     if (!error) return true;
     if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 800));
     else if (__DEV__) console.warn(`[user-sync] ${label} failed: ${error.message}`);
@@ -64,7 +69,9 @@ export async function loadUserState(userId: string): Promise<UserState> {
   const { platforms: platformRows, assets } = store.get();
   return {
     experience: (profile.data?.experience_level as ExperienceId | null) ?? null,
-    markets: (markets.data ?? []).map((row) => marketOfClass[row.asset_class as AssetRow['asset_class']]),
+    markets: (markets.data ?? [])
+      .map((row) => marketOfClass[row.asset_class as AssetRow['asset_class']])
+      .filter((market): market is MarketId => Boolean(market)),
     platforms: (platforms.data ?? [])
       .map((row) => platformRows.find((platform) => platform.id === row.platform_id)?.slug)
       .filter((slug): slug is string => Boolean(slug)),

@@ -48,14 +48,6 @@ export async function ensureNotificationChannels(): Promise<void> {
 
 export type PermissionState ='granted' | 'denied' | 'undetermined';
 
-export async function getNotificationPermission(): Promise<PermissionState> {
-  if (Platform.OS === 'web') return 'denied';
-  const { status } = await Notifications.getPermissionsAsync();
-  if (status === 'granted') return 'granted';
-  if (status === 'denied') return 'denied';
-  return 'undetermined';
-}
-
 export async function registerPushToken(userId: string): Promise<{ ok: boolean; reason?: string }> {
   if (Platform.OS === 'web') return { ok: false, reason: 'Push notifications are not supported on web.' };
   if (Constants.appOwnership === 'expo' && Platform.OS === 'android') {
@@ -169,7 +161,11 @@ export async function unregisterPushToken(userId: string): Promise<void> {
   const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
   const { data: token } = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
   if (!token) return;
-  await supabase.from('push_tokens').delete().eq('user_id', userId).eq('token', token);
+  // A failed delete would leave the old account's alerts coming to this phone, so it is tried twice before giving up.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const { error } = await supabase.from('push_tokens').delete().eq('user_id', userId).eq('token', token);
+    if (!error) return;
+  }
 }
 
 // A push can only open these screens, and only with plain string parameters. Anything else goes to the notifications list.

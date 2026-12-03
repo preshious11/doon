@@ -4,7 +4,9 @@ const path = require('path');
 const { Client } = require('pg');
 function env(n) {
   if (process.env[n]) return process.env[n];
-  const line = fs.readFileSync(path.join(__dirname, '..', '..', '.env.local'), 'utf8').split(/\r?\n/).find((x) => x.startsWith(n + '='));
+  const file = path.join(__dirname, '..', '..', '.env.local');
+  if (!fs.existsSync(file)) return undefined;
+  const line = fs.readFileSync(file, 'utf8').split(/\r?\n/).find((x) => x.startsWith(n + '='));
   return line ? line.slice(n.length + 1).trim() : undefined;
 }
 (async () => {

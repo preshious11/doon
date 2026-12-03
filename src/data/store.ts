@@ -171,7 +171,6 @@ export async function loadCatalogue(): Promise<void> {
     supabase.from('lessons').select('id, title, level, reading_minutes, body, url, source_name, sections, cover_url, sort_order').order('sort_order'),
     supabase.from('experience_levels').select('id, label').order('sort_order'),
     supabase.from('rule_lessons_current').select('rule, title, body, reading_minutes'),
-    supabase.from('rule_lessons_current').select('rule, title, body, reading_minutes'),
   ]);
   cache = {
     assets: check('assets', assets) as unknown as AssetRow[],

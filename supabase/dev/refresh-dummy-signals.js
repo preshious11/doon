@@ -14,6 +14,7 @@ const user = process.env.SUPABASE_DB_USER || 'postgres.etiqisoxcvfiokptdfyd';
 
 async function binance(symbol) {
   const res = await fetch(`https://data-api.binance.vision/api/v3/ticker/24hr?symbol=${symbol.toUpperCase()}`);
+  if (!res.ok) throw new Error(`Binance HTTP ${res.status} for ${symbol}`);
   const json = await res.json();
   return { price: Number(json.lastPrice), change: Number(json.priceChangePercent) };
 }
