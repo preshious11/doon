@@ -21,6 +21,9 @@ import { iconSize, radius, spacing, touchTarget } from '@/theme';
 import { createStyles } from '@/theme/theme-context';
 import { hitSlopFor } from '@/utils/hit-slop';
 import { useCopy } from '@/lib/copy';
+import { HeadlineCard, StrictCard, windowSample } from '@/components/strict-record';
+import { useRemote } from '@/hooks/use-remote';
+import { loadStrictRows, pickStrictRow } from '@/lib/results-strict';
 
 const periods: readonly { id: StatsPeriod; label: string }[] = [
   { id: '7d', label: '7D' },
@@ -70,6 +73,10 @@ export default function StatsScreen() {
   const [sort] = useStatsSort();
 
   const summary = getRecordSummary(period, assetClassMap[market]);
+  const strict = useRemote(loadStrictRows, []).result;
+  const strictRows = strict.state === 'ready' ? strict.data : [];
+  const fullRow = pickStrictRow(strictRows, period, 'full', assetClassMap[market]);
+  const sinceRow = pickStrictRow(strictRows, period, 'since_gates', assetClassMap[market]);
   const everything = getClosedSignals();
   const results = sortClosedSignals(
     everything.filter(
@@ -163,11 +170,18 @@ export default function StatsScreen() {
               {`Based on only ${summary.closed} closed ${summary.closed === 1 ? 'signal' : 'signals'}. That is too few to say how the signals perform.`}
             </AppText>
           ) : null}
+          {strict.state === 'ready' ? (
+            <AppText variant="caption" color="textTertiary">
+              {windowSample(summary.closed, fullRow?.closed_from ?? null, fullRow?.closed_to ?? null, t)}
+            </AppText>
+          ) : null}
           <View style={styles.splitLabels}>
             <AppText variant="caption" color="textTertiary">{`${summary.targets} won · ${summary.stops} lost${summary.expired ? ` · ${summary.expired} expired` : ''}`}</AppText>
             <AppText variant="caption" color="textTertiary">{`Avg ${summary.avgResult}`}</AppText>
           </View>
         </View>
+        {strict.state === 'ready' ? <StrictCard row={fullRow} /> : null}
+        {strict.state === 'error' ? <StateMessage kind="error" title={t('results.error')} /> : null}
         <View style={styles.card}>
           <AppText variant="footnoteBold" color="textSecondary">
             How we count
@@ -177,6 +191,19 @@ export default function StatsScreen() {
           </AppText>
         </View>
       </View>
+
+      {strict.state === 'ready' ? (
+        <View style={styles.section}>
+          <AppText variant="headlineMedium" accessibilityRole="header">
+            {t('stats.since.title')}
+          </AppText>
+          <AppText variant="caption" color="textTertiary">
+            {t('stats.since.note')}
+          </AppText>
+          <HeadlineCard row={sinceRow} />
+          <StrictCard row={sinceRow} />
+        </View>
+      ) : null}
 
       <View style={styles.section}>
         <View style={styles.sectionHeader}>

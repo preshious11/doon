@@ -1,0 +1,1 @@
+delete from app_copy where key like 'stats.%' and key in ('stats.headline.title', 'stats.strict.title', 'stats.strict.net', 'stats.strict.avg', 'stats.strict.pf', 'stats.strict.note', 'stats.headline.note', 'stats.sample', 'stats.sample.one', 'stats.since.title', 'stats.since.note', 'stats.full.title', 'stats.window.none', 'stats.profile');

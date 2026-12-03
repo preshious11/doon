@@ -27,6 +27,8 @@ with gates as (
     round(count(*) filter (where first_target)::numeric / nullif(count(*) filter (where first_target or (status = 'stopped' and not first_target)), 0) * 100, 1) as win_rate,
     round(coalesce(sum(rule_r), 0), 2) as net_r,
     round(avg(rule_r), 2) as avg_r,
+    min(closed_at) as closed_from,
+    max(closed_at) as closed_to,
     results_metrics(coalesce(jsonb_agg(jsonb_build_object('at', closed_at, 'rule_r', rule_r, 'final_r', final_r, 'first', first_target) order by closed_at, signal_id) filter (where is_trade), '[]'::jsonb)) as m
   from base
   group by grouping sets ((period, win), (period, win, asset_class))
@@ -42,7 +44,9 @@ select period, win, asset_class, closed_count, wins, losses, expired_count, win_
   (m ->> 'wins_final_exit')::int as wins_final_exit,
   (m ->> 'losses_final_exit')::int as losses_final_exit,
   (m ->> 'max_drawdown_r')::numeric as max_drawdown_r,
-  (m ->> 'short_record')::boolean as short_record
+  (m ->> 'short_record')::boolean as short_record,
+  closed_from,
+  closed_to
 from grouped;
 
 revoke all on results_strict from public, anon;
