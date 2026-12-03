@@ -243,6 +243,7 @@ end $$;
 do $$
 declare c uuid; d uuid;
 begin
+  update vetting_settings set value = 'true' where key like 'rule_enabled:%';
   c := gate_fixture('buy', 100, 97, 103, 106, 109, 2, 'breakout');
   assert publish_gate(c) is null, 'on by default';
   update vetting_settings set value = 'false' where key = 'rule_enabled:breakout';

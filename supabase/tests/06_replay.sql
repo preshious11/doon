@@ -1,5 +1,5 @@
 -- test: end-to-end replay feeds historical crypto candles through collector, vetter, approval, publisher, and outcome worker
-select set_config('doon.audited_override','on',true); update vetting_settings set value='5' where key='max_publish_delay_fraction'; delete from latest_prices; -- fixtures age old signals and use candles only
+select set_config('doon.audited_override','on',true); update vetting_settings set value='5' where key='max_publish_delay_fraction'; delete from latest_prices; update vetting_settings set value='true' where key like 'rule_enabled:%'; -- fixtures age old signals and use candles only
 do $$
 declare
   a uuid;
