@@ -84,6 +84,7 @@ begin
 end $$;
 
 -- test: an existing open signal on the same asset (any timeframe) blocks a new one in either direction; cooldown and the overall cap also block
+select set_config('doon.audited_override','on',true); update vetting_settings set value='5' where key='max_publish_delay_fraction'; delete from latest_prices; -- fixtures age old signals and use candles only
 do $$
 declare a uuid; c uuid; c4 uuid; t timestamptz := date_trunc('hour', now()) - interval '1 hour'; why text; src uuid;
 begin
@@ -112,6 +113,7 @@ begin
 end $$;
 
 -- test: nothing is published without approval, and approval publishes exactly one signal with an audit trail
+select set_config('doon.audited_override','on',true); update vetting_settings set value='5' where key='max_publish_delay_fraction'; delete from latest_prices; -- fixtures age old signals and use candles only
 do $$
 declare a uuid; c uuid; t timestamptz := date_trunc('hour', now()) - interval '1 hour'; n int; sid uuid;
 begin
@@ -142,6 +144,7 @@ begin
 end $$;
 
 -- test: auto_publish promotes vetted candidate directly without manual approval
+select set_config('doon.audited_override','on',true); update vetting_settings set value='5' where key='max_publish_delay_fraction'; delete from latest_prices; -- fixtures age old signals and use candles only
 do $$
 declare a uuid; c uuid; t timestamptz := date_trunc('hour', now()) - interval '1 hour'; n int; sid uuid;
 begin
@@ -183,6 +186,7 @@ begin
 end $$;
 
 -- test: approving a candidate whose candle is long past is not published
+select set_config('doon.audited_override','on',true); update vetting_settings set value='5' where key='max_publish_delay_fraction'; delete from latest_prices; -- fixtures age old signals and use candles only
 do $$
 declare a uuid; c uuid; t timestamptz := date_trunc('hour', now()) - interval '10 hours';
 begin
@@ -193,7 +197,7 @@ begin
   values (a, 'buy', 100, 97, 103, 106, 109, '1h', 'ema_cross', t, 2, 'x', 'accepted', now(), 'tester', now()) returning id into c;
   perform publish_approved();
   assert (select count(*) from signals where candidate_id = c) = 0, 'a late approval must not publish';
-  assert (select rejection_reason like 'not published: approved too late%' from signal_candidates where id = c), 'reason recorded';
+  assert (select rejection_reason like 'not published: too late%' from signal_candidates where id = c), 'reason recorded';
 end $$;
 
 -- test: correlation caps still work when they are set (they are deliberately loose in production)

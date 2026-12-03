@@ -26,6 +26,7 @@ begin
 end $$;
 
 -- test: a signal is published at once, with its facts, even when no text exists; the text appears on the signal when it passes
+select set_config('doon.audited_override','on',true); update vetting_settings set value='5' where key='max_publish_delay_fraction'; delete from latest_prices; -- fixtures age old signals and use candles only
 do $$
 declare a uuid; c uuid; t timestamptz := date_trunc('hour', now()) - interval '1 hour'; sid uuid;
 begin
@@ -57,6 +58,7 @@ begin
 end $$;
 
 -- test: a signal whose text is ready before it is published carries it from the start
+select set_config('doon.audited_override','on',true); update vetting_settings set value='5' where key='max_publish_delay_fraction'; delete from latest_prices; -- fixtures age old signals and use candles only
 do $$
 declare a uuid; c uuid; t timestamptz := date_trunc('hour', now()) - interval '1 hour'; sid uuid;
 begin
@@ -75,6 +77,7 @@ begin
 end $$;
 
 -- test: tries stop when the signal closes or 24 hours pass, and the signal keeps showing its facts
+select set_config('doon.audited_override','on',true); update vetting_settings set value='5' where key='max_publish_delay_fraction'; delete from latest_prices; -- fixtures age old signals and use candles only
 do $$
 declare a uuid; c uuid; t timestamptz := date_trunc('hour', now()) - interval '1 hour'; sid uuid;
 begin
