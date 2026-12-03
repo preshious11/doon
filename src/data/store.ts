@@ -160,10 +160,12 @@ function check<T>(label: string, result: { data: T[] | null; error: { message: s
 }
 
 export async function loadCatalogue(): Promise<void> {
-  const [assets, platforms, signals, signalEvents, marks, flags, stats, news, alerts, lessons, levels, ruleLessons] = await Promise.all([
+  const [assets, platforms, openSignals, closedSignals, signalEvents, marks, flags, stats, news, alerts, lessons, levels, ruleLessons] = await Promise.all([
     supabase.from('assets').select('*, latest_prices(price, change_24h_pct, is_sample, fetched_at)').eq('is_active', true).order('symbol'),
     supabase.from('platforms').select('id, name, slug, logo_url, url, app_url, markets').eq('is_active', true).order('sort_order').order('name'),
-    supabase.from('signals').select('*').order('published_at', { ascending: false }).limit(200),
+    // Open signals are always all loaded; closed ones are the latest thousand. (A single latest-200 list left older closed signals out of Statistics and made them "not found".)
+    supabase.from('signals').select('*').in('status', ['active', 'tp1_hit', 'tp2_hit']).order('published_at', { ascending: false }),
+    supabase.from('signals').select('*').not('status', 'in', '(active,tp1_hit,tp2_hit)').order('published_at', { ascending: false }).limit(1000),
     supabase.from('signal_events').select('*').order('occurred_at', { ascending: false }).limit(100),
     supabase.from('signal_marks').select('signal_id, price, candle_open_time'),
     supabase.from('app_flags').select('key, value'),
@@ -177,7 +179,7 @@ export async function loadCatalogue(): Promise<void> {
   cache = {
     assets: check('assets', assets) as unknown as AssetRow[],
     platforms: check('platforms', platforms) as unknown as PlatformRow[],
-    signals: check('signals', signals) as unknown as SignalRow[],
+    signals: [...check('signals', openSignals), ...check('signals', closedSignals)].sort((a, b) => String(b.published_at).localeCompare(String(a.published_at))) as unknown as SignalRow[],
     signalEvents: check('signal_events', signalEvents) as unknown as SignalEventRow[],
     marks: check('signal_marks', marks) as unknown as SignalMarkRow[],
     flags: check('app_flags', flags) as unknown as AppFlagRow[],
