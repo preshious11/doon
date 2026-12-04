@@ -43,9 +43,6 @@ export default function WatchlistSetupScreen() {
           Popular
         </AppText>
       </View>
-      <AppText variant="caption" color="textTertiary">
-        {t('setup.watchlist.note')}
-      </AppText>
       {matches.length === 0 ? (
         <AppText variant="footnote" color="textSecondary" accessibilityLiveRegion="polite">
           {`Nothing matches “${query.trim()}”`}

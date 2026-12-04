@@ -10,7 +10,6 @@ export const copyDefaults: Record<string, string> = {
   "setup.pickOne": "Please choose one",
   "setup.pickAll": "Please select all that apply",
   "setup.watchlist.title": "What do you want to follow?",
-  "setup.watchlist.note": "Notifications cover watchlist signals, target and stop updates, and major market alerts.",
   "signIn.subtitle": "Sign in to access all signals across stocks, crypto, and forex.",
   "signUp.subtitle": "Real-time setups and market insights for stocks, currencies, and crypto.",
   "deleted.title": "Account deleted",
