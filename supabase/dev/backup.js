@@ -79,6 +79,8 @@ async function withRetry(fn) {
   info.finished = new Date().toISOString();
   fs.writeFileSync(path.join(dir, 'MANIFEST.json'), JSON.stringify(info, null, 1));
   const bytes = fs.readdirSync(path.join(dir, 'data')).reduce((a, f) => a + fs.statSync(path.join(dir, 'data', f)).size, 0);
+  // A backup with anything skipped is not a backup: say so and fail, so nothing that depends on it goes ahead.
+  if (Object.keys(info.skipped).length > 0) { console.log(JSON.stringify({ dir, incomplete: true, skipped: info.skipped })); process.exit(3); }
   console.log(JSON.stringify({ dir, tables: Object.keys(info.tables).length, rows: Object.values(info.tables).reduce((a, b) => a + b, 0), data_bytes: bytes, skipped: info.skipped }));
 })().catch((e) => { console.error('BACKUP FAILED:', e.message); process.exit(1); });
 
