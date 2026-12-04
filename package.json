@@ -57,5 +57,8 @@
     "test:db": "node supabase/tests/run.js",
     "test": "node --test tests/*.test.cjs"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "cross-spawn": "^7.1.2"
+  }
 }

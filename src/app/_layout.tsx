@@ -21,6 +21,9 @@ import { sheetRadius } from '@/theme';
 import { AppThemeProvider, useColors, useScheme } from '@/theme/theme-context';
 import { loadCopy, useCopy } from '@/lib/copy';
 import '@/utils/navigation-guard';
+import { installErrorReporting } from '@/lib/error-report';
+
+installErrorReporting();
 
 SplashScreen.preventAutoHideAsync();
 

@@ -85,6 +85,8 @@ export function FloatingTabBar({ blurTarget }: FloatingTabBarProps) {
                   variant="captionMedium"
                   color="textPrimary"
                   numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
                   maxFontSizeMultiplier={maxDenseFontScale}>
                   {tab.label}
                 </AppText>

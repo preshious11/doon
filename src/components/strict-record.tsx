@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { useCopy } from '@/lib/copy';
 import { formatDay, formatPercent, formatProfitFactor, formatR } from '@/lib/results-format';
-import type { StrictRow } from '@/lib/results-strict';
+import type { LiveRecord, StrictRow } from '@/lib/results-strict';
 import { radius, spacing } from '@/theme';
 import { createStyles } from '@/theme/theme-context';
 
@@ -81,8 +81,40 @@ export function HeadlineCard({ row }: { row: StrictRow | undefined }) {
   );
 }
 
+/** How far the live record has got towards its target (100 closed signals), with the figures held to the final exit and the date range. */
+export function LiveRecordCard({ record }: { record: LiveRecord | null }) {
+  const t = useCopy();
+  const styles = useStyles();
+  const n = record?.closed_count ?? 0;
+  const target = record?.target ?? 100;
+  const share = Math.min(100, Math.round((n / Math.max(1, target)) * 100));
+  const line = !record || n === 0 ? t('stats.live.none') : t('stats.live.line', { n, target, net: formatR(record.net_r_final_exit), pf: formatProfitFactor({ profit_factor: record.profit_factor, no_losses: record.no_losses }, t) });
+  const range = windowSample(n, record?.date_from ?? null, record?.date_to ?? null, t);
+  return (
+    <View accessible accessibilityLabel={`${t('stats.live.title')}. ${line} ${range}`} style={styles.card}>
+      <AppText variant="footnoteBold" color="textSecondary">
+        {t('stats.live.title')}
+      </AppText>
+      <AppText variant="subhead" color="textPrimary">
+        {line}
+      </AppText>
+      <View style={styles.progressTrack}>
+        <View style={[styles.progressFill, { width: `${share}%` }]} />
+      </View>
+      <AppText variant="caption" color="textTertiary">
+        {range}
+      </AppText>
+      <AppText variant="caption" color="textTertiary">
+        {t('stats.live.note')}
+      </AppText>
+    </View>
+  );
+}
+
 const useStyles = createStyles((colors) => ({
   card: { backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.lg, gap: spacing.md },
   metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg },
   metric: { flexGrow: 1, flexBasis: 0, minWidth: spacing.huge * 2, gap: spacing.xs },
+  progressTrack: { height: spacing.xs, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt, overflow: 'hidden' },
+  progressFill: { height: spacing.xs, borderRadius: radius.pill, backgroundColor: colors.positive },
 }));

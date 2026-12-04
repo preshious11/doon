@@ -67,3 +67,4 @@ google-services.json
 
 # project docs, screenshots and audits stay on this computer
 Docs/
+deno.lock

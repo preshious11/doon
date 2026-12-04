@@ -93,7 +93,7 @@ function activeDetail(signal: Signal): SignalDetail {
     (ev) => ev.signal_id === signal.id && ev.kind === 'tp1_hit' && !signal.isSample,
   );
   const headline = signal.price ?? '\u2014';
-  const subline = signal.waiting ? 'Waiting for entry' : (signal.sinceEntryLabel ?? '');
+  const subline = signal.entryExpired ? copy('signal.noLongerValid') : signal.waiting ? 'Waiting for entry' : (signal.sinceEntryLabel ?? '');
   const sublineTone: SignalDetailTone = signal.resultTone === 'positive' ? 'positive' : signal.resultTone === 'negative' ? 'negative' : 'muted';
   return {
     id: signal.id,
@@ -115,14 +115,16 @@ function activeDetail(signal: Signal): SignalDetail {
     }),
     progressPct: signal.progressPct,
     waiting: signal.waiting,
-    progressLabel: signal.waiting ? 'Waiting for entry' : `${signal.progressPct}% to ${signal.progressTarget === 'the stop' ? 'the stop' : signal.progressTarget.replace(' ', '')}`,
+    entryExpired: signal.entryExpired,
+    validUntilLabel: signal.waiting && signal.validUntil && !signal.entryExpired ? copy('signal.validUntil', { time: new Date(signal.validUntil).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }) : undefined,
+    progressLabel: signal.entryExpired ? copy('signal.noLongerValid') : signal.waiting ? 'Waiting for entry' : `${signal.progressPct}% to ${signal.progressTarget === 'the stop' ? 'the stop' : signal.progressTarget.replace(' ', '')}`,
     progressTone: signal.progressTone,
     summaryLabel: 'Risk to reward',
     summaryValue: riskReward(values),
     explanation: explanationFor(signal.explanation),
     proxyNote: signal.proxyNote,
     stopMoveNote: hasRealTp1 ? 'Consider moving your stop to entry' : undefined,
-    entryOpen: !signal.statusLabel || !/TP\s?\d/i.test(signal.statusLabel),
+    entryOpen: !signal.entryExpired && (!signal.statusLabel || !/TP\s?\d/i.test(signal.statusLabel)),
     news: newsFor(signal.market),
     primaryPlatform: primary,
     otherPlatforms: others,
