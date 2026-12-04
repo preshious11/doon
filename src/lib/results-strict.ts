@@ -52,3 +52,35 @@ export async function loadStrictRows(): Promise<StrictRow[]> {
 export function pickStrictRow(rows: StrictRow[], period: StrictRow['period'], win: StrictRow['win'], assetClass: string): StrictRow | undefined {
   return rows.find((row) => row.period === period && row.win === win && row.asset_class === assetClass);
 }
+
+// The live record since the quality checks: every market and every signal, not only the person's own. From the live_record view.
+export type LiveRecord = {
+  target: number;
+  closed_count: number;
+  date_from: string | null;
+  date_to: string | null;
+  net_r_final_exit: number | null;
+  avg_r_final_exit: number | null;
+  profit_factor: number | null;
+  no_losses: boolean | null;
+  max_drawdown_r: number | null;
+};
+
+export async function loadLiveRecord(): Promise<LiveRecord | null> {
+  const { data, error } = await supabase.from('live_record').select('*').maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+  const row = data as Record<string, unknown>;
+  const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+  return {
+    target: Number(row.target ?? 100),
+    closed_count: Number(row.closed_count ?? 0),
+    date_from: (row.date_from as string | null) ?? null,
+    date_to: (row.date_to as string | null) ?? null,
+    net_r_final_exit: num(row.net_r_final_exit),
+    avg_r_final_exit: num(row.avg_r_final_exit),
+    profit_factor: num(row.profit_factor),
+    no_losses: (row.no_losses as boolean | null) ?? null,
+    max_drawdown_r: num(row.max_drawdown_r),
+  };
+}

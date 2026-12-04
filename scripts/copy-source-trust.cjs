@@ -95,7 +95,7 @@ module.exports = [
   row('journal.open', 'Journal', 'Open', 12),
   row('journal.mine', 'Journal', 'Yours {r}', 24),
   row('journal.trades', 'Journal', 'Trades', 16),
-  row('journal.totalR', 'Journal', 'Signals total', 20),
+  row('journal.totalR', 'Journal', 'Total result', 20),
   row('journal.summary.none', 'Journal', 'No finished trades yet', 40),
   row('journal.entry', 'Journal entry', 'Entry', 16),
   row('journal.stop', 'Journal entry', 'Stop', 16),

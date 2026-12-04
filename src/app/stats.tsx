@@ -21,9 +21,9 @@ import { iconSize, radius, spacing, touchTarget } from '@/theme';
 import { createStyles } from '@/theme/theme-context';
 import { hitSlopFor } from '@/utils/hit-slop';
 import { useCopy } from '@/lib/copy';
-import { HeadlineCard, StrictCard, windowSample } from '@/components/strict-record';
+import { HeadlineCard, LiveRecordCard, StrictCard, windowSample } from '@/components/strict-record';
 import { useRemote } from '@/hooks/use-remote';
-import { loadStrictRows, pickStrictRow } from '@/lib/results-strict';
+import { loadLiveRecord, loadStrictRows, pickStrictRow } from '@/lib/results-strict';
 
 const periods: readonly { id: StatsPeriod; label: string }[] = [
   { id: '7d', label: '7D' },
@@ -74,6 +74,7 @@ export default function StatsScreen() {
 
   const summary = getRecordSummary(period, assetClassMap[market]);
   const strict = useRemote(loadStrictRows, []).result;
+  const live = useRemote(loadLiveRecord, []).result;
   const strictRows = strict.state === 'ready' ? strict.data : [];
   const fullRow = pickStrictRow(strictRows, period, 'full', assetClassMap[market]);
   const sinceRow = pickStrictRow(strictRows, period, 'since_gates', assetClassMap[market]);
@@ -200,6 +201,7 @@ export default function StatsScreen() {
           <AppText variant="caption" color="textTertiary">
             {t('stats.since.note')}
           </AppText>
+          {live.state === 'ready' ? <LiveRecordCard record={live.data} /> : null}
           <HeadlineCard row={sinceRow} />
           <StrictCard row={sinceRow} />
         </View>

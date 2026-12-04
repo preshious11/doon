@@ -12,6 +12,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, type ReactNode } from 'react';
 import { View } from 'react-native';
 
+import { Screen } from '@/components/screen';
 import { StateMessage } from '@/components/state-message';
 import { TermsGate } from '@/components/terms-gate';
 import { AuthProvider, useAuth } from '@/state/auth-context';
@@ -105,23 +106,24 @@ function DataGate({ children }: { children: ReactNode }) {
   const t = useCopy();
   const { session, ready } = useAuth();
   const { status, reload } = useData();
-  const colors = useColors();
   if (!ready) return null;
   if (!session || status === 'ready') return <>{children}</>;
   return (
-    <View style={{ flex: 1, justifyContent: 'center', backgroundColor: colors.background }}>
-      {status === 'error' ? (
-        <StateMessage
-          kind="error"
-          title={t('boot.title')}
-          body={t('boot.body')}
-          actionLabel="Try again"
-          onAction={reload}
-        />
-      ) : (
-        <StateMessage kind="loading" label="Loading your markets" />
-      )}
-    </View>
+    <Screen>
+      <View style={{ flex: 1, justifyContent: 'center' }}>
+        {status === 'error' ? (
+          <StateMessage
+            kind="error"
+            title={t('boot.title')}
+            body={t('boot.body')}
+            actionLabel="Try again"
+            onAction={reload}
+          />
+        ) : (
+          <StateMessage kind="loading" label="Loading your markets" />
+        )}
+      </View>
+    </Screen>
   );
 }
 
