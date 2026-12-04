@@ -24,4 +24,8 @@ module.exports = [
   row('stats.window.none', 'Statistics', 'src/app/stats.tsx', '', 'No closed signals in this window yet.', 60),
   row('stats.profile', 'Profile', 'src/app/profile.tsx', '', 'Win rate {win} counted at the best target. Held to the final exit: {avg} per trade. {sample}.', 150),
   row('history.kind.result_corrected', 'Signal detail: history', 'src/lib/signal-history.ts', '', 'Result corrected', 40),
+  row('stats.live.title', 'Statistics', 'src/components/strict-record.tsx', '', 'Live record since the quality checks', 60),
+  row('stats.live.line', 'Statistics', 'src/components/strict-record.tsx', '', '{n} of {target} closed signals counted. Held to the final exit: {net}, profit factor {pf}.', 120),
+  row('stats.live.none', 'Statistics', 'src/components/strict-record.tsx', '', 'No closed signals counted yet.', 60),
+  row('stats.live.note', 'Statistics', 'src/components/strict-record.tsx', '', 'All markets, all signals, not only yours. The 100 is where the record starts to say something.', 120),
 ];
