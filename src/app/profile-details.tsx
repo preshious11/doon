@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
-import { View } from 'react-native';
+import { Alert, Share, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { BackButton } from '@/components/back-button';
 import { Icon } from '@/components/icon';
 import { Screen } from '@/components/screen';
 import { SettingsRow, SettingsSection } from '@/components/settings-list';
-import { useCopy } from '@/lib/copy';
+import { copy, useCopy } from '@/lib/copy';
+import { supabase } from '@/lib/supabase';
 import { useSetup } from '@/state/setup-context';
 import { iconSize, radius, spacing } from '@/theme';
 import { createStyles } from '@/theme/theme-context';
@@ -46,6 +47,7 @@ export default function ProfileDetailsScreen() {
         </SettingsSection>
         <SettingsSection title="Security">
           <SettingsRow label="Password" icon={require('@/assets/icons/lock.svg')} value="Change" onPress={noop} />
+          <SettingsRow label={t('export.row')} icon={require('@/assets/icons/mail.svg')} chevron={false} onPress={exportData} />
         </SettingsSection>
       </View>
     </Screen>
@@ -53,6 +55,15 @@ export default function ProfileDetailsScreen() {
 }
 
 function noop() {}
+
+async function exportData() {
+  const { data, error } = await supabase.rpc('export_my_data');
+  if (error || !data) {
+    Alert.alert(copy('export.failed'));
+    return;
+  }
+  await Share.share({ message: JSON.stringify(data, null, 2) }).catch(() => undefined);
+}
 
 const useStyles = createStyles((colors) => ({
   header: { gap: spacing.lg, alignItems: 'flex-start' },

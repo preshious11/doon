@@ -19,3 +19,8 @@ Status: DONE, OPEN (someone must still act), BLOCKED (cannot move until another 
 | 13 | Build from a clean tagged commit | OPEN | Owner | Use `node scripts/check-build.cjs preview` after the merge and tag. |
 | 14 | Crash reports collect no personal data | DONE | Code | Own table, error text and platform only. |
 | 15 | iOS | BLOCKED | Owner | No bundle identifier, no Apple account; local iOS builds are not possible on Windows. |
+| 16 | Written claims such as "vetted" and "Signals you can trust" checked by someone outside | OPEN | Owner | Not reviewed by code. The strict record is negative (see RELEASE_REPORT), so claims about reliability need an outside check before any store listing. |
+| 17 | Hosted privacy policy, terms and a minimum age decision | OPEN | Owner + lawyer | Terms have no age limit, region list, governing law or data-export route. |
+| 18 | Custom email sender | OPEN | Owner | Supabase built-in email is limited to a few messages an hour. Set a custom SMTP (for example Resend) in Authentication > Emails > SMTP, with a verified sending domain. |
+| 19 | Paid Supabase plan, paid Gemini tier, market data licences and attribution | OPEN | Owner | See Docs/COSTS.md. |
+| 20 | Store test account for reviewers | OPEN | Owner | Steps in Docs/STORE_PREP.md. |

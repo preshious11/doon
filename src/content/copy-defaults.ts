@@ -161,6 +161,8 @@ export const copyDefaults: Record<string, string> = {
   "update.title": "Update needed",
   "update.body": "This version of Doon is no longer supported. Install the latest version to continue.",
   "update.action": "Update",
+  "export.row": "Download my data",
+  "export.failed": "Could not prepare your data. Try again in a moment.",
   "setup.markets.title": "What do you trade?",
   "setup.markets.line": "Pick the markets you want signals for. You can change this later.",
   "setup.markets.button": "Continue",

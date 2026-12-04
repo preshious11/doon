@@ -10,3 +10,7 @@ module.exports.push(
   row('update.body', 'Update needed', 'src/components/app-status-gate.tsx', '', 'This version of Doon is no longer supported. Install the latest version to continue.', 120),
   row('update.action', 'Update needed', 'src/components/app-status-gate.tsx', '', 'Update', 20),
 );
+module.exports.push(
+  row('export.row', 'Profile', 'src/app/profile-details.tsx', '', 'Download my data', 30),
+  row('export.failed', 'Profile', 'src/app/profile-details.tsx', '', 'Could not prepare your data. Try again in a moment.', 100),
+);
