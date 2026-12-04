@@ -3,3 +3,10 @@ const row = (key, screen, file, old, text, max) => ({ key, screen, file, old, te
 module.exports = [
   row('journal.finalExit', 'Journal', 'src/app/journal/index.tsx', '', 'Held to the final exit', 30),
 ];
+module.exports.push(
+  row('maintenance.title', 'Maintenance', 'src/components/app-status-gate.tsx', '', 'Doon is being updated', 40),
+  row('maintenance.body', 'Maintenance', 'src/components/app-status-gate.tsx', '', 'Signals are paused for a short while. Please try again later.', 120),
+  row('update.title', 'Update needed', 'src/components/app-status-gate.tsx', '', 'Update needed', 40),
+  row('update.body', 'Update needed', 'src/components/app-status-gate.tsx', '', 'This version of Doon is no longer supported. Install the latest version to continue.', 120),
+  row('update.action', 'Update needed', 'src/components/app-status-gate.tsx', '', 'Update', 20),
+);

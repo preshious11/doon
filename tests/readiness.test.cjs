@@ -19,3 +19,12 @@ test('the error report keeps only the error text and the stack, never an object 
   for (const forbidden of ['user_id', 'email', 'session', 'price', 'signal']) assert.ok(!new RegExp(forbidden, 'i').test(src.replace(/^\/\/.*$/gm, '')), 'does not touch ' + forbidden);
   assert.ok(src.includes("p_platform: Platform.OS") && src.includes('report_app_error'));
 });
+
+test('a version below the minimum is older, compared number by number', () => {
+  const v = load('src/lib/version-compare.ts');
+  assert.equal(v.isOlderVersion('1.2.0', '1.10.0'), true);
+  assert.equal(v.isOlderVersion('1.10.0', '1.2.0'), false);
+  assert.equal(v.isOlderVersion('1.0.0', '1.0.0'), false);
+  assert.equal(v.isOlderVersion('1.0', '1.0.1'), true);
+  assert.equal(v.isOlderVersion('2.0.0', '0.0.0'), false, 'the default minimum never blocks');
+});

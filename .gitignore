@@ -66,5 +66,10 @@ google-services.json
 *-firebase-adminsdk-*.json
 
 # project docs, screenshots and audits stay on this computer
-Docs/
+Docs/*
+!Docs/LAUNCH_GATES.md
+!Docs/RUNBOOK.md
+!Docs/COSTS.md
+!Docs/STORE_PREP.md
+!Docs/RELEASE_REPORT.md
 deno.lock
