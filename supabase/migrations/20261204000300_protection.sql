@@ -8,7 +8,7 @@ on conflict (key) do nothing;
 
 insert into vetting_settings (key, asset_class, value)
 select k, null, v from (values
-  ('breaker_crypto_candle_max_minutes', '150'),
+  ('breaker_crypto_candle_max_minutes', '180'),
   ('breaker_other_candle_max_minutes', '300'),
   ('breaker_failures_in_row', '6'),
   ('breaker_max_published_per_hour', '8'),
@@ -102,7 +102,7 @@ begin
   for r in select a.asset_class::text as cls, max(a.kind) as kind, max(c.open_time) as newest
            from assets a join candles c on c.asset_id = a.id and c.timeframe = '1h' and c.is_final
            where a.is_active group by a.asset_class loop
-    lim := case when r.cls = 'crypto' then coalesce(vet_setting('breaker_crypto_candle_max_minutes', null), 150) else coalesce(vet_setting('breaker_other_candle_max_minutes', null), 300) end;
+    lim := case when r.cls = 'crypto' then coalesce(vet_setting('breaker_crypto_candle_max_minutes', null), 180) else coalesce(vet_setting('breaker_other_candle_max_minutes', null), 300) end;
     if market_open_at(r.cls, r.kind, now()) and now() - r.newest > make_interval(mins => lim::int) then
       reason := 'the newest ' || r.cls || ' candle is more than ' || lim::int || ' minutes old'; exit;
     end if;
