@@ -155,6 +155,7 @@ export const copyDefaults: Record<string, string> = {
   "profile.name.tooLong": "Use 50 characters or fewer.",
   "profile.name.failed": "We couldn’t save your name. Check your connection and try again.",
   "profile.name.add": "Add your name",
+  "journal.finalExit": "Held to the final exit",
   "setup.markets.title": "What do you trade?",
   "setup.markets.line": "Pick the markets you want signals for. You can change this later.",
   "setup.markets.button": "Continue",
