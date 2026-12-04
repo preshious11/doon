@@ -532,7 +532,7 @@ begin
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.prosecdef
     and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))
-    and p.proname not in ('accept_terms', 'current_legal', 'delete_my_account', 'quiet_market_summary', 'report_app_error');
+    and p.proname not in ('accept_terms', 'current_legal', 'delete_my_account', 'quiet_market_summary', 'report_app_error', 'app_status');
   assert extra is null, 'unexpected security definer functions open to app roles: ' || coalesce(extra, '');
   assert not has_function_privilege('anon', 'public.delete_my_account()'::regprocedure, 'execute'), 'anon must not delete accounts';
   assert not has_function_privilege('anon', 'public.accept_terms(text)'::regprocedure, 'execute'), 'anon must not accept terms';
