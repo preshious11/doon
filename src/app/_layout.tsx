@@ -12,6 +12,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, type ReactNode } from 'react';
 import { View } from 'react-native';
 
+import { AppStatusGate } from '@/components/app-status-gate';
 import { StateMessage } from '@/components/state-message';
 import { TermsGate } from '@/components/terms-gate';
 import { AuthProvider, useAuth } from '@/state/auth-context';
@@ -157,11 +158,13 @@ export default function RootLayout() {
       <DataProvider>
         <SetupProvider>
           <AppThemeProvider>
+            <AppStatusGate>
             <DataGate>
               <TermsGate>
                 <ThemedStack />
               </TermsGate>
             </DataGate>
+          </AppStatusGate>
           </AppThemeProvider>
         </SetupProvider>
       </DataProvider>

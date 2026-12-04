@@ -29,6 +29,8 @@ export type JournalSummary = {
   date_from: string | null;
   date_to: string | null;
   short_record: boolean;
+  final_exit_total_r: number | null;
+  final_exit_n: number;
 };
 
 export const MAX_NOTE = 1000;

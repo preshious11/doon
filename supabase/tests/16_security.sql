@@ -9,7 +9,7 @@ begin
   assert not has_function_privilege('anon', 'delete_my_account()', 'EXECUTE'), 'anonymous users cannot delete accounts';
   -- no function other than delete_my_account, accept_terms, current_legal, quiet_market_summary, report_app_error and results_metrics (pure arithmetic, used inside the results views) may be executable by anon or authenticated
   select count(*) into leaked from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-  where n.nspname = 'public' and p.proname not in ('delete_my_account', 'accept_terms', 'current_legal', 'results_metrics', 'quiet_market_summary', 'report_app_error')
+  where n.nspname = 'public' and p.proname not in ('delete_my_account', 'accept_terms', 'current_legal', 'results_metrics', 'quiet_market_summary', 'report_app_error', 'app_status', 'export_my_data')
     and (has_function_privilege('anon', p.oid, 'EXECUTE') or has_function_privilege('authenticated', p.oid, 'EXECUTE'));
   assert leaked = 0, leaked || ' public function(s) are callable through the API';
   -- no TRUNCATE / TRIGGER / REFERENCES on any public table for API roles
