@@ -28,4 +28,6 @@ module.exports = [
   row('stats.live.line', 'Statistics', 'src/components/strict-record.tsx', '', '{n} of {target} closed signals counted. Held to the final exit: {net}, profit factor {pf}.', 120),
   row('stats.live.none', 'Statistics', 'src/components/strict-record.tsx', '', 'No closed signals counted yet.', 60),
   row('stats.live.note', 'Statistics', 'src/components/strict-record.tsx', '', 'All markets, all signals, not only yours. The 100 is where the record starts to say something.', 120),
+  row('signal.noLongerValid', 'Signal', 'src/data/catalogue.ts', '', 'No longer valid to enter', 40),
+  row('signal.validUntil', 'Signal detail', 'src/data/signal-detail.ts', '', 'Valid to enter until {time}', 60),
 ];

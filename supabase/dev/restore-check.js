@@ -55,6 +55,8 @@ function env(n) {
     r.match = r.final === r.expected;
   }
   ok = report.filter((r) => r.match).length; bad = report.length - ok;
+  // The restored copy holds real people's data: remove it from the test database straight away.
+  try { report.push({ name: 'anonymized', expected: 0, restored: 0, match: true, detail: await require('./anonymize-test-db').anonymize(c) }); } catch (e) { console.error('anonymizing failed:', e.message); process.exitCode = 1; }
   fs.writeFileSync(path.join(dir, 'RESTORE_CHECK.json'), JSON.stringify(report, null, 1));
   console.log(JSON.stringify({ tables_ok: ok, tables_not_ok: bad, problems: report.filter((r) => !r.match) }, null, 1));
   await c.end();

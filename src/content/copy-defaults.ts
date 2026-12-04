@@ -147,6 +147,8 @@ export const copyDefaults: Record<string, string> = {
   "stats.live.line": "{n} of {target} closed signals counted. Held to the final exit: {net}, profit factor {pf}.",
   "stats.live.none": "No closed signals counted yet.",
   "stats.live.note": "All markets, all signals, not only yours. The 100 is where the record starts to say something.",
+  "signal.noLongerValid": "No longer valid to enter",
+  "signal.validUntil": "Valid to enter until {time}",
   "profile.name.title": "Your name",
   "profile.name.line": "This is how we address you in the app.",
   "profile.name.label": "Name",

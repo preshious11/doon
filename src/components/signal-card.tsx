@@ -7,10 +7,12 @@ import { LevelGrid } from '@/components/level-grid';
 import { PairIcon } from '@/components/pair-icon';
 import { PressableFeedback } from '@/components/pressable-feedback';
 import type { Signal } from '@/data/types';
+import { useCopy } from '@/lib/copy';
 import { radius, spacing } from '@/theme';
 import { createStyles, useColors } from '@/theme/theme-context';
 
 export function SignalCard({ signal }: { signal: Signal }) {
+  const t = useCopy();
   const styles = useStyles();
   const colors = useColors();
   const sideWord = signal.side === 'buy' ? 'Buy' : 'Sell';
@@ -65,7 +67,7 @@ export function SignalCard({ signal }: { signal: Signal }) {
 
       {signal.waiting ? (
         <AppText variant="caption" color="textTertiary">
-          Waiting for entry
+          {signal.entryExpired ? t('signal.noLongerValid') : 'Waiting for entry'}
         </AppText>
       ) : (
         <View style={styles.progressRow}>

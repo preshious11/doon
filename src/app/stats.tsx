@@ -153,6 +153,7 @@ export default function StatsScreen() {
           </View>
         </View>
 
+        {strict.state === 'ready' ? (
         <View
           accessible
           accessibilityLabel={`Win rate ${summary.winRate}. Net result ${summary.netResult}. ${summary.closed} closed. ${summary.targets} hit a target, ${summary.stops} stopped out.`}
@@ -181,8 +182,12 @@ export default function StatsScreen() {
             <AppText variant="caption" color="textTertiary">{`Avg ${summary.avgResult}`}</AppText>
           </View>
         </View>
+        ) : strict.state === 'error' ? (
+          <StateMessage kind="error" title={t('results.error')} />
+        ) : (
+          <StateMessage kind="loading" label={t('results.loading')} />
+        )}
         {strict.state === 'ready' ? <StrictCard row={fullRow} /> : null}
-        {strict.state === 'error' ? <StateMessage kind="error" title={t('results.error')} /> : null}
         <View style={styles.card}>
           <AppText variant="footnoteBold" color="textSecondary">
             How we count

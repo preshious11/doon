@@ -1,5 +1,7 @@
 import { coinColors } from '@/theme/coin-colors';
 import { visibleCloseText } from '@/lib/close-line';
+import { copy } from '@/lib/copy';
+import { entryExpired as isEntryExpired, entryValidUntil } from '@/lib/entry-window';
 import { alertStatesNonCryptoMove, showsMarketPrice } from '@/lib/price-visibility';
 import { contentMarkets, includesContent, includesMarket } from './market-scope';
 import { liveQuote } from './live';
@@ -186,6 +188,8 @@ function toSignal(row: SignalRow): Signal | null {
   const mark = marksById().get(row.id);
   // Until price has reached the entry there is no trade, so no profit, loss or progress is shown.
   const waiting = reached === 0 && !row.entry_reached_at;
+  const entryExpired = waiting && isEntryExpired(row.published_at, row.timeframe);
+  const validUntil = entryValidUntil(row.published_at, row.timeframe)?.toISOString();
   const result = waiting ? null : tradeResult({ side: row.direction, entry: row.entry_price, stop: row.stop_loss, target, current: mark ?? (price > 0 ? price : null) });
   return {
     id: row.id,
@@ -197,8 +201,10 @@ function toSignal(row: SignalRow): Signal | null {
     isCrypto,
     // A current price only for crypto; other markets show the signal's status instead (see price-visibility.ts).
     price: isCrypto ? formatPrice(asset, price) : undefined,
-    statusLabel: waiting ? 'Waiting for entry' : signalStatusLabel(row.status),
+    statusLabel: entryExpired ? copy('signal.noLongerValid') : waiting ? 'Waiting for entry' : signalStatusLabel(row.status),
     waiting,
+    entryExpired,
+    validUntil,
     sinceEntryLabel: result ? result.label : undefined,
     resultTone: result?.tone,
     resultPct: result?.pct,
