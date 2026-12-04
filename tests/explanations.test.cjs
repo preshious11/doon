@@ -13,7 +13,7 @@ const factLinesModule = load('src/lib/fact-lines.ts');
 const closeLine = load('src/lib/close-line.ts');
 
 // The copy the app ships with, so the lines can be checked as they would appear.
-const copyRows = [...require('../scripts/copy-source-explain.cjs')];
+const copyRows = [...require('../scripts/copy-source-explain.cjs'), ...require('../scripts/copy-source-prelive.cjs')];
 const t = (key, vars = {}) => (copyRows.find((r) => r.key === key) || { text: key }).text.replace(/\{(\w+)\}/g, (w, n) => (n in vars ? String(vars[n]) : w));
 
 const facts = {
@@ -244,7 +244,7 @@ test('a closed signal without a text gets a plain result line from real numbers'
 // ---- the pipeline never holds a signal back and keeps the key on the server ----------------------------------------------------
 test('the pipeline publishes without waiting for any text', () => {
   const index = fs.readFileSync(edge + 'index.ts', 'utf8');
-  assert.ok(index.indexOf("generateExplanations(supabase") < index.indexOf("runRpc('vet_pending'"), 'explanations are tried before vetting');
+  assert.ok(index.indexOf("generateExplanations(supabase") > index.indexOf("runRpc('publish_approved'"), 'explanations are tried after the signal is published');
   assert.ok(index.includes("runRpc('vet_pending'") && index.includes("runRpc('publish_approved'"), 'vetting and publishing always run');
   const migration = fs.readFileSync('supabase/migrations/20261128001800_signal_explanations.sql', 'utf8');
   assert.ok(migration.includes("vet_pending() still waits for generated text"), 'the wait for text is removed in the database');
@@ -261,4 +261,26 @@ test('the app shows an explanation only from facts or a passed text, never the o
   const detail = fs.readFileSync('src/data/signal-detail.ts', 'utf8');
   assert.ok(!/signal\.reason|item\.reason/.test(detail), 'the signal detail no longer reads the old reason text');
   assert.ok(detail.includes('explanationFor('));
+});
+
+test('a stop or expiry after a target says so, and an older text that does not is not shown', () => {
+  assert.equal(closeLine.plainResultLine('stopped', 1, 1, t), 'Reached target 1, then came back to the stop. Counted as 1R; held to the stop it was −1R.');
+  assert.equal(closeLine.plainResultLine('expired', 2, 2, t), 'Reached target 2, then the time ran out. Counted as 2R.');
+  assert.equal(closeLine.plainResultLine('stopped', 0, -1, t), 'Stopped out. Result: −1R.', 'a stop before any target is a plain loss with a real minus sign');
+  assert.equal(closeLine.visibleCloseText('It hit the stop, resulting in 1R.', 'ready', 'stopped', 1), undefined, 'a stop after a target with no word on how it was counted is hidden');
+  assert.equal(closeLine.visibleCloseText('Stopped after target 1. The result counts at target 1: 1R.', 'ready', 'stopped', 1), 'Stopped after target 1. The result counts at target 1: 1R.');
+  assert.equal(closeLine.visibleCloseText('The stop was hit, resulting in −1R.', 'ready', 'stopped', 0), 'The stop was hit, resulting in −1R.');
+});
+
+test('history lists targets in order when they happen at the same moment, and shows a corrected result', () => {
+  const h = load('src/lib/signal-history.ts');
+  const rows = [
+    { id: 'c', signal_id: 's', kind: 'tp2_hit', occurred_at: '2026-12-03T13:00:00Z', change: null },
+    { id: 'a', signal_id: 's', kind: 'published', occurred_at: '2026-12-03T05:05:00Z', change: null },
+    { id: 'b', signal_id: 's', kind: 'tp1_hit', occurred_at: '2026-12-03T13:00:00Z', change: null },
+    { id: 'd', signal_id: 's', kind: 'result_corrected', occurred_at: '2026-12-03T21:00:00Z', change: null },
+  ];
+  const lines = h.historyLines(rows, (k) => k);
+  assert.equal(lines.map((l) => l.id).join(''), 'abcd');
+  assert.equal(lines[3].label, 'history.kind.result_corrected');
 });

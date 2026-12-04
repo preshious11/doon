@@ -16,7 +16,7 @@ function env(n) {
   console.log(cols.join(', '));
   const mode = process.argv[2];
   if (mode === 'backdate') {
-    const r = await c.query("update profiles set created_at = now() - interval '60 days' where id = (select id from auth.users where email = 'walk3@doon.test')");
+    const r = await c.query(`update profiles set created_at = now() - interval '60 days' where id = (select id from auth.users where email = '${process.env.WALK_EMAIL || 'walk3@doon.test'}')`);
     console.log('backdated rows', r.rowCount);
   }
   await c.end();

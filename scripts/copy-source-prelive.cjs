@@ -1,0 +1,27 @@
+// Fix pass B2 and B5: how a signal that reached a target and then stopped is described, and the short risk lines placed before the user acts.
+const row = (key, screen, file, old, text, max) => ({ key, screen, file, old, text, max });
+module.exports = [
+  row('closed.line.stopped_after_target', 'Closed signal', 'src/lib/close-line.ts', 'Closed at target {n}. Result: {result}.',
+    'Reached target {n}, then came back to the stop. Counted as {result}; held to the stop it was {held}.', 140),
+  row('closed.line.expired_after_target', 'Closed signal', 'src/lib/close-line.ts', 'Expired before reaching its stop or a target. Result: {result}.',
+    'Reached target {n}, then the time ran out. Counted as {result}.', 100),
+  row('risk.signal', 'Signal detail', 'src/app/signal/[id].tsx', '',
+    'Trading can lose money. Signals are information, not advice. Check the levels with your broker before you act.', 140),
+  row('risk.size', 'Position size', 'src/app/position-size-sheet.tsx', '',
+    'This is an example, not advice. You can lose the amount you risk.', 90),
+  row('stats.headline.title', 'Statistics', 'src/app/stats.tsx', '', 'Counted at the best target reached', 60),
+  row('stats.strict.title', 'Statistics', 'src/app/stats.tsx', '', 'Held to the final exit', 60),
+  row('stats.strict.net', 'Statistics', 'src/app/stats.tsx', '', 'Net result', 30),
+  row('stats.strict.avg', 'Statistics', 'src/app/stats.tsx', '', 'Average per trade', 30),
+  row('stats.strict.pf', 'Statistics', 'src/app/stats.tsx', '', 'Profit factor', 30),
+  row('stats.strict.note', 'Statistics', 'src/app/stats.tsx', '', 'Every trade is followed to where it really ended: the stop, the last target or expiry. Plan with this figure.', 140),
+  row('stats.headline.note', 'Statistics', 'src/app/stats.tsx', '', 'A trade that reaches a target and then falls back to the stop still counts as a win here. This is not what holding it to the end would have paid.', 170),
+  row('stats.sample', 'Statistics', 'src/app/stats.tsx', '', '{n} signals, {from} to {to}', 60),
+  row('stats.sample.one', 'Statistics', 'src/app/stats.tsx', '', '1 signal, {from} to {to}', 60),
+  row('stats.since.title', 'Statistics', 'src/app/stats.tsx', '', 'Since the quality checks went live', 60),
+  row('stats.since.note', 'Statistics', 'src/app/stats.tsx', '', 'The quality checks went live on 30 Nov 2026 at 17:05 UTC. Results before that were produced under older rules.', 140),
+  row('stats.full.title', 'Statistics', 'src/app/stats.tsx', '', 'Full history', 40),
+  row('stats.window.none', 'Statistics', 'src/app/stats.tsx', '', 'No closed signals in this window yet.', 60),
+  row('stats.profile', 'Profile', 'src/app/profile.tsx', '', 'Win rate {win} counted at the best target. Held to the final exit: {avg} per trade. {sample}.', 150),
+  row('history.kind.result_corrected', 'Signal detail: history', 'src/lib/signal-history.ts', '', 'Result corrected', 40),
+];

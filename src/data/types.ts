@@ -42,6 +42,8 @@ export type Signal = {
   isCrypto?: boolean;
   price?: string;
   statusLabel?: string;
+  /** True while price has not reached the entry: no profit, loss or progress is shown until it does. */
+  waiting?: boolean;
   /** Result of the trade since entry, for example "+1.24% since entry". Built from tradeResult(). */
   sinceEntryLabel?: string;
   resultTone?: ResultTone;
@@ -135,6 +137,8 @@ export type ClosedSignal = {
   outcomeLabel: string;
   /** The written account of how it closed, from the backend. When absent the app uses its plain sentence. */
   closeText?: string;
+  /** How the signal closed, so a stop or expiry after a target is not described as a plain stop or a target. */
+  closedStatus?: 'tp3_hit' | 'stopped' | 'expired';
   levelValues: { entry: string; sl: string; tp1: string; tp2: string; tp3: string };
   numbers?: LevelNumbers;
   reason?: string;

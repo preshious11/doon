@@ -10,6 +10,10 @@ import { haptics } from '@/utils/haptics';
 import { useCopy } from '@/lib/copy';
 import { experienceOptions, marketShortLabels } from '@/content/setup-options';
 import { getRecordSummary } from '@/data/catalogue';
+import { windowSample } from '@/components/strict-record';
+import { useRemote } from '@/hooks/use-remote';
+import { formatPercent, formatR } from '@/lib/results-format';
+import { loadStrictRows, pickStrictRow } from '@/lib/results-strict';
 import { useSetup } from '@/state/setup-context';
 import { iconSize, radius, spacing } from '@/theme';
 import { createStyles } from '@/theme/theme-context';
@@ -22,6 +26,9 @@ export default function ProfileScreen() {
   const styles = useStyles();
   const { email, experience, markets, platforms, watchlist, theme, notifications, hapticsOn, setHapticsOn } = useSetup();
   const level = experienceOptions.find((option) => option.id === experience)?.label;
+  const strict = useRemote(loadStrictRows, []).result;
+  const strictRow = strict.state === 'ready' ? pickStrictRow(strict.data, '30d', 'full', 'all') : undefined;
+  const record = getRecordSummary('30d');
   const notificationsOn = notifications.signals || notifications.updates || notifications.alerts;
 
   return (
@@ -54,7 +61,16 @@ export default function ProfileScreen() {
           <SettingsRow
             label="Statistics"
             icon={require('@/assets/icons/analytics-01.svg')}
-            value={getRecordSummary('30d').closed === 0 ? 'No results yet' : `${getRecordSummary('30d').winRate} win rate · 30D`}
+            value={record.closed === 0 ? 'No results yet' : '30D'}
+            note={
+              record.closed === 0 || !strictRow
+                ? undefined
+                : t('stats.profile', {
+                    win: formatPercent(strictRow.win_rate),
+                    avg: formatR(strictRow.avg_r_final_exit),
+                    sample: windowSample(strictRow.strict_n, strictRow.date_from, strictRow.date_to, t),
+                  })
+            }
             onPress={() => router.push('/stats')}
           />
           <SettingsRow

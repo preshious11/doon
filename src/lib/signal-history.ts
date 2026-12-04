@@ -12,7 +12,9 @@ export type HistoryLine = { id: string; label: string; detail?: string; when: st
 type Translate = (key: string, vars?: Record<string, string | number>) => string;
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const KNOWN = new Set(['published', 'entry_reached', 'tp1_hit', 'tp2_hit', 'tp3_hit', 'stopped', 'expired', 'cancelled', 'manual_closed', 'levels_changed']);
+const KNOWN = new Set(['published', 'entry_reached', 'tp1_hit', 'tp2_hit', 'tp3_hit', 'stopped', 'expired', 'cancelled', 'manual_closed', 'result_corrected', 'levels_changed']);
+// Events that happen at the same moment are listed in the order they happen: a target before the next target, then how it ended.
+const ORDER: Record<string, number> = { published: 0, entry_reached: 1, tp1_hit: 2, tp2_hit: 3, tp3_hit: 4, stopped: 5, expired: 5, cancelled: 5, manual_closed: 5, result_corrected: 6, levels_changed: 7 };
 
 /** "28 Nov, 14:05" in the phone's own time zone. */
 export function formatWhen(iso: string): string {
@@ -27,7 +29,7 @@ const trim = (v: string | number | null): string => (v === null ? '-' : String(N
 export function historyLines(rows: readonly HistoryRow[], t: Translate): HistoryLine[] {
   return [...rows]
     .filter((row) => KNOWN.has(row.kind))
-    .sort((a, b) => new Date(a.occurred_at).getTime() - new Date(b.occurred_at).getTime() || a.id.localeCompare(b.id))
+    .sort((a, b) => new Date(a.occurred_at).getTime() - new Date(b.occurred_at).getTime() || (ORDER[a.kind] ?? 9) - (ORDER[b.kind] ?? 9) || a.id.localeCompare(b.id))
     .map((row) => {
       const detail =
         row.kind === 'levels_changed' && row.change

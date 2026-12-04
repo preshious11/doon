@@ -41,19 +41,22 @@ type SettingsRowProps = {
   label: string;
   icon: ImageSource | number;
   value?: string;
+  /** A wrapping line under the row, for text that does not fit beside the label (for example a result with its sample size). */
+  note?: string;
   onPress: () => void;
   chevron?: boolean;
   destructive?: boolean;
 };
 
-export function SettingsRow({ label, icon, value, onPress, chevron = true, destructive = false }: SettingsRowProps) {
+export function SettingsRow({ label, icon, value, note, onPress, chevron = true, destructive = false }: SettingsRowProps) {
   const styles = useStyles();
   return (
     <PressableFeedback
       accessibilityRole="button"
-      accessibilityLabel={value ? `${label}, ${value}` : label}
+      accessibilityLabel={[label, value, note].filter(Boolean).join(', ')}
       onPress={onPress}
-      style={styles.row}>
+      style={note ? styles.rowNote : styles.row}>
+      <View style={note ? styles.rowTop : styles.rowInner}>
       <View style={styles.label}>
         <Icon source={icon} size={iconSize.lg} color={destructive ? 'negativeText' : 'textSecondary'} />
         <AppText variant="bodyMedium" color={destructive ? 'negativeText' : 'textPrimary'} numberOfLines={1} style={styles.text}>
@@ -68,6 +71,12 @@ export function SettingsRow({ label, icon, value, onPress, chevron = true, destr
         ) : null}
         {chevron ? <Icon source={require('@/assets/icons/chevron-right.svg')} size={iconSize.xs} color="textTertiary" /> : null}
       </View>
+      </View>
+      {note ? (
+        <AppText variant="caption" color="textTertiary">
+          {note}
+        </AppText>
+      ) : null}
     </PressableFeedback>
   );
 }
@@ -114,6 +123,9 @@ const useStyles = createStyles((colors) => ({
     paddingVertical: spacing.lg,
     minHeight: touchTarget,
   },
+  rowNote: { gap: spacing.sm, paddingVertical: spacing.lg, minHeight: touchTarget },
+  rowTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  rowInner: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   label: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flexShrink: 1 },
   text: { flexShrink: 1 },
   value: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 },

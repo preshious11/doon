@@ -25,7 +25,7 @@ export function SignalCard({ signal }: { signal: Signal }) {
       onPress={() => router.push({ pathname: '/signal/[id]', params: { id: signal.id } })}
       accessibilityLabel={`${sideWord} ${signal.pair}, ${signal.postedAgo}. ${topRight}, ${subRight}. ${signal.levels
         .map((l) => `${l.label} ${l.value}`)
-        .join(', ')}. ${signal.progressPct} percent to ${signal.progressTarget}.`}
+        .join(', ')}. ${signal.waiting ? 'Waiting for entry.' : `${signal.progressPct} percent to ${signal.progressTarget}.`}`}
       style={styles.card}>
       <View style={styles.top}>
         <View style={styles.titleBlock}>
@@ -63,19 +63,25 @@ export function SignalCard({ signal }: { signal: Signal }) {
         }))}
       />
 
-      <View style={styles.progressRow}>
-        <View style={styles.track}>
-          <View
-            style={[
-              styles.fill,
-              { width: `${signal.progressPct}%`, backgroundColor: barColor },
-            ]}
-          />
-        </View>
-        <AppText variant="caption" color="textTertiary" tabular>
-          {signal.progressPct}% to {signal.progressTarget}
+      {signal.waiting ? (
+        <AppText variant="caption" color="textTertiary">
+          Waiting for entry
         </AppText>
-      </View>
+      ) : (
+        <View style={styles.progressRow}>
+          <View style={styles.track}>
+            <View
+              style={[
+                styles.fill,
+                { width: `${signal.progressPct}%`, backgroundColor: barColor },
+              ]}
+            />
+          </View>
+          <AppText variant="caption" color="textTertiary" tabular>
+            {signal.progressPct}% to {signal.progressTarget}
+          </AppText>
+        </View>
+      )}
     </PressableFeedback>
   );
 }

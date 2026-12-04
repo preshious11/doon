@@ -1,0 +1,3 @@
+-- Each correction wrote a signal_audit row holding the old values. To roll back, run audited_signal_result_change for every signal_audit row with action change_result and changed_by fix-pass, passing its old_values, then delete nothing:
+--   select audited_signal_result_change(signal_id, old_values, 'rollback of fix-pass correction', 'fix-pass') from signal_audit where action = 'change_result' and changed_by = 'fix-pass' and reason like 'tracker skipped%';
+-- (the result_corrected events stay as history). The function before this migration only allowed status, closed_at, result_r, result_pct and close_note.

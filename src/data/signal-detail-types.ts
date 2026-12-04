@@ -36,6 +36,8 @@ export type SignalDetail = {
   chart?: { symbol: string; numbers: LevelNumbers; formatLabels: Record<string, string> };
   levels: SignalDetailLevel[];
   progressPct: number;
+  /** True while price has not reached the entry: the progress bar is hidden and the label says so. */
+  waiting?: boolean;
   progressLabel: string;
   progressTone: 'positive' | 'negative' | 'neutral';
   summaryLabel: string;

@@ -1,7 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-import { generateExplanations, generateCloseTexts } from './ai-text.ts';
+import { generateExplanations, generateCloseTexts, flushRequestLog } from './ai-text.ts';
 import { ingestExternalProviders } from './providers.ts';
 import { refreshSentiment } from './sentiment.ts';
 
@@ -104,19 +104,19 @@ serve(async (req: Request) => {
     // 2. Evaluate rule engine on freshly closed candles (EMA cross, 20-bar breakout)
     await runRpc('collect_candidates', 'collect_candidates');
 
-    // 2b. Facts are already stored with each candidate. Try to write the explanation for new signals now, then retry the ones that are due.
-    //     A signal is never held back for its text: vetting and publishing below do not wait.
-    try {
-      results['ai_explanations'] = { status: 'success', data: await generateExplanations(supabase, geminiKey) };
-    } catch (aiErr: unknown) {
-      results['ai_explanations'] = { status: 'failed', error: aiErr instanceof Error ? aiErr.message : String(aiErr) };
-    }
-
     // 3. Vet pending candidates (auto-promotes to 'accepted' and calls publish_approved when auto_publish = true)
     await runRpc('vet_pending', 'vet_pending');
 
     // 4. Publish any remaining approved candidates
     await runRpc('publish_approved', 'publish_approved');
+
+    // 4b. The explanation is written after the signal is published. The facts are already stored with the candidate and the signal is already
+    //     live with them; this tries to add the words, then retries the ones that are due. A signal never waits for its text.
+    try {
+      results['ai_explanations'] = { status: 'success', data: await generateExplanations(supabase, geminiKey) };
+    } catch (aiErr: unknown) {
+      results['ai_explanations'] = { status: 'failed', error: aiErr instanceof Error ? aiErr.message : String(aiErr) };
+    }
 
     // 5. Track outcomes for active signals (TP1, TP2, TP3, Stop Loss, Expiry)
     await runRpc('track_outcomes', 'track_outcomes');
@@ -133,6 +133,7 @@ serve(async (req: Request) => {
     } catch (aiErr: unknown) {
       results['ai_close_text'] = { status: 'failed', error: aiErr instanceof Error ? aiErr.message : String(aiErr) };
     }
+    await flushRequestLog(supabase);
 
     // 9. The Bitcoin fear and greed index, at most once every three hours. A failure here never touches signals.
     try {

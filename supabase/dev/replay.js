@@ -96,7 +96,7 @@ create publication supabase_realtime;
   await admin.connect();
   if (named > -1) {
     await admin.query(`select pg_terminate_backend(pid) from pg_stat_activity where datname = '${name}' and pid <> pg_backend_pid()`);
-    await admin.query(`drop database if exists ${name}`);
+    await admin.query(`drop database if exists ${name} with (force)`);
   }
   await admin.query(`create database ${name}`);
   console.log(`scratch database ${name} created (empty)`);

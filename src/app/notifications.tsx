@@ -80,6 +80,7 @@ const styles = StyleSheet.create({
   header: { gap: spacing.md },
   titleRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.md,
