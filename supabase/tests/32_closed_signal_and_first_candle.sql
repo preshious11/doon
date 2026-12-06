@@ -1,30 +1,72 @@
 -- test: a closed signal cannot be reopened or have its result rewritten, even by a direct update; the audited function can, and leaves a row
 do $$
-declare a uuid; sid uuid;
+declare a uuid; sid uuid; failure_context text; before_signal jsonb; before_events bigint;
 begin
   select id into a from assets where asset_class = 'crypto' limit 1;
   update signals set status = 'cancelled', closed_at = now() where asset_id = a and not is_sample and status in ('active', 'tp1_hit', 'tp2_hit');
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, tp2, tp3, status, is_sample, published_at, expires_at, entry_reached_at, closed_at, result_r)
   values (a, 'buy', '1h', 100, 97, 103, 106, 109, 'stopped', false, now() - interval '3 hours', now() + interval '1 day', now() - interval '2 hours', now() - interval '1 hour', -1) returning id into sid;
+  select to_jsonb(s) into strict before_signal from signals s where id = sid;
+  select count(*) into before_events from signal_events where signal_id = sid;
   begin update signals set status = 'active' where id = sid; assert false, 'reopen must be blocked';
-  exception when insufficient_privilege then null; end;
+  exception when insufficient_privilege then
+    get stacked diagnostics failure_context = pg_exception_context;
+    assert sqlerrm = 'A closed signal cannot be reopened or have its result changed'
+      and split_part(failure_context, chr(10), 1) ~ '^PL/pgSQL function (public[.])?guard_closed_signal[(][^)]*[)] line [0-9]+ at RAISE$',
+      'expected guard_closed_signal to raise the denial';
+  end;
   begin update signals set result_r = 5 where id = sid; assert false, 'result must be locked';
-  exception when insufficient_privilege then null; end;
+  exception when insufficient_privilege then
+    get stacked diagnostics failure_context = pg_exception_context;
+    assert sqlerrm = 'A closed signal cannot be reopened or have its result changed'
+      and split_part(failure_context, chr(10), 1) ~ '^PL/pgSQL function (public[.])?guard_closed_signal[(][^)]*[)] line [0-9]+ at RAISE$',
+      'expected guard_closed_signal to raise the denial';
+  end;
   begin update signals set closed_at = null where id = sid; assert false, 'closed_at must be locked';
-  exception when insufficient_privilege then null; end;
+  exception when insufficient_privilege then
+    get stacked diagnostics failure_context = pg_exception_context;
+    assert sqlerrm = 'A closed signal cannot be reopened or have its result changed'
+      and split_part(failure_context, chr(10), 1) ~ '^PL/pgSQL function (public[.])?guard_closed_signal[(][^)]*[)] line [0-9]+ at RAISE$',
+      'expected guard_closed_signal to raise the denial';
+  end;
   begin update signals set highest_tp = 3 where id = sid; assert false, 'highest_tp must be locked';
-  exception when insufficient_privilege then null; end;
+  exception when insufficient_privilege then
+    get stacked diagnostics failure_context = pg_exception_context;
+    assert sqlerrm = 'A closed signal cannot be reopened or have its result changed'
+      and split_part(failure_context, chr(10), 1) ~ '^PL/pgSQL function (public[.])?guard_closed_signal[(][^)]*[)] line [0-9]+ at RAISE$',
+      'expected guard_closed_signal to raise the denial';
+  end;
   begin perform close_signal(sid, 'tp3_hit', 'tp3_hit', 109, now(), 'again'); assert false, 'closing twice must be blocked';
-  exception when insufficient_privilege then null; end;
+  exception when insufficient_privilege then
+    get stacked diagnostics failure_context = pg_exception_context;
+    assert sqlerrm = 'A closed signal cannot be reopened or have its result changed'
+      and split_part(failure_context, chr(10), 1) ~ '^PL/pgSQL function (public[.])?guard_closed_signal[(][^)]*[)] line [0-9]+ at RAISE$'
+      and failure_context ~ ('(^|' || chr(10) || ')PL/pgSQL function (public[.])?close_signal[(]'),
+      'expected guard_closed_signal to raise the denial';
+  end;
+  assert (select to_jsonb(s) from signals s where id = sid) = before_signal, 'the closed row is unchanged';
+  assert (select count(*) from signal_events where signal_id = sid) = before_events, 'the failed close added no events';
   update signals set reason = 'text can still be written' where id = sid;
+  assert (select reason from signals where id = sid) = 'text can still be written', 'the reason remains writable';
   assert (select status from signals where id = sid) = 'stopped' and (select result_r from signals where id = sid) = -1, 'nothing changed';
   perform audited_signal_result_change(sid, '{"result_r": -0.5}'::jsonb, 'test correction', 'test');
   assert (select result_r from signals where id = sid) = -0.5, 'the audited function changes the result';
   assert (select count(*) from signal_audit where signal_id = sid and action = 'change_result' and (old_values->>'result_r')::numeric = -1) = 1, 'old value recorded';
   begin update signals set result_r = 9 where id = sid; assert false, 'the switch closes again';
-  exception when insufficient_privilege then null; end;
+  exception when insufficient_privilege then
+    get stacked diagnostics failure_context = pg_exception_context;
+    assert sqlerrm = 'A closed signal cannot be reopened or have its result changed'
+      and split_part(failure_context, chr(10), 1) ~ '^PL/pgSQL function (public[.])?guard_closed_signal[(][^)]*[)] line [0-9]+ at RAISE$',
+      'expected guard_closed_signal to raise the denial';
+  end;
   begin perform audited_signal_result_change(sid, '{"entry_price": 1}'::jsonb, 'x', 'test'); assert false, 'only results';
-  exception when raise_exception then null; end;
+  exception when raise_exception then
+    get stacked diagnostics failure_context = pg_exception_context;
+    if (sqlerrm = 'Only the result can be changed here, not entry_price'
+      and split_part(failure_context, chr(10), 1) ~ '^PL/pgSQL function (public[.])?audited_signal_result_change[(]uuid,jsonb,text,text[)] line [0-9]+ at RAISE$') is not true then
+      raise;
+    end if;
+  end;
 end $$;
 
 -- test: open signals still move through their statuses and close normally

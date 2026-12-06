@@ -84,32 +84,54 @@ begin
 end $$;
 
 -- test: an existing open signal on the same asset (any timeframe) blocks a new one in either direction; cooldown and the overall cap also block
-select set_config('doon.audited_override','on',true); update vetting_settings set value='5' where key='max_publish_delay_fraction'; delete from latest_prices; update vetting_settings set value='true' where key like 'rule_enabled:%'; -- fixtures age old signals and use candles only
+update vetting_settings set value='5' where key='max_publish_delay_fraction'; delete from latest_prices; update vetting_settings set value='true' where key like 'rule_enabled:%';
 do $$
-declare a uuid; c uuid; c4 uuid; t timestamptz := date_trunc('hour', now()) - interval '1 hour'; why text; src uuid;
+declare a uuid; c uuid; c4 uuid; sid uuid; t timestamptz := date_trunc('hour', now()) - interval '1 hour'; why text;
 begin
   select id into a from assets where symbol = 'DOGE/USDT';
   update assets set is_stale = false where id = a;
-  update signals set status = 'stopped', closed_at = now(), published_at = now() - interval '2 days' where not is_sample;
+  assert found, 'DOGE fixture asset exists';
+  assert not exists (select 1 from signals where not is_sample), 'expected a clean signal baseline';
   delete from candles where asset_id = a and timeframe = '1h';
   delete from signal_candidates where asset_id = a;
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char(t at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
-  insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, status, is_sample, published_at)
-  values (a, 'sell', '1h', 100, 103, 97, 'active', false, now());
   insert into signal_candidates (asset_id, direction, entry_price, stop_loss, tp1, tp2, tp3, timeframe, rule, candle_open_time, atr, source_ref)
   values (a, 'buy', 100, 97, 103, 106, 109, '1h', 'ema_cross', t, 2, 'x') returning id into c;
-  assert vet_candidate(c) like 'this asset already has an open signal%', 'opposite active signal: ' || coalesce(vet_candidate(c), 'pass');
-  -- one open signal per asset: a different timeframe is blocked too
-  insert into signal_candidates (asset_id, direction, entry_price, stop_loss, tp1, tp2, tp3, timeframe, rule, candle_open_time, atr, source_ref)
-  values (a, 'buy', 100, 97, 103, 106, 109, '4h', 'breakout', t, 2, 'x4') returning id into c4;
-  assert vet_candidate(c4) like 'this asset already has an open signal%', 'other timeframe: ' || coalesce(vet_candidate(c4), 'pass');
-  delete from signal_candidates where id = c4;
-  update signals set status = 'stopped', closed_at = now() where asset_id = a and not is_sample;
-  assert vet_candidate(c) like 'asset is in its cooldown period%', 'cooldown: ' || coalesce(vet_candidate(c), 'pass');
-  update signals set published_at = now() - interval '2 days' where asset_id = a and not is_sample;
-  assert vet_candidate(c) is null, 'passes after the cooldown: ' || coalesce(vet_candidate(c), '');
-  update vetting_settings set value = '0' where key = 'max_active_signals';
-  assert vet_candidate(c) like 'the maximum number of active signals%', 'cap reached';
+  assert found, '1h candidate inserted';
+
+  -- Roll back the recent signal after checking both open-signal rejections and the cooldown.
+  begin
+    insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, status, is_sample, published_at)
+    values (a, 'sell', '1h', 100, 103, 97, 'active', false, now()) returning id into sid;
+    assert found, 'recent signal inserted';
+    why := vet_candidate(c);
+    assert why = 'this asset already has an open signal', 'opposite active signal: ' || coalesce(why, 'pass');
+    insert into signal_candidates (asset_id, direction, entry_price, stop_loss, tp1, tp2, tp3, timeframe, rule, candle_open_time, atr, source_ref)
+    values (a, 'buy', 100, 97, 103, 106, 109, '4h', 'breakout', t, 2, 'x4') returning id into c4;
+    assert found, '4h candidate inserted';
+    why := vet_candidate(c4);
+    assert why = 'this asset already has an open signal', 'other timeframe: ' || coalesce(why, 'pass');
+    delete from signal_candidates where id = c4;
+    assert found, '4h candidate removed';
+    update signals set status = 'stopped', closed_at = now() where id = sid and status = 'active';
+    assert found, 'recent active signal closed';
+    why := vet_candidate(c);
+    assert why = 'asset is in its cooldown period after its last signal', 'cooldown: ' || coalesce(why, 'pass');
+    raise exception using errcode = 'Z0406', message = 'roll back recent cooldown fixture';
+  exception when sqlstate 'Z0406' then
+    if sqlerrm <> 'roll back recent cooldown fixture' then raise; end if;
+  end;
+  assert sid is not null and not exists (select 1 from signals where id = sid), 'recent signal rolled back';
+
+  insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, status, is_sample, published_at, closed_at)
+  values (a, 'sell', '1h', 100, 103, 97, 'stopped', false, now() - interval '2 days', now());
+  assert found, 'aged closed signal inserted';
+  why := vet_candidate(c);
+  assert why is null, 'passes after the cooldown: ' || why;
+  update vetting_settings set value = '0' where key = 'max_active_signals' and asset_class is null;
+  assert found, 'overall active cap set';
+  why := vet_candidate(c);
+  assert why = 'the maximum number of active signals is reached', 'cap reached: ' || coalesce(why, 'pass');
 end $$;
 
 -- test: nothing is published without approval, and approval publishes exactly one signal with an audit trail
@@ -202,35 +224,47 @@ end $$;
 
 -- test: correlation caps still work when they are set (they are deliberately loose in production)
 do $$
-declare a1 uuid; a2 uuid; a3 uuid; c uuid; t timestamptz := date_trunc('hour', now()) - interval '1 hour'; why text;
+declare a1 uuid; a2 uuid; a3 uuid; c uuid; sid uuid; t timestamptz := date_trunc('hour', now()) - interval '1 hour'; why text; matched int;
 begin
   select id into a1 from assets where symbol = 'BTC/USDT';
   select id into a2 from assets where symbol = 'ETH/USDT';
   select id into a3 from assets where symbol = 'DOGE/USDT';
   update assets set is_stale = false where id in (a1, a2, a3);
-  update signals set status = 'stopped', closed_at = now(), published_at = now() - interval '2 days' where not is_sample;
-  update vetting_settings set value = '1' where key = 'max_published_per_class_hour';
-  update vetting_settings set value = '2' where key = 'max_active_per_class_dir';
+  get diagnostics matched = row_count;
+  assert matched = 3, 'BTC, ETH and DOGE fixture assets exist';
+  assert not exists (select 1 from signals where not is_sample), 'expected a clean signal baseline';
+  update vetting_settings set value = '1' where key = 'max_published_per_class_hour' and asset_class is null;
+  assert found, 'hourly cap set';
+  update vetting_settings set value = '2' where key = 'max_active_per_class_dir' and asset_class is null;
+  assert found, 'class and direction cap set';
   delete from candles where asset_id = a3 and timeframe = '1h';
   delete from signal_candidates where asset_id = a3;
   perform upsert_candles(a3, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char(t at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
   insert into signal_candidates (asset_id, direction, entry_price, stop_loss, tp1, tp2, tp3, timeframe, rule, candle_open_time, atr, source_ref)
   values (a3, 'buy', 100, 97, 103, 106, 109, '1h', 'ema_cross', t, 2, 'x') returning id into c;
+  assert found, 'DOGE candidate inserted';
 
   -- One published this hour already blocks a second in the same asset class.
-  insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, status, is_sample, published_at)
-  values (a1, 'sell', '1h', 100, 103, 97, 'active', false, now());
-  why := vet_candidate(c);
-  assert why like 'max new published signals per hour%', 'expected hourly cap, got: ' || coalesce(why, 'pass');
+  begin
+    insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, status, is_sample, published_at)
+    values (a1, 'sell', '1h', 100, 103, 97, 'active', false, now()) returning id into sid;
+    assert found, 'hourly cap signal inserted';
+    why := vet_candidate(c);
+    assert why = 'max new published signals per hour for crypto reached (1)', 'expected hourly cap, got: ' || coalesce(why, 'pass');
+    raise exception using errcode = 'Z0411', message = 'roll back hourly cap fixture';
+  exception when sqlstate 'Z0411' then
+    if sqlerrm <> 'roll back hourly cap fixture' then raise; end if;
+  end;
+  assert sid is not null and not exists (select 1 from signals where id = sid), 'hourly cap signal rolled back';
 
-  -- Move that published signal to 2 hours ago and add a second buy in same class -> hits max 2 active per class+direction.
-  perform set_config('doon.audited_override', 'on', true); -- test fixture only: production code never does this
-  update signals set direction = 'buy', entry_price = 100, stop_loss = 97, tp1 = 103, tp2 = 106, tp3 = 109, published_at = now() - interval '2 hours' where asset_id = a1 and not is_sample;
-  perform set_config('doon.audited_override', 'off', true);
+  -- Two buys in the same class, both published outside the hourly window.
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, tp2, tp3, status, is_sample, published_at)
-  values (a2, 'buy', '1h', 100, 97, 103, 106, 109, 'active', false, now() - interval '2 hours');
+  values (a1, 'buy', '1h', 100, 97, 103, 106, 109, 'active', false, now() - interval '2 hours'),
+         (a2, 'buy', '1h', 100, 97, 103, 106, 109, 'active', false, now() - interval '2 hours');
+  get diagnostics matched = row_count;
+  assert matched = 2, 'both active buy signals inserted';
   why := vet_candidate(c);
-  assert why like 'max active signals for crypto buy%', 'expected class+dir cap, got: ' || coalesce(why, 'pass');
+  assert why = 'max active signals for crypto buy reached (2)', 'expected class+dir cap, got: ' || coalesce(why, 'pass');
 end $$;
 
 -- test: approval gate refuses if latest final candle is > 0.5 ATR from entry
