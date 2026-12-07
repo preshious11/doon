@@ -16,7 +16,7 @@ select l.id,l.user_id,'ExponentPushToken[synthetic-upgrade]','{}',attempt,0,'tic
 from notification_log l cross join (values
   (1,'failed',interval '2 hours'),(2,'receipt_pending',interval '1 hour'),
   (3,'retry_wait',interval '30 minutes')) v(attempt,state,age);
-\ir ../../migrations/20261207000400_reliable_push_delivery.sql
+\ir ../../migrations/20261207000700_reliable_push_delivery.sql
 -- Reconciliation was delayed, but the provider response is already available locally.
 update push_deliveries set receipt_deadline=now()-interval '1 minute' where receipt_request_id=12;
 -- Make any attempted network submission fail the test, including one rolled back later.

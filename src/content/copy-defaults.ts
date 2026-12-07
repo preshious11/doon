@@ -163,6 +163,7 @@ export const copyDefaults: Record<string, string> = {
   "update.action": "Update",
   "export.row": "Download my data",
   "export.failed": "Could not prepare your data. Try again in a moment.",
+  "exit.hint": "Tap back again to close the app",
   "setup.markets.title": "What do you trade?",
   "setup.markets.line": "Pick the markets you want signals for. You can change this later.",
   "setup.markets.button": "Continue",
