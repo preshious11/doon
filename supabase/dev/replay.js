@@ -44,6 +44,7 @@ grant usage on schema auth to anon, authenticated, service_role;
 
 create schema net;
 create sequence net.req_seq;
+create table net.http_request_queue (id bigint primary key, url text);
 create table net._http_response (
   id bigint primary key, status_code int, content_type text, headers jsonb, content text,
   timed_out boolean, error_msg text, created timestamptz not null default now()
