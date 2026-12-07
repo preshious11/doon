@@ -1,0 +1,1 @@
+-- The correction wrote one signal_audit row (changed_by 'release-pass', signal ab85a344-c9cd-4ac8-8c04-c53744a106e1) with the old values; restore it with audited_signal_result_change as in 20261205000100.down.sql.

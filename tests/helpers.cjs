@@ -6,7 +6,8 @@ const ts = require('typescript');
 function load(file, dependencies = {}) {
   const exports = {};
   const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    fileName: file,
+    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   vm.runInNewContext(code, {
     exports,
@@ -14,7 +15,7 @@ function load(file, dependencies = {}) {
       if (!(name in dependencies)) throw new Error(`Unexpected dependency: ${name}`);
       return dependencies[name];
     },
-    Date, Set, Map, Math, Number, JSON, Object, Array, String, console, process,
+    AbortController, setTimeout, clearTimeout, Date, Set, Map, Math, Number, JSON, Object, Array, String, console, process,
   });
   return exports;
 }

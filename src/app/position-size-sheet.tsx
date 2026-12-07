@@ -1,3 +1,5 @@
+import { isCurrent, personalKey } from '@/state/account-scope';
+import { useAuth } from '@/state/auth-context';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -7,7 +9,7 @@ import { SheetFrame } from '@/components/sheet-parts';
 import { TextField } from '@/components/text-field';
 import { store } from '@/data/store';
 import { useCopy } from '@/lib/copy';
-import { readDevice, writeDevice } from '@/lib/device-store';
+import { discardDevice, readDevice, writeDevice } from '@/lib/device-store';
 import { DEFAULT_RISK_PERCENT, parseAmount, positionSize, WARN_RISK_PERCENT } from '@/lib/position-size';
 import { radius, spacing } from '@/theme';
 import { createStyles } from '@/theme/theme-context';
@@ -21,6 +23,7 @@ function plainNumber(value: number, digits: number): string {
 
 // Opened from a signal. Uses that signal's own entry and stop; the last account size and risk are remembered on this phone only.
 export default function PositionSizeSheet() {
+  const { account: scope } = useAuth();
   const t = useCopy();
   const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -33,15 +36,20 @@ export default function PositionSizeSheet() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    readDevice<Saved>(KEY, { account: '', risk: String(DEFAULT_RISK_PERCENT) }).then((saved) => {
+    void discardDevice(KEY);
+    if (!scope.userId) return;
+    let mounted = true;
+    readDevice<Saved>(personalKey(scope, KEY), { account: '', risk: String(DEFAULT_RISK_PERCENT) }).then((saved) => {
+      if (!mounted || !isCurrent(scope)) return;
       setAccount(saved.account);
       setRisk(saved.risk);
       setLoaded(true);
     });
-  }, []);
+    return () => { mounted = false; };
+  }, [scope]);
   useEffect(() => {
-    if (loaded) writeDevice(KEY, { account, risk });
-  }, [account, risk, loaded]);
+    if (loaded && scope.userId && isCurrent(scope)) void writeDevice(personalKey(scope, KEY), { account, risk });
+  }, [account, risk, loaded, scope]);
 
   if (!signal || !asset) {
     return (

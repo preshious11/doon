@@ -44,6 +44,10 @@ export type Signal = {
   statusLabel?: string;
   /** True while price has not reached the entry: no profit, loss or progress is shown until it does. */
   waiting?: boolean;
+  /** True when a signal that was never entered has passed the time in which it can still be entered. */
+  entryExpired?: boolean;
+  /** The moment the entry window ends, ISO. */
+  validUntil?: string;
   /** Result of the trade since entry, for example "+1.24% since entry". Built from tradeResult(). */
   sinceEntryLabel?: string;
   resultTone?: ResultTone;

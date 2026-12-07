@@ -20,3 +20,7 @@ export async function writeDevice(key: string, value: unknown): Promise<void> {
     // Not remembering is fine; the next visit starts from the defaults.
   }
 }
+
+export async function discardDevice(key: string): Promise<void> {
+  await AsyncStorage.removeItem('doon:' + key).catch(() => undefined);
+}

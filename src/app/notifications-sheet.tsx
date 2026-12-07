@@ -1,3 +1,4 @@
+import { isCurrent } from '@/state/account-scope';
 import { router } from 'expo-router';
 
 import { SheetFrame, SheetGroup, SheetSwitchRow } from '@/components/sheet-parts';
@@ -9,9 +10,8 @@ import { useCopy } from '@/lib/copy';
 
 export default function NotificationsSheet() {
   const t = useCopy();
-  const { session } = useAuth();
+  const { account } = useAuth();
   const { notifications, setNotification, setNotifications } = useSetup();
-  const userId = session?.user.id;
 
   // A switch keeps the person's choice either way. If the phone has notifications off, the switch also asks the system (when it
   // still can) or offers Settings (when it cannot). Settings is never opened without this tap.
@@ -23,12 +23,12 @@ export default function NotificationsSheet() {
     } catch {
       return;
     }
-    if (step === 'save') return;
+    if (!isCurrent(account) || step === 'save') return;
     if (step === 'ask_system') {
-      const state = await requestNotificationPermission(userId);
+      const state = await requestNotificationPermission(account);
       if (state === 'granted') return;
     }
-    router.push('/notification-settings-sheet');
+    if (isCurrent(account)) router.push('/notification-settings-sheet');
   };
 
   return (

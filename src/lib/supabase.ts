@@ -3,6 +3,7 @@ import { requireOptionalNativeModule } from 'expo-modules-core';
 import { createClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
 import 'react-native-url-polyfill/auto';
+import { authTransition } from '@/state/account-scope';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
 const key = process.env.EXPO_PUBLIC_SUPABASE_KEY ?? '';
@@ -87,6 +88,12 @@ export const supabase = createClient(url, key, {
     autoRefreshToken: !isServer,
     persistSession: !isServer,
     detectSessionInUrl: Platform.OS === 'web',
+    skipAutoInitialize: Platform.OS === 'web' && !isServer,
     flowType: 'pkce',
   },
 });
+
+// Web OAuth callbacks replace the session during SDK initialization.
+export const webAuthReady = Platform.OS === 'web' && !isServer
+  ? authTransition(() => supabase.auth.initialize())
+  : undefined;

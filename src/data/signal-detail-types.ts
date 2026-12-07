@@ -38,6 +38,9 @@ export type SignalDetail = {
   progressPct: number;
   /** True while price has not reached the entry: the progress bar is hidden and the label says so. */
   waiting?: boolean;
+  entryExpired?: boolean;
+  /** "Valid to enter until 14:05", for a signal that has not been entered. */
+  validUntilLabel?: string;
   progressLabel: string;
   progressTone: 'positive' | 'negative' | 'neutral';
   summaryLabel: string;

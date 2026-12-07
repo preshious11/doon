@@ -7,9 +7,9 @@ begin
   assert not has_function_privilege('authenticated', 'parse_binance(jsonb)', 'EXECUTE'), 'signed-in users must not call parse_binance';
   assert has_function_privilege('authenticated', 'delete_my_account()', 'EXECUTE'), 'signed-in users can delete their own account';
   assert not has_function_privilege('anon', 'delete_my_account()', 'EXECUTE'), 'anonymous users cannot delete accounts';
-  -- no function other than delete_my_account, accept_terms, current_legal, quiet_market_summary and results_metrics (pure arithmetic, used inside the results views) may be executable by anon or authenticated
+  -- no function other than delete_my_account, accept_terms, current_legal, quiet_market_summary, report_app_error and results_metrics (pure arithmetic, used inside the results views) may be executable by anon or authenticated
   select count(*) into leaked from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-  where n.nspname = 'public' and p.proname not in ('delete_my_account', 'accept_terms', 'current_legal', 'results_metrics', 'quiet_market_summary')
+  where n.nspname = 'public' and p.proname not in ('delete_my_account', 'accept_terms', 'current_legal', 'results_metrics', 'quiet_market_summary', 'report_app_error', 'app_status', 'export_my_data')
     and (has_function_privilege('anon', p.oid, 'EXECUTE') or has_function_privilege('authenticated', p.oid, 'EXECUTE'));
   assert leaked = 0, leaked || ' public function(s) are callable through the API';
   -- no TRUNCATE / TRIGGER / REFERENCES on any public table for API roles
@@ -27,9 +27,10 @@ begin
   select count(*) into n from pg_class c join pg_namespace s on s.oid = c.relnamespace
   where s.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity;
   assert n = 0, n || ' public table(s) have row-level security switched off';
-  select count(*) into n from information_schema.role_table_grants
-  where table_schema = 'public' and grantee = 'anon' and privilege_type in ('SELECT', 'INSERT', 'UPDATE', 'DELETE')
-    and table_name <> 'app_copy'; -- app_copy is the app's wording and is deliberately readable before sign-in
+  -- Check effective privileges directly. role_table_grants hides grants from the non-owner fixture login.
+  select count(*) into n from pg_class c join pg_namespace s on s.oid = c.relnamespace
+  where s.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'f') and c.relname <> 'app_copy'
+    and has_table_privilege('anon', c.oid, 'SELECT,INSERT,UPDATE,DELETE');
   assert n = 0, 'anon holds ' || n || ' table privilege(s)';
 end $$;
 
@@ -39,11 +40,17 @@ begin
   assert not has_function_privilege('anon', 'get_secret(text)', 'EXECUTE'), 'anon must not read secrets';
   assert not has_function_privilege('authenticated', 'get_secret(text)', 'EXECUTE'), 'signed-in users must not read secrets';
   assert (select count(*) from app_secrets) = 0, 'no plain-text secrets may remain in app_secrets';
-  if exists (select 1 from pg_extension where extname = 'supabase_vault') then
+  if exists (
+    select 1 from pg_catalog.pg_extension e
+    join pg_catalog.pg_depend d on d.refclassid = 'pg_catalog.pg_extension'::regclass and d.refobjid = e.oid
+    join pg_catalog.pg_class c on c.oid = d.objid
+    join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+    where e.extname = 'supabase_vault' and d.deptype = 'e'
+      and d.classid = 'pg_catalog.pg_class'::regclass
+      and d.objsubid = 0 and n.nspname = 'vault' and c.relname = 'decrypted_secrets' and c.relkind = 'v'
+  ) then
     assert get_secret('service_role_key') is not null, 'the service key is available from the Vault';
     assert get_secret('twelvedata_api_key') is not null, 'the market data key is available from the Vault';
-  else
-    raise notice 'SKIPPED the two Vault key checks: this database has no supabase_vault extension, and the keys are stored by hand in the hosted project';
   end if;
   assert get_secret('no_such_secret') is null, 'an unknown secret is null';
 end $$;

@@ -33,3 +33,10 @@ begin
   assert (select timed_out_percent from pipeline_timeout_report limit 1) = 50.0, 'fifty percent';
   assert not has_table_privilege('authenticated', 'pipeline_requests', 'SELECT'), 'closed to the app';
 end $$;
+
+-- test: the service role (the edge function) can write the request log, and the app roles cannot read it
+do $$
+begin
+  assert has_table_privilege('service_role', 'ai_requests', 'INSERT') and has_table_privilege('service_role', 'ai_requests', 'SELECT'), 'the function can log requests';
+  assert not has_table_privilege('authenticated', 'ai_requests', 'SELECT') and not has_table_privilege('anon', 'ai_requests', 'INSERT'), 'the app cannot';
+end $$;
