@@ -4,11 +4,13 @@ import { useRef, type ComponentRef } from 'react';
 import { View } from 'react-native';
 
 import { FloatingTabBar } from '@/components/floating-tab-bar';
+import { useDoubleBackToExit } from '@/hooks/double-back-exit';
 import { HideOnScrollProvider } from '@/hooks/hide-on-scroll';
 import { createStyles, useColors } from '@/theme/theme-context';
 
 export default function TabsLayout() {
   const styles = useStyles();
+  useDoubleBackToExit();
   const colors = useColors();
   const blurTarget = useRef<ComponentRef<typeof View>>(null);
 
