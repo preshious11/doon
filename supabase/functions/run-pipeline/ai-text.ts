@@ -33,9 +33,11 @@ export async function flushRequestLog(db: Db): Promise<void> {
   if (requestLog.length === 0) return;
   const rows = requestLog.splice(0, requestLog.length);
   try {
-    await db.from('ai_requests').insert(rows);
-  } catch {
+    const { error } = await db.from('ai_requests').insert(rows);
+    if (error) console.error('ai_requests log failed:', error.message);
+  } catch (e) {
     // The log is for measuring; a failure to write it never touches a signal.
+    console.error('ai_requests log failed:', e instanceof Error ? e.message : String(e));
   }
 }
 
@@ -53,11 +55,16 @@ async function quotaNote(res: Response): Promise<string> {
   }
 }
 
+// A model whose daily limit is used up is skipped until the next UTC midnight (the free tier allows only a few requests a day per model).
+const exhaustedUntil = new Map<string, number>();
+const nextUtcMidnight = () => { const d = new Date(); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1); };
+
 async function ask(system: string, userText: string, key: string, kind: string): Promise<Answer> {
   let transient = false;
   let rateLimited = false;
   let problem = '';
   for (const model of MODELS) {
+    if ((exhaustedUntil.get(model) ?? 0) > Date.now()) { problem = `${model} daily limit used up`; rateLimited = true; transient = true; continue; }
     const startedAt = Date.now();
     try {
       const res = await timedFetch(
@@ -77,8 +84,10 @@ async function ask(system: string, userText: string, key: string, kind: string):
       if (!res.ok) {
         transient = res.status === 429 || res.status >= 500;
         rateLimited = rateLimited || res.status === 429;
-        problem = `${model} HTTP ${res.status}${res.status === 429 ? await quotaNote(res) : ''}`;
-        // A rate limit or an outage is the same for every model: stop here instead of spending the run's time (and the daily quota) on the others.
+        const note = res.status === 429 ? await quotaNote(res) : '';
+        problem = `${model} HTTP ${res.status}${note}`;
+        // A per-day limit is per model: remember it and try the next model. A per-minute limit or an outage is the same for every model: stop here.
+        if (res.status === 429 && /PerDay/i.test(note)) { exhaustedUntil.set(model, nextUtcMidnight()); continue; }
         if (transient) break;
         continue;
       }

@@ -6,22 +6,26 @@ import {
 } from '@expo-google-fonts/inter';
 import { SpecialGothicExpandedOne_400Regular } from '@expo-google-fonts/special-gothic-expanded-one';
 import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { Screen } from '@/components/screen';
+import { AppStatusGate } from '@/components/app-status-gate';
 import { StateMessage } from '@/components/state-message';
 import { TermsGate } from '@/components/terms-gate';
 import { AuthProvider, useAuth } from '@/state/auth-context';
 import { DataProvider, useData } from '@/state/data-context';
-import { SetupProvider } from '@/state/setup-context';
+import { SetupProvider, useSetup } from '@/state/setup-context';
 import { sheetRadius } from '@/theme';
 import { AppThemeProvider, useColors, useScheme } from '@/theme/theme-context';
 import { loadCopy, useCopy } from '@/lib/copy';
 import '@/utils/navigation-guard';
+import { installErrorReporting } from '@/lib/error-report';
+
+installErrorReporting();
 
 SplashScreen.preventAutoHideAsync();
 
@@ -47,6 +51,7 @@ const scrollableSheetRoutes = [
 ] as const;
 
 function ThemedStack() {
+  const { account } = useAuth();
   const colors = useColors();
   const scheme = useScheme();
   const base = scheme === 'light' ? DefaultTheme : DarkTheme;
@@ -85,17 +90,24 @@ function ThemedStack() {
           headerShown: false,
           contentStyle: { backgroundColor: colors.background },
         }}>
-        <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
-        <Stack.Screen name="profile" />
-        <Stack.Screen name="stats" />
-        <Stack.Screen name="profile-details" />
-        <Stack.Screen name="asset-chart" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
-        {compactSheetRoutes.map((name) => (
-          <Stack.Screen key={name} name={name} options={compactSheetOptions} />
-        ))}
-        {scrollableSheetRoutes.map((name) => (
-          <Stack.Screen key={name} name={name} options={scrollableSheetOptions} />
-        ))}
+        <Stack.Screen name="index" />
+        <Stack.Protected guard={!!account.userId} redirectTo="/sign-in">
+          {(['add-watchlist', 'asset/[symbol]', 'data-sources', 'how-results-are-counted',
+            'help', 'help/[topic]', 'help/contact', 'help/feedback', 'journal/index', 'journal/[id]', 'learn/[id]', 'news/[id]', 'notifications',
+            'setup/experience', 'setup/markets', 'setup/platforms', 'setup/watchlist', 'signal/[id]'] as const)
+            .map((name) => <Stack.Screen key={name} name={name} />)}
+          <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+          <Stack.Screen name="profile" />
+          <Stack.Screen name="stats" />
+          <Stack.Screen name="profile-details" />
+          <Stack.Screen name="asset-chart" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+          {compactSheetRoutes.map((name) => (
+            <Stack.Screen key={name} name={name} options={compactSheetOptions} />
+          ))}
+          {scrollableSheetRoutes.map((name) => (
+            <Stack.Screen key={name} name={name} options={scrollableSheetOptions} />
+          ))}
+        </Stack.Protected>
       </Stack>
     </ThemeProvider>
   );
@@ -106,12 +118,15 @@ function DataGate({ children }: { children: ReactNode }) {
   const t = useCopy();
   const { session, ready } = useAuth();
   const { status, reload } = useData();
+  const { loadFailed } = useSetup();
+  const route = useSegments().join('/');
   if (!ready) return null;
-  if (!session || status === 'ready') return <>{children}</>;
+  const authRoute = ['forgot-password', 'reset-password', 'auth/callback'].includes(route);
+  if (!session || authRoute || (status === 'ready' && !loadFailed)) return <TermsGate authRoute={authRoute}>{children}</TermsGate>;
   return (
     <Screen>
       <View style={{ flex: 1, justifyContent: 'center' }}>
-        {status === 'error' ? (
+        {status === 'error' || loadFailed ? (
           <StateMessage
             kind="error"
             title={t('boot.title')}
@@ -156,11 +171,11 @@ export default function RootLayout() {
       <DataProvider>
         <SetupProvider>
           <AppThemeProvider>
-            <DataGate>
-              <TermsGate>
+            <AppStatusGate>
+              <DataGate>
                 <ThemedStack />
-              </TermsGate>
-            </DataGate>
+              </DataGate>
+          </AppStatusGate>
           </AppThemeProvider>
         </SetupProvider>
       </DataProvider>

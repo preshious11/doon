@@ -1,8 +1,6 @@
 -- Security test suite: RLS coverage, app_secrets isolation, read-only catalogue, and RPC privilege lockdown.
 
-BEGIN;
-
--- 1. Every table in public must have RLS enabled.
+-- test: Every table in public must have RLS enabled.
 DO $$
 DECLARE
   unprotected text;
@@ -18,7 +16,7 @@ BEGIN
   END IF;
 END $$;
 
--- 2. anon and authenticated must have zero privileges on internal tables.
+-- test: anon and authenticated must have zero privileges on internal tables.
 DO $$
 DECLARE
   r text;
@@ -38,7 +36,7 @@ BEGIN
   END LOOP;
 END $$;
 
--- 3. anon and authenticated must not be able to mutate signals.
+-- test: anon and authenticated must not be able to mutate signals.
 DO $$
 DECLARE
   r text;
@@ -52,7 +50,7 @@ BEGIN
   END LOOP;
 END $$;
 
--- 4. anon and authenticated must not be able to execute internal pipeline RPCs.
+-- test: anon and authenticated must not be able to execute internal pipeline RPCs.
 DO $$
 DECLARE
   r text;
@@ -73,7 +71,7 @@ BEGIN
   END LOOP;
 END $$;
 
--- 5. All SECURITY DEFINER functions in public must have search_path pinned.
+-- test: All SECURITY DEFINER functions in public must have search_path pinned.
 DO $$
 DECLARE
   unpinned text;
@@ -92,7 +90,3 @@ BEGIN
     RAISE EXCEPTION 'SECURITY DEFINER functions missing search_path: %', unpinned;
   END IF;
 END $$;
-
-SELECT 'ok    11_security_rls_and_rpcs.sql: all public tables have RLS, internal tables/RPCs locked down, search_path pinned';
-
-ROLLBACK;

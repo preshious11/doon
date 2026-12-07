@@ -34,7 +34,10 @@ export default function ResetPasswordScreen() {
       return;
     }
     haptics.success();
-    await signOut();
+    try { await signOut(); } catch {
+      setError('Password updated. Sign-out failed. Try signing out again.');
+      return;
+    }
     router.replace('/sign-in');
   };
 

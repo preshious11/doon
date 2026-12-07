@@ -1,21 +1,49 @@
 -- test: levels of a published signal cannot be updated, other columns still can
 do $$
-declare a uuid; sid uuid;
+declare a uuid; sid uuid; failure_context text;
 begin
   select id into a from assets where asset_class = 'crypto' limit 1;
   update signals set status = 'cancelled', closed_at = now() where asset_id = a and not is_sample and status in ('active', 'tp1_hit', 'tp2_hit');
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, tp2, tp3, status, is_sample, published_at, expires_at)
   values (a, 'buy', '1h', 100, 97, 103, 106, 109, 'active', false, now(), now() + interval '1 day') returning id into sid;
+  assert exists (select 1 from signals where id = sid), 'the target signal exists';
   begin update signals set entry_price = 101 where id = sid; assert false, 'entry must be locked';
-  exception when insufficient_privilege then null; end;
+  exception when insufficient_privilege then
+    get stacked diagnostics failure_context = pg_exception_context;
+    assert sqlerrm = 'A published signal''s direction, timeframe, entry, stop and targets cannot be changed'
+      and split_part(failure_context, chr(10), 1) ~ '^PL/pgSQL function (public[.])?guard_signal_levels[(][^)]*[)] line [0-9]+ at RAISE$',
+      'expected guard_signal_levels to raise the denial';
+  end;
   begin update signals set stop_loss = 96 where id = sid; assert false, 'stop must be locked';
-  exception when insufficient_privilege then null; end;
+  exception when insufficient_privilege then
+    get stacked diagnostics failure_context = pg_exception_context;
+    assert sqlerrm = 'A published signal''s direction, timeframe, entry, stop and targets cannot be changed'
+      and split_part(failure_context, chr(10), 1) ~ '^PL/pgSQL function (public[.])?guard_signal_levels[(][^)]*[)] line [0-9]+ at RAISE$',
+      'expected guard_signal_levels to raise the denial';
+  end;
   begin update signals set tp1 = 104 where id = sid; assert false, 'target 1 must be locked';
-  exception when insufficient_privilege then null; end;
+  exception when insufficient_privilege then
+    get stacked diagnostics failure_context = pg_exception_context;
+    assert sqlerrm = 'A published signal''s direction, timeframe, entry, stop and targets cannot be changed'
+      and split_part(failure_context, chr(10), 1) ~ '^PL/pgSQL function (public[.])?guard_signal_levels[(][^)]*[)] line [0-9]+ at RAISE$',
+      'expected guard_signal_levels to raise the denial';
+  end;
   begin update signals set tp3 = null where id = sid; assert false, 'removing a target must be locked';
-  exception when insufficient_privilege then null; end;
+  exception when insufficient_privilege then
+    get stacked diagnostics failure_context = pg_exception_context;
+    assert sqlerrm = 'A published signal''s direction, timeframe, entry, stop and targets cannot be changed'
+      and split_part(failure_context, chr(10), 1) ~ '^PL/pgSQL function (public[.])?guard_signal_levels[(][^)]*[)] line [0-9]+ at RAISE$',
+      'expected guard_signal_levels to raise the denial';
+  end;
   begin update signals set timeframe = '4h' where id = sid; assert false, 'timeframe must be locked';
-  exception when insufficient_privilege then null; end;
+  exception when insufficient_privilege then
+    get stacked diagnostics failure_context = pg_exception_context;
+    assert sqlerrm = 'A published signal''s direction, timeframe, entry, stop and targets cannot be changed'
+      and split_part(failure_context, chr(10), 1) ~ '^PL/pgSQL function (public[.])?guard_signal_levels[(][^)]*[)] line [0-9]+ at RAISE$',
+      'expected guard_signal_levels to raise the denial';
+  end;
+  assert exists (select 1 from signals where id = sid and entry_price = 100 and stop_loss = 97
+    and tp1 = 103 and tp2 = 106 and tp3 = 109 and timeframe = '1h'), 'protected levels are unchanged';
   update signals set entry_price = entry_price where id = sid;
   update signals set status = 'tp1_hit', highest_tp = 1 where id = sid;
   assert (select status from signals where id = sid) = 'tp1_hit', 'status changes stay allowed';
@@ -23,25 +51,45 @@ end $$;
 
 -- test: a published signal and its events cannot be deleted or truncated
 do $$
-declare a uuid; sid uuid;
+declare a uuid; sid uuid; failure_context text; before_signal jsonb; before_event jsonb;
 begin
   select id into a from assets where asset_class = 'crypto' limit 1;
   update signals set status = 'cancelled', closed_at = now() where asset_id = a and not is_sample and status in ('active', 'tp1_hit', 'tp2_hit');
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, status, is_sample, published_at, expires_at)
   values (a, 'sell', '1h', 100, 103, 97, 'active', false, now(), now() + interval '1 day') returning id into sid;
   insert into signal_events (signal_id, kind) values (sid, 'published');
+  select to_jsonb(s) into strict before_signal from signals s where id = sid;
+  select to_jsonb(e) into strict before_event from signal_events e where signal_id = sid;
   begin delete from signals where id = sid; assert false, 'delete must be blocked';
-  exception when insufficient_privilege then null; end;
+  exception when insufficient_privilege then
+    get stacked diagnostics failure_context = pg_exception_context;
+    assert sqlerrm = 'Signals and their events are never deleted'
+      and split_part(failure_context, chr(10), 1) ~ '^PL/pgSQL function (public[.])?guard_signal_delete[(][^)]*[)] line [0-9]+ at RAISE$',
+      'expected guard_signal_delete to raise the denial';
+  end;
   begin delete from signal_events where signal_id = sid; assert false, 'event delete must be blocked';
-  exception when insufficient_privilege then null; end;
+  exception when insufficient_privilege then
+    get stacked diagnostics failure_context = pg_exception_context;
+    assert sqlerrm = 'Signals and their events are never deleted'
+      and split_part(failure_context, chr(10), 1) ~ '^PL/pgSQL function (public[.])?guard_signal_delete[(][^)]*[)] line [0-9]+ at RAISE$',
+      'expected guard_signal_delete to raise the denial';
+  end;
   begin truncate signals cascade; assert false, 'truncate must be blocked';
-  exception when insufficient_privilege then null; end;
+  exception when insufficient_privilege then
+    get stacked diagnostics failure_context = pg_exception_context;
+    assert sqlerrm = 'Signals and their events are never deleted'
+      and split_part(failure_context, chr(10), 1) ~ '^PL/pgSQL function (public[.])?forbid_truncate[(][^)]*[)] line [0-9]+ at RAISE$',
+      'expected forbid_truncate to raise the denial';
+  end;
   assert (select count(*) from signals where id = sid) = 1, 'the signal is still there';
+  assert (select count(*) from signal_events where signal_id = sid) = 1, 'the event is still there';
+  assert (select to_jsonb(s) from signals s where id = sid) = before_signal, 'the signal is unchanged';
+  assert (select to_jsonb(e) from signal_events e where signal_id = sid) = before_event, 'the event is unchanged';
 end $$;
 
 -- test: the audited functions change levels and delete, and always leave an audit row
 do $$
-declare a uuid; sid uuid;
+declare a uuid; sid uuid; failure_context text; failed_constraint text; failed_schema text; failed_table text;
 begin
   select id into a from assets where asset_class = 'crypto' limit 1;
   update signals set status = 'cancelled', closed_at = now() where asset_id = a and not is_sample and status in ('active', 'tp1_hit', 'tp2_hit');
@@ -53,11 +101,30 @@ begin
   assert (select (old_values->>'stop_loss')::numeric from signal_audit where signal_id = sid) = 97, 'the old stop is recorded';
   assert (select count(*) from signal_audit where signal_id = sid and action = 'change_levels' and changed_by = 'test' and reason = 'typo in the stop') = 1, 'who, why and when are recorded';
   begin update signals set stop_loss = 90 where id = sid; assert false, 'the switch closes again after the audited call';
-  exception when insufficient_privilege then null; end;
+  exception when insufficient_privilege then
+    get stacked diagnostics failure_context = pg_exception_context;
+    assert sqlerrm = 'A published signal''s direction, timeframe, entry, stop and targets cannot be changed'
+      and split_part(failure_context, chr(10), 1) ~ '^PL/pgSQL function (public[.])?guard_signal_levels[(][^)]*[)] line [0-9]+ at RAISE$',
+      'expected guard_signal_levels to raise the denial';
+  end;
   begin perform audited_signal_change(sid, '{"status": "stopped"}'::jsonb, 'x', 'test'); assert false, 'only levels are accepted';
-  exception when raise_exception then null; end;
+  exception when raise_exception then
+    get stacked diagnostics failure_context = pg_exception_context;
+    if (sqlerrm = 'Only levels can be changed here, not status'
+      and split_part(failure_context, chr(10), 1) ~ '^PL/pgSQL function (public[.])?audited_signal_change[(]uuid,jsonb,text,text[)] line [0-9]+ at RAISE$') is not true then
+      raise;
+    end if;
+  end;
   begin perform audited_signal_change(sid, '{"stop_loss": 95}'::jsonb, '  ', 'test'); assert false, 'a reason is required';
-  exception when check_violation then null; end;
+  exception when check_violation then
+    get stacked diagnostics failed_constraint = constraint_name, failed_schema = schema_name,
+      failed_table = table_name, failure_context = pg_exception_context;
+    if (failed_constraint = 'signal_audit_reason_check' and failed_schema = 'public' and failed_table = 'signal_audit'
+      and sqlerrm = 'new row for relation "signal_audit" violates check constraint "signal_audit_reason_check"'
+      and failure_context ~ ('(^|' || chr(10) || ')PL/pgSQL function (public[.])?audited_signal_change[(]uuid,jsonb,text,text[)] line [0-9]+ at SQL statement$')) is not true then
+      raise;
+    end if;
+  end;
   insert into signal_events (signal_id, kind) values (sid, 'published');
   perform audited_signal_delete(sid, 'published by mistake', 'test');
   assert not exists (select 1 from signals where id = sid), 'the signal is deleted';

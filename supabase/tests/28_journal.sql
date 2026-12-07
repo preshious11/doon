@@ -1,6 +1,6 @@
 -- test: a person sees and changes only their own journal entries
 do $$
-declare a uuid; sid uuid; ua uuid := gen_random_uuid(); ub uuid := gen_random_uuid(); ea uuid; n int;
+declare a uuid; sid uuid; ua uuid := gen_random_uuid(); ub uuid := gen_random_uuid(); ea uuid; n int; before_entry jsonb;
 begin
   select id into a from assets where asset_class = 'crypto' limit 1;
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, status, is_sample, published_at, expires_at)
@@ -14,6 +14,7 @@ begin
   assert (select user_id from journal_entries where id = ea) = ua, 'the entry belongs to the signed-in person without sending an id';
   reset role;
 
+  select to_jsonb(j) into strict before_entry from journal_entries j where id = ea and user_id = ua;
   perform set_config('request.jwt.claims', json_build_object('sub', ub, 'role', 'authenticated')::text, true);
   set local role authenticated;
   select count(*) into n from journal_entries;
@@ -28,14 +29,20 @@ begin
   begin
     insert into journal_entries (user_id, signal_id, note) values (ua, sid, 'planted');
     assert false, 'nobody can write an entry for someone else';
-  exception when insufficient_privilege or check_violation then null; end;
+  exception when insufficient_privilege then
+    assert sqlerrm = 'new row violates row-level security policy for table "journal_entries"', 'expected the journal_entries RLS denial';
+  end;
+  insert into journal_entries (signal_id, note) values (sid, 'my own trade');
+  assert (select count(*) from journal_entries where user_id = ub and signal_id = sid) = 1,
+    'the second user can journal the same signal for themselves';
   reset role;
   assert (select note from journal_entries where id = ea) = 'my first trade', 'the entry is untouched';
+  assert (select to_jsonb(j) from journal_entries j where id = ea) = before_entry, 'the full entry is unchanged';
 end $$;
 
 -- test: the signal's outcome fills in by itself when it closes, and only note and own result can be edited
 do $$
-declare a uuid; sid uuid; u uuid := gen_random_uuid(); ea uuid; r record;
+declare a uuid; sid uuid; u uuid := gen_random_uuid(); ea uuid; r record; violation_name text;
 begin
   select id into a from assets where asset_class = 'crypto' limit 1;
   update signals set status = 'cancelled', closed_at = now() where asset_id = a and not is_sample and status in ('active', 'tp1_hit', 'tp2_hit');
@@ -57,15 +64,29 @@ begin
   assert r.is_closed and r.outcome_r = 1, 'the outcome appears without anyone touching the entry';
   update journal_entries set note = 'moved my stop too early', user_result_r = -0.4 where id = ea;
   assert (select user_result_r from journal_view where id = ea) = -0.4 and (select outcome_r from journal_view where id = ea) = 1, 'my own result sits beside the signal outcome';
+  assert not has_column_privilege(current_user, 'public.journal_entries', 'signal_id', 'UPDATE')
+    and not has_column_privilege(current_user, 'public.journal_entries', 'user_id', 'UPDATE'), 'identity columns lack UPDATE privileges';
   begin update journal_entries set signal_id = gen_random_uuid() where id = ea; assert false, 'the signal cannot be swapped';
-  exception when insufficient_privilege then null; end;
+  exception when insufficient_privilege then
+    assert sqlerrm = 'permission denied for table journal_entries', 'expected the journal_entries ACL denial';
+  end;
   begin update journal_entries set user_id = gen_random_uuid() where id = ea; assert false, 'the owner cannot be changed';
-  exception when insufficient_privilege then null; end;
+  exception when insufficient_privilege then
+    assert sqlerrm = 'permission denied for table journal_entries', 'expected the journal_entries ACL denial';
+  end;
   begin update journal_entries set note = repeat('x', 1001) where id = ea; assert false, 'a note has a limit';
-  exception when check_violation then null; end;
+  exception when check_violation then
+    get stacked diagnostics violation_name = constraint_name;
+    assert violation_name = 'journal_entries_note_check', 'expected the journal note length constraint';
+  end;
   begin insert into journal_entries (signal_id) values (sid); assert false, 'one entry per signal';
-  exception when unique_violation then null; end;
+  exception when unique_violation then
+    get stacked diagnostics violation_name = constraint_name;
+    assert violation_name = 'journal_entries_user_id_signal_id_key', 'expected the journal user and signal uniqueness constraint';
+  end;
   reset role;
+  assert exists (select 1 from journal_entries where id = ea and signal_id = sid and user_id = u
+    and note = 'moved my stop too early' and user_result_r = -0.4), 'the journal row retains its identity and saved edits';
 end $$;
 
 -- test: the summary adds up, with its sample size, and says nothing when nothing has closed

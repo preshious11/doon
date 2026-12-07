@@ -1,3 +1,4 @@
+import { isCurrent, type AccountScope } from '@/state/account-scope';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
@@ -48,7 +49,10 @@ export async function ensureNotificationChannels(): Promise<void> {
 
 export type PermissionState ='granted' | 'denied' | 'undetermined';
 
-export async function registerPushToken(userId: string): Promise<{ ok: boolean; reason?: string }> {
+const leaving = new Set<AccountScope>();
+const registrations = new Map<AccountScope, Set<PromiseLike<unknown>>>();
+
+export async function registerPushToken(account: AccountScope): Promise<{ ok: boolean; reason?: string }> {
   if (Platform.OS === 'web') return { ok: false, reason: 'Push notifications are not supported on web.' };
   if (Constants.appOwnership === 'expo' && Platform.OS === 'android') {
     return {
@@ -64,17 +68,25 @@ export async function registerPushToken(userId: string): Promise<{ ok: boolean; 
     const token = tokenRes.data;
     if (!token) return { ok: false, reason: 'Unable to retrieve Expo push token.' };
     const device_platform = Platform.OS === 'ios' ? 'ios' : 'android';
-    const { error } = await supabase
+    if (!account.userId || !isCurrent(account) || leaving.has(account)) return { ok: false };
+    const request = Promise.resolve(supabase
       .from('push_tokens')
       .upsert(
-        { user_id: userId, token, device_platform, last_seen_at: new Date().toISOString() },
+        { user_id: account.userId, token, device_platform, last_seen_at: new Date().toISOString() },
         { onConflict: 'user_id,token' },
-      );
+      ).abortSignal(account.signal));
+    const pending = registrations.get(account) ?? new Set<PromiseLike<unknown>>();
+    registrations.set(account, pending);
+    pending.add(request);
+    const { error } = await request.finally(() => {
+      pending.delete(request);
+      if (!pending.size) registrations.delete(account);
+    });
     if (error) {
       if (__DEV__) console.warn('[push_tokens upsert error]:', error.message);
       return { ok: false, reason: error.message };
     }
-    return { ok: true };
+    return { ok: isCurrent(account) };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Push registration failed.';
     if (__DEV__) console.warn('[registerPushToken error]:', msg);
@@ -82,13 +94,14 @@ export async function registerPushToken(userId: string): Promise<{ ok: boolean; 
   }
 }
 
-export async function requestNotificationPermission(userId?: string): Promise<PermissionState> {
+export async function requestNotificationPermission(account: AccountScope): Promise<PermissionState> {
   if (Platform.OS === 'web') return 'denied';
   try {
     await ensureNotificationChannels();
+    if (!isCurrent(account)) return 'undetermined';
     const { status } = await Notifications.requestPermissionsAsync();
     if (status === 'granted') {
-      if (userId) await registerPushToken(userId);
+      if (isCurrent(account)) await registerPushToken(account);
       return 'granted';
     }
     return status === 'denied' ? 'denied' : 'undetermined';
@@ -141,39 +154,67 @@ export async function openNotificationSettings(): Promise<void> {
 }
 
 /** Called when Home opens. Registers the device if allowed, or asks with the phone's own dialog the first time only. */
-export async function maybeShowPermissionSheet(userId: string): Promise<void> {
+export async function maybeShowPermissionSheet(account: AccountScope): Promise<void> {
   if (Platform.OS === 'web') return;
   await ensureNotificationChannels();
   const step = openingStep(await getPermissionDetails(), await wasPermissionSheetShown());
-  if (step === 'register') await registerPushToken(userId);
+  if (!isCurrent(account)) return;
+  if (step === 'register') await registerPushToken(account);
   else if (step === 'ask_system_now') {
     await markPermissionSheetShown();
-    await requestNotificationPermission(userId);
+    await requestNotificationPermission(account);
   }
 }
 
-// Remove this device's push token for the account that is signing out, so the next person on the device does not
-// receive that account's signals and alerts.
-export async function unregisterPushToken(userId: string): Promise<void> {
-  if (Platform.OS === 'web') return;
+// DOON-103: a disconnected device or an already-submitted request can leave a server
+// token behind. Server-side token ownership and revocation must cover that case.
+export async function signOutAfterPushCleanup(account: AccountScope, signOut: () => Promise<void>, timeoutMs = 3000): Promise<void> {
+  if (!account.userId || !isCurrent(account) || leaving.has(account)) throw new Error('Account changed');
+  leaving.add(account);
+  const cleanup = new AbortController();
+  const cancel = () => cleanup.abort();
+  const cancelled = new Promise<void>(resolve => cleanup.signal.addEventListener('abort', () => resolve(), { once: true }));
+  account.signal.addEventListener('abort', cancel);
+  const deadline = setTimeout(cancel, timeoutMs);
+  try {
+    const work = async () => {
+      await Promise.allSettled(registrations.get(account) ?? []);
+      if (!cleanup.signal.aborted) await removeDeviceToken(account, cleanup.signal);
+    };
+    await Promise.race([cancelled, work().catch(() => undefined)]);
+    if (!isCurrent(account)) throw new Error('Account changed');
+    await signOut();
+  } finally {
+    clearTimeout(deadline);
+    account.signal.removeEventListener('abort', cancel);
+    cancel();
+    leaving.delete(account);
+  }
+}
+
+async function removeDeviceToken(account: AccountScope, signal: AbortSignal) {
+  if (Platform.OS === 'web' || (Platform.OS === 'android' && Constants.appOwnership === 'expo')) return;
   const { status } = await Notifications.getPermissionsAsync();
-  if (status !== 'granted') return;
+  if (status !== 'granted' || signal.aborted) return;
   const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
   const { data: token } = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
   if (!token) return;
   // A failed delete would leave the old account's alerts coming to this phone, so it is tried twice before giving up.
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const { error } = await supabase.from('push_tokens').delete().eq('user_id', userId).eq('token', token);
+    if (!account.userId || !isCurrent(account) || signal.aborted) return;
+    const { error } = await supabase.from('push_tokens').delete().eq('user_id', account.userId).eq('token', token).abortSignal(signal);
     if (!error) return;
   }
+  throw new Error('Could not unregister device');
 }
 
 // A push can only open these screens, and only with plain string parameters. Anything else goes to the notifications list.
 const PUSH_ROUTES = new Set(['/signal/[id]', '/news/[id]', '/asset/[symbol]', '/notifications']);
 
-export function listenNotificationTaps(): () => void {
+export function listenNotificationTaps(account: AccountScope): () => void {
   if (Platform.OS === 'web') return () => undefined;
   const sub = Notifications.addNotificationResponseReceivedListener((response) => {
+    if (!isCurrent(account)) return;
     const data = response.notification.request.content.data as
       | { pathname?: unknown; params?: unknown }
       | undefined;

@@ -38,6 +38,11 @@ export function SignalDetailLevels({ detail }: { detail: SignalDetail }) {
           {detail.progressLabel}
         </AppText>
       </View>
+      {detail.validUntilLabel ? (
+        <AppText variant="caption" color="textSecondary">
+          {detail.validUntilLabel}
+        </AppText>
+      ) : null}
       <View style={styles.summary}>
         <AppText variant="footnote" color="textSecondary">
           {detail.summaryLabel}

@@ -1,3 +1,4 @@
+import { useAuth } from '@/state/auth-context';
 import { useEffect } from 'react';
 import { useData } from '@/state/data-context';
 import { useSetup } from '@/state/setup-context';
@@ -17,6 +18,7 @@ import { spacing } from '@/theme';
 
 export default function NotificationsScreen() {
   'use no memo'; // prices and notification read state update dynamically
+  const { account } = useAuth();
   useLive();
   useNotificationReadState();
   const refreshControl = useRefresh();
@@ -43,7 +45,7 @@ export default function NotificationsScreen() {
               <PressableFeedback
                 accessibilityRole="button"
                 accessibilityLabel="Mark all notifications as read"
-                onPress={() => markAllNotificationsRead(latestAt)}
+                onPress={() => markAllNotificationsRead(account, latestAt)}
                 style={styles.markAll}>
                 <AppText variant="subheadMedium" color="link">
                   Mark all as read

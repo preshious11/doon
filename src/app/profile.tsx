@@ -68,7 +68,7 @@ export default function ProfileScreen() {
                 : t('stats.profile', {
                     win: formatPercent(strictRow.win_rate),
                     avg: formatR(strictRow.avg_r_final_exit),
-                    sample: windowSample(strictRow.strict_n, strictRow.date_from, strictRow.date_to, t),
+                    sample: windowSample(strictRow.closed_count, strictRow.closed_from, strictRow.closed_to, t),
                   })
             }
             onPress={() => router.push('/stats')}

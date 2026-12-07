@@ -47,6 +47,7 @@ export const useStatsSort = () => [useStore(statsSort), statsSort.set] as const;
 export const useStatsAsset = () => [useStore(statsAsset), statsAsset.set] as const;
 export const useSignalsSort = () => [useStore(signalsSort), signalsSort.set] as const;
 export const useChartInterval = () => [useStore(chartInterval), chartInterval.set] as const;
+export function resetWatchOrder() { watchOrder.set([]); }
 export const useWatchOrder = () => [useStore(watchOrder), watchOrder.set] as const;
 
 // The market pill chosen on the Signals screen. It lives here so the sort and filter sheet can count the signals that match it.

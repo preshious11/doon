@@ -93,6 +93,7 @@ function Summary({ summary }: { summary: JournalSummary }) {
         <Metric label={t('journal.trades')} value={String(summary.trades)} />
         <Metric label={t('journal.totalR')} value={formatR(summary.total_r)} />
         <Metric label={t('results.firstTarget')} value={formatPercent(summary.first_target_rate)} />
+        {summary.final_exit_n > 0 ? <Metric label={t('journal.finalExit')} value={formatR(summary.final_exit_total_r)} /> : null}
       </View>
       <AppText variant="caption" color="textTertiary">
         {range}

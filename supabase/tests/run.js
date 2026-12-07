@@ -1,85 +1,188 @@
-// Database tests. Every file in this folder runs inside a transaction that is rolled back, so nothing is kept.
-// A test passes when its plpgsql `assert` statements all hold. Usage: npm run test:db
-// Reads SUPABASE_DB_PASSWORD (and optionally SUPABASE_DB_HOST / SUPABASE_DB_USER) from the environment or .env.local.
-const fs = require('fs');
-const path = require('path');
-const { Client } = require('pg');
+// Run SQL fixtures on an approved validation database. Each case rolls back.
+const fs = require('node:fs');
+const path = require('node:path');
+const { fixtureFiles, verifyFixtureSource, fixtureCoverage, allowsSqlstate, isSqlstate, vaultCase } = require('../dev/fixture-diagnostics');
+const {
+  resolveValidationDb, verifyValidationDb,
+  verifyFixturePrivileges, verifyMigrationOwnership,
+  validationSession, validationCli,
+} = require('../dev/validation-db');
 
-function env(name) {
-  if (process.env[name]) return process.env[name];
-  const file = path.join(__dirname, '..', '..', '.env.local');
-  if (!fs.existsSync(file)) return undefined;
-  const line = fs.readFileSync(file, 'utf8').split(/\r?\n/).find((l) => l.startsWith(`${name}=`));
-  return line ? line.slice(name.length + 1).trim() : undefined;
+const trustedPath = 'set local search_path to pg_catalog, public, extensions, pg_temp';
+const vaultCapability = [
+  'select exists (select 1 from pg_catalog.pg_extension e',
+  "join pg_catalog.pg_depend d on d.refclassid = 'pg_catalog.pg_extension'::regclass and d.refobjid = e.oid",
+  'join pg_catalog.pg_class c on c.oid = d.objid join pg_catalog.pg_namespace n on n.oid = c.relnamespace',
+  "where e.extname = 'supabase_vault' and d.deptype = 'e' and d.classid = 'pg_catalog.pg_class'::regclass",
+  "and d.objsubid = 0 and n.nspname = 'vault' and c.relname = 'decrypted_secrets' and c.relkind = 'v') as \"realVault\"",
+].join('\n');
+
+function reportFailure(errorLog, context, error, DatabaseError) {
+  // Node and filesystem errors also carry codes. Only use PostgreSQL ErrorResponse codes.
+  const sqlstate = DatabaseError && error instanceof DatabaseError ? error.code : undefined;
+  errorLog(JSON.stringify(allowsSqlstate(context.phase) && isSqlstate(sqlstate) ? { ...context, sqlstate } : context));
 }
 
-// These tests insert, update and delete rows (and roll them back). They run ONLY on a test database, never on the production project.
-// Build it with: node supabase/dev/replay.js --name doon_test --keep   (replays every migration into a database called doon_test).
-const TEST_DB = process.env.DOON_DB || 'doon_test';
-if (!/^doon_(test|replay_)[a-z0-9_]*$/.test(TEST_DB)) {
-  console.error(`Refusing to run: "${TEST_DB}" is not a test database. The database tests only run on a database whose name starts with doon_test or doon_replay_.`);
-  process.exit(2);
-}
-
-(async () => {
-  const client = new Client({
-    host: env('SUPABASE_DB_HOST') || 'aws-1-eu-west-1.pooler.supabase.com',
-    port: 5432,
-    user: env('SUPABASE_DB_USER') || 'postgres.etiqisoxcvfiokptdfyd',
-    password: env('SUPABASE_DB_PASSWORD'),
-    database: TEST_DB,
-    ssl: { rejectUnauthorized: false },
-  });
-  await client.connect();
-  const who = (await client.query('select current_database() as name')).rows[0].name;
-  if (who !== TEST_DB || !/^doon_(test|replay_)/.test(who)) {
-    console.error(`Refusing to run: connected to "${who}", which is not a test database.`);
-    await client.end();
-    process.exit(2);
-  }
-  // Never leave a session behind: the server drops it if it sits idle inside a test transaction, and gives up on locks instead of waiting for ever.
-  await client.query("set idle_in_transaction_session_timeout = '60s'");
-  await client.query("set lock_timeout = '30s'");
-  const close = async () => {
-    try {
-      await client.query('rollback');
-    } catch {}
-    try {
-      await client.end();
-    } catch {}
+async function runValidationTests({ env, Client, signal, readFile, log = console.log,
+  errorLog = console.error, coverageLog = log, listFiles = fs.readdirSync, expectedOid, DatabaseError } = {}) {
+  let session;
+  let closeError;
+  let status = 1;
+  let context = { phase: 'configuration' };
+  const setContext = (phase, file, caseNumber, dependency) => {
+    context = { phase, file, case: caseNumber, dependency };
   };
-  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => close().finally(() => process.exit(130)));
-  process.on('uncaughtException', (e) => {
-    console.error(e.message);
-    close().finally(() => process.exit(1));
-  });
-  const files = fs.readdirSync(__dirname).filter((f) => f.endsWith('.sql')).sort();
-  let failed = 0;
-  for (const file of files) {
-    const sql = fs.readFileSync(path.join(__dirname, file), 'utf8');
-    // One test per `-- test:` marker so each failure names itself.
-    const parts = sql.split(/^-- test: /m).slice(1);
-    for (const part of parts) {
-      const [title, ...rest] = part.split('\n');
-      await client.query('begin');
-      const skipped = [];
-      const onNotice = (n) => {
-        if (String(n.message).startsWith('SKIPPED')) skipped.push(n.message);
-      };
-      client.on('notice', onNotice);
+  const report = (error) => reportFailure(errorLog, context, error, DatabaseError);
+  const totals = { discoveredFiles: 0, discoveredCases: 0, executedCases: 0, passedCases: 0,
+    failedCases: 0, unexecutedCases: 0 };
+  try {
+    const config = resolveValidationDb(env, { readFile });
+    signal?.throwIfAborted();
+    setContext('connection');
+    session = validationSession(Client, config.fixture, signal, (error) => { closeError = error; });
+    const { client } = session;
+    await client.connect();
+    setContext('identity_verification');
+    await verifyValidationDb(client, config.fixture, config, expectedOid);
+    setContext('ownership_verification');
+    await verifyMigrationOwnership(client, config);
+    setContext('privilege_verification');
+    await verifyFixturePrivileges(client, config);
+    signal?.throwIfAborted();
+    setContext('role_switching');
+    // Actual SET ROLE eligibility also covers membership SET options on PostgreSQL 16+.
+    await client.query('begin; set local role authenticated; rollback');
+    setContext('assertion_setup');
+    await client.query('set standard_conforming_strings = on; set plpgsql.check_asserts = on');
+    await runTests(client, signal, log, listFiles, readFile ?? fs.readFileSync, setContext, report, totals);
+    status = totals.passedCases === totals.discoveredCases ? 0 : 1;
+  } catch (error) {
+    if (!signal?.aborted) report(error);
+  } finally {
+    if (session) {
+      setContext('session_shutdown');
       try {
-        await client.query(rest.join('\n'));
-        console.log(`  ok    ${file}: ${title.trim()}`);
-        skipped.forEach((m) => console.log(`  skip  ${file}: ${m}`));
-      } catch (e) {
-        failed += 1;
-        console.log(`  FAIL  ${file}: ${title.trim()}\n        ${e.message}`);
+        if (!await session.close()) {
+          report(closeError);
+          status = 1;
+        }
+      } catch (error) {
+        report(error);
+        status = 1;
       }
-      client.off('notice', onNotice);
-      await client.query('rollback');
     }
   }
-  await close();
-  console.log(failed ? `\n${failed} failed` : '\nall passed');
-  process.exit(failed ? 1 : 0);
-})();
+  totals.unexecutedCases = totals.discoveredCases - totals.executedCases;
+  if (signal?.aborted) {
+    errorLog('{"phase":"operator_interruption"}');
+    status = 130;
+  }
+  coverageLog(JSON.stringify(fixtureCoverage(totals)));
+  return status;
+}
+
+async function runTests(client, signal, log, listFiles, readFile, setContext, report, totals) {
+  setContext('fixture_discovery');
+  const files = listFiles(__dirname).filter((file) => /\.sql$/i.test(file)).sort();
+  totals.discoveredFiles = files.length;
+  let incomplete = files.length !== fixtureFiles.size || new Set(files).size !== files.length;
+  const suite = new Map();
+  const bodies = new Set();
+  for (const file of new Set(files)) {
+    if (!fixtureFiles.has(file)) {
+      incomplete = true;
+      continue;
+    }
+    signal?.throwIfAborted();
+    try {
+      setContext('fixture_read', file);
+      const cases = verifyFixtureSource(file, readFile(path.join(__dirname, file), 'utf8'), bodies);
+      suite.set(file, cases);
+      totals.discoveredCases += cases.length;
+    } catch (error) {
+      incomplete = true;
+      report(error);
+    }
+  }
+  if (incomplete) {
+    setContext('fixture_discovery');
+    throw new Error('Incomplete fixture discovery');
+  }
+  for (const [file, cases] of suite) {
+    for (const [index, { sql, title }] of cases.entries()) {
+      signal?.throwIfAborted();
+      const caseNumber = index + 1;
+      const label = file + ' case ' + caseNumber;
+      const checksVault = file === vaultCase.file && title === vaultCase.title;
+      let executed = false;
+      let passed = false;
+      setContext('case_begin', file, caseNumber);
+      await client.query(checksVault ? 'begin isolation level repeatable read' : 'begin');
+      try {
+        setContext('search_path', file, caseNumber);
+        await client.query(trustedPath);
+        setContext('fixture_sql', file, caseNumber);
+        executed = true;
+        const result = await client.query(sql);
+        const statements = Array.isArray(result) ? result : [result];
+        if (!statements.length || statements.some((statement) => !statement?.command)) {
+          throw new Error('Fixture returned no command completion');
+        }
+        signal?.throwIfAborted();
+        if (checksVault) {
+          const { rows } = await client.query(vaultCapability);
+          if (rows.length !== 1 || typeof rows[0].realVault !== 'boolean') {
+            throw new Error('Invalid Vault capability result');
+          }
+          if (!rows[0].realVault) {
+            setContext('fixture_unsupported', file, caseNumber, vaultCase.dependency);
+            report();
+            continue;
+          }
+        }
+        passed = true;
+      } catch (error) {
+        if (!executed) throw error;
+        if (!signal?.aborted) report(error);
+      } finally {
+        // An interrupted connection rolls back server-side on disconnect.
+        let rolledBack = false;
+        try {
+          if (!signal?.aborted) {
+            setContext('rollback', file, caseNumber);
+            await client.query('rollback');
+            rolledBack = true;
+            if (!executed) setContext('search_path', file, caseNumber);
+          }
+        } finally {
+          if (executed) {
+            totals.executedCases += 1;
+            if (passed && rolledBack) {
+              totals.passedCases += 1;
+              log('  ok    ' + label);
+            } else {
+              totals.failedCases += 1;
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+if (require.main === module) {
+  validationCli((signal) => {
+    const { Client, DatabaseError } = require('pg');
+    return runValidationTests({ env: process.env, Client, DatabaseError, signal, expectedOid: process.argv[2],
+      coverageLog: process.argv[3] === '--replay' ? console.error : console.log });
+  }).catch(() => {
+    console.error(JSON.stringify({ phase: 'configuration' }));
+    if (process.argv[3] === '--replay') {
+      console.error(JSON.stringify(fixtureCoverage({ discoveredFiles: 0, discoveredCases: 0, executedCases: 0,
+        passedCases: 0, failedCases: 0, unexecutedCases: 0 })));
+    }
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { runValidationTests };

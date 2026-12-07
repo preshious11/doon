@@ -3,9 +3,14 @@ import * as Linking from 'expo-linking';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 
-import { clearNotificationReadState } from '@/data/notification-read-store';
-import { unregisterPushToken } from '@/lib/notifications';
-import { supabase } from '@/lib/supabase';
+import { authTransition, currentAccount, isCurrent, switchAccount, type AccountScope } from './account-scope';
+import { resetWatchOrder } from '@/data/sort-store';
+import { store } from '@/data/store';
+import { stopLive } from '@/data/live';
+import { prefs } from '@/data/prefs';
+import { activateNotificationReadState } from '@/data/notification-read-store';
+import { signOutAfterPushCleanup } from '@/lib/notifications';
+import { supabase, webAuthReady } from '@/lib/supabase';
 
 function getWebBrowser(): typeof import('expo-web-browser') | null {
   try {
@@ -23,6 +28,7 @@ type SignUpResult = AuthResult & { needsCode: boolean };
 
 type AuthContextValue = {
   session: Session | null;
+  account: AccountScope;
   ready: boolean;
   oauthError: string | null;
   signIn: (email: string, password: string) => Promise<AuthResult>;
@@ -56,7 +62,7 @@ function friendly(message: string): string {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
+  const [{ session, account }, setAuth] = useState<{ session: Session | null; account: AccountScope }>({ session: null, account: currentAccount() });
   const [ready, setReady] = useState(false);
 
   const [oauthError, setOAuthError] = useState<string | null>(null);
@@ -72,10 +78,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const code = parsed.queryParams?.code;
     if (typeof code === 'string' && code.length > 0) {
       const flowId = parsed.queryParams?.sb_flow_id;
-      const { error } = await supabase.auth.exchangeCodeForSession(
+      const { error } = await authTransition(() => supabase.auth.exchangeCodeForSession(
         code,
         typeof flowId === 'string' ? { flowId } : undefined,
-      );
+      ));
       if (__DEV__) console.info('[Google auth] Code exchange:', error ? error.code : 'success');
       return { error: error ? friendly(error.message) : null };
     }
@@ -107,15 +113,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [exchangeOAuthFromUrl]);
 
   useEffect(() => {
-    supabase.auth
-      .getSession()
-      .then(({ data }) => setSession(data.session))
-      .catch(() => setSession(null))
-      .finally(() => setReady(true));
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
+    let mounted = true;
+    let receivedEvent = false;
+    function publish(next: Session | null) {
+      if (!mounted) return;
+      const previous = currentAccount();
+      const scope = switchAccount(next?.user.id ?? null);
+      if (scope !== previous) {
+        store.clear();
+        resetWatchOrder();
+        stopLive();
+        Object.assign(prefs, { platformSlugs: [], levelId: '', joinedAt: '', markets: [] });
+        activateNotificationReadState(scope);
+      }
+      setAuth({ session: next, account: scope });
+      setReady(true);
+    }
+    let unsubscribe: (() => void) | undefined;
+    function observeSession() {
+      if (!mounted) return;
+      const { data } = supabase.auth.onAuthStateChange((_event, next) => {
+        receivedEvent = true;
+        publish(next);
+      });
+      unsubscribe = () => data.subscription.unsubscribe();
+      supabase.auth.getSession().then(({ data }) => {
+        if (!receivedEvent) publish(data.session);
+      }).catch(() => { if (!receivedEvent) publish(null); });
+    }
+    if (webAuthReady) void webAuthReady.then(observeSession, observeSession);
+    else observeSession();
 
     if (Platform.OS === 'web') {
-      return () => data.subscription.unsubscribe();
+      return () => { mounted = false; unsubscribe?.(); };
     }
 
     const handleUrl = (url: string | null) => {
@@ -128,13 +158,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     Linking.getInitialURL().then(handleUrl).catch(() => undefined);
 
     return () => {
-      data.subscription.unsubscribe();
+      mounted = false;
+      unsubscribe?.();
       sub.remove();
     };
   }, [completeOAuthFromUrl]);
 
   const signIn = useCallback(async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error } = await authTransition(() => supabase.auth.signInWithPassword({ email, password }));
     return { error: error ? friendly(error.message) : null };
   }, []);
 
@@ -192,21 +223,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [completeOAuthFromUrl]);
 
   const signUp = useCallback(async (email: string, password: string, termsVersion?: string) => {
-    const { data, error } = await supabase.auth.signUp({ email, password, options: termsVersion ? { data: { terms_version: termsVersion } } : undefined });
+    const { data, error } = await authTransition(() => supabase.auth.signUp({ email, password, options: termsVersion ? { data: { terms_version: termsVersion } } : undefined }));
     if (error) return { error: friendly(error.message), needsCode: false };
     return { error: null, needsCode: !data.session };
   }, []);
 
-  const signedInUserId = session?.user.id;
   const signOut = useCallback(async () => {
-    // Stop pushes for this account on this device first (it still needs the session to do so), and forget local read state.
-    if (signedInUserId) await unregisterPushToken(signedInUserId).catch(() => undefined);
-    await clearNotificationReadState();
-    await supabase.auth.signOut();
-  }, [signedInUserId]);
+    if (!account.userId || !isCurrent(account)) throw new Error('Account changed');
+    await signOutAfterPushCleanup(account, () => authTransition(async () => {
+      const before = await supabase.auth.getSession();
+      if (before.error || before.data.session?.user.id !== account.userId || !isCurrent(account)) throw new Error('Account changed');
+      const { error } = await supabase.auth.signOut();
+      if (error) throw new Error('Sign-out failed');
+      const after = await supabase.auth.getSession();
+      if (after.error || after.data.session) throw new Error('Sign-out unconfirmed');
+    }));
+  }, [account]);
 
   const verifyCode = useCallback(async (email: string, code: string, flow: 'signup' | 'reset') => {
-    const { error } = await supabase.auth.verifyOtp({ email, token: code, type: flow === 'reset' ? 'recovery' : 'signup' });
+    const { error } = await authTransition(() => supabase.auth.verifyOtp({ email, token: code, type: flow === 'reset' ? 'recovery' : 'signup' }));
     return { error: error ? friendly(error.message) : null };
   }, []);
 
@@ -228,18 +263,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: error ? friendly(error.message) : null };
   }, []);
 
-  const deleteAccount = useCallback(async () => {
+  const deleteAccount = useCallback(() => authTransition(async () => {
+    if (!account.userId || !isCurrent(account)) return { error: 'Account changed.' };
     const { error } = await supabase.rpc('delete_my_account');
     if (error) return { error: friendly(error.message) };
     // The account and its push tokens are already gone on the server; clear this device without calling the server.
-    await clearNotificationReadState();
-    await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+    if (!isCurrent(account)) return { error: 'Account changed.' };
+    const { error: localError } = await supabase.auth.signOut({ scope: 'local' });
+    if (localError) return { error: 'Could not clear the local session.' };
     return { error: null };
-  }, []);
+  }), [account]);
 
   const value = useMemo(
     () => ({
       session,
+      account,
       ready,
       oauthError,
       signIn,
@@ -254,6 +292,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }),
     [
       session,
+      account,
       ready,
       oauthError,
       signIn,

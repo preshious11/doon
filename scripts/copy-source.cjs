@@ -14,7 +14,6 @@ module.exports = [
   { key: 'setup.pickOne', screen: 'Setup', file: 'src/app/setup/experience.tsx', old: 'Please choose one', text: "Please choose one", max: 40 },
   { key: 'setup.pickAll', screen: 'Setup', file: 'src/app/setup/markets.tsx', old: 'Please select all that apply', text: "Please select all that apply", max: 40 },
   { key: 'setup.watchlist.title', screen: 'Setup', file: 'src/app/setup/watchlist.tsx', old: 'Build your watchlist', text: "Build your watchlist", max: 40 },
-  { key: 'setup.watchlist.note', screen: 'Setup', file: 'src/app/setup/watchlist.tsx', old: 'Notifications cover watchlist signals, target and stop updates, and major market alerts.', text: "Notifications cover watchlist signals, target and stop updates, and major market alerts.", max: 90 },
   // Sign in and sign up
   { key: 'signIn.subtitle', screen: 'Sign in', file: 'src/app/sign-in.tsx', old: 'Sign in to access all signals across stocks, crypto, and forex.', text: "Sign in to access all signals across stocks, crypto, and forex.", max: 90 },
   { key: 'signUp.subtitle', screen: 'Sign up', file: 'src/app/sign-up.tsx', old: 'Real-time setups and market insights for stocks, currencies, and crypto.', text: "Real-time setups and market insights for stocks, currencies, and crypto.", max: 90 },
