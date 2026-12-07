@@ -1,3 +1,4 @@
+import { useAuth } from '@/state/auth-context';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
@@ -22,12 +23,13 @@ const kinds: Record<NotificationKind, { icon: number; tint: ColorRole; glyph: Co
 };
 
 export function NotificationRow({ item }: { item: NotificationItem }) {
+  const { account } = useAuth();
   const kind = kinds[item.kind];
   const colors = useColors();
   const styles = useStyles();
 
   const onPress = () => {
-    if (item.unread) markNotificationRead(item.id);
+    if (item.unread) markNotificationRead(account, item.id);
     if (item.route) {
       router.push({ pathname: item.route.pathname as never, params: item.route.params });
     }
