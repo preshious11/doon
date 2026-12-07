@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 
 import { useAuth } from '@/state/auth-context';
 import { SheetButton, SheetFrame } from '@/components/sheet-parts';
@@ -8,9 +8,10 @@ import { useCopy } from '@/lib/copy';
 export default function SignOutSheet() {
   const t = useCopy();
   const { signOut } = useAuth();
+  const [failed, setFailed] = useState(false);
   const busy = useRef(false);
   return (
-    <SheetFrame title="Sign out?" subtitle={t('signOut.subtitle')}>
+    <SheetFrame title="Sign out?" subtitle={failed ? 'Could not sign out. Check your connection and try again.' : t('signOut.subtitle')}>
       <SheetButton
         label="Sign out"
         tone="destructive"
@@ -21,13 +22,11 @@ export default function SignOutSheet() {
           try {
             await signOut();
           } catch {
-            busy.current = false;
+            setFailed(true);
             return;
           } finally {
             busy.current = false;
           }
-          router.dismissAll();
-          router.replace('/sign-in');
         }}
       />
       <SheetButton label="Cancel" tone="neutral" icon={require('@/assets/icons/cancel-x.svg')} onPress={() => router.back()} />

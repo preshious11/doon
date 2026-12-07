@@ -1,3 +1,4 @@
+import { isCurrent, type AccountScope } from './account-scope';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import type { ExperienceId, MarketId, PlatformId } from '@/content/setup-options';
@@ -27,8 +28,8 @@ type SetupState = {
   notifications: NotificationPrefs;
   hapticsOn: boolean;
   loaded: boolean;
+  loadFailed: boolean;
   onboardingDone: boolean;
-  owner: string | null;
 };
 
 export type ThemePreference = 'light' | 'dark' | 'system';
@@ -69,20 +70,29 @@ const initial: SetupState = {
   notifications: { signals: true, updates: true, alerts: false, news: false },
   hapticsOn: true,
   loaded: false,
+  loadFailed: false,
   onboardingDone: false,
-  owner: null,
 };
 
 export function SetupProvider({ children }: { children: ReactNode }) {
+  const { account } = useAuth();
+  const [theme, setTheme] = useState<ThemePreference>('system');
+  const [hapticsOn, setDeviceHaptics] = useState(true);
+  const setHapticsOn = useCallback((enabled: boolean) => {
+    setHapticsEnabled(enabled);
+    setDeviceHaptics(enabled);
+  }, []);
+  return <AccountSetup key={account.generation} account={account} theme={theme} setTheme={setTheme}
+    hapticsOn={hapticsOn} setHapticsOn={setHapticsOn}>{children}</AccountSetup>;
+}
+
+function AccountSetup({ children, account, theme, setTheme, hapticsOn, setHapticsOn }:
+  Pick<SetupContextValue, 'theme' | 'setTheme' | 'hapticsOn' | 'setHapticsOn'> &
+  { children: ReactNode; account: AccountScope }) {
   const { session } = useAuth();
   const { status, refreshVersion } = useData();
-  const userId = session?.user.id;
-  const [stored, setState] = useState<SetupState>(initial);
-  // Choices belong to one account. When the account changes they read as empty until that account's own load lands.
-  const state = useMemo(
-    () => (stored.owner === (userId ?? null) ? stored : { ...initial, theme: stored.theme, hapticsOn: stored.hapticsOn }),
-    [stored, userId],
-  );
+  const userId = account.userId;
+  const [state, setState] = useState<SetupState>(initial);
   const latest = useRef(state);
   useEffect(() => {
     latest.current = state;
@@ -93,14 +103,14 @@ export function SetupProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     loadUserState(userId)
       .then((saved) => {
-        if (cancelled) return;
+        if (cancelled || !isCurrent(account)) return;
         prefs.platformSlugs = saved.platforms;
         prefs.levelId = saved.experience ?? '';
         prefs.joinedAt = session?.user.created_at ?? '';
         prefs.markets = saved.markets;
         setState((s) => ({
           ...s,
-          email: session?.user.email ?? s.email,
+          email: session?.user.email ?? '',
           displayName: saved.displayName,
           experience: saved.experience,
           markets: saved.markets,
@@ -109,27 +119,23 @@ export function SetupProvider({ children }: { children: ReactNode }) {
           notifications: saved.notifications,
           onboardingDone: saved.onboardingDone,
           loaded: true,
-          owner: userId,
+          loadFailed: false,
         }));
       })
-      .catch(() => !cancelled && setState((s) => ({ ...s, loaded: true, owner: userId })));
+      .catch(() => !cancelled && isCurrent(account) && setState((s) => ({ ...s, loadFailed: true })));
     return () => {
       cancelled = true;
     };
-  }, [userId, status, refreshVersion, session?.user.email, session?.user.created_at]);
-
-  const setHapticsOn = useCallback((hapticsOn: boolean) => {
-    setHapticsEnabled(hapticsOn);
-    setState((s) => ({ ...s, hapticsOn }));
-  }, []);
+  }, [account, userId, status, refreshVersion, session?.user.email, session?.user.created_at]);
 
   const setExperience = useCallback(
     (id: ExperienceId) => {
+      if (!isCurrent(account)) return;
       prefs.levelId = id;
       setState((s) => ({ ...s, experience: id }));
       if (userId) saveExperience(userId, id).catch(() => undefined);
     },
-    [userId],
+    [account, userId],
   );
   const setMarkets = useCallback(
     (markets: MarketId[]) => {
@@ -140,11 +146,12 @@ export function SetupProvider({ children }: { children: ReactNode }) {
   );
   const setPlatforms = useCallback(
     (platforms: PlatformId[]) => {
+      if (!isCurrent(account)) return;
       prefs.platformSlugs = platforms;
       setState((s) => ({ ...s, platforms }));
       if (userId) savePlatforms(userId, platforms);
     },
-    [userId],
+    [account, userId],
   );
   const toggleMarket = useCallback((id: MarketId) => setMarkets(toggle(latest.current.markets, id)), [setMarkets]);
   const togglePlatform = useCallback((id: PlatformId) => setPlatforms(toggle(latest.current.platforms, id)), [setPlatforms]);
@@ -163,15 +170,15 @@ export function SetupProvider({ children }: { children: ReactNode }) {
 
   const setDisplayName = useCallback(
     async (name: string) => {
-      if (!userId) return false;
+      if (!userId || !isCurrent(account)) return false;
       const saved = await saveDisplayName(userId, name).catch(() => false);
+      if (!isCurrent(account)) return false;
       if (saved) setState((s) => ({ ...s, displayName: name }));
       return saved;
     },
-    [userId],
+    [account, userId],
   );
   const setEmail = useCallback((email: string) => setState((s) => ({ ...s, email })), []);
-  const setTheme = useCallback((theme: ThemePreference) => setState((s) => ({ ...s, theme })), []);
   const setNotifications = useCallback(
     (patch: Partial<NotificationPrefs>) => {
       const next = { ...latest.current.notifications, ...patch };
@@ -186,7 +193,7 @@ export function SetupProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(
     () => ({
-      ...state,
+      ...state, theme, hapticsOn,
       setExperience,
       toggleMarket,
       togglePlatform,
@@ -201,7 +208,7 @@ export function SetupProvider({ children }: { children: ReactNode }) {
       setHapticsOn,
       finishOnboarding,
     }),
-    [state, setExperience, toggleMarket, togglePlatform, toggleWatch, setEmail, setMarkets, setPlatforms, setTheme, setDisplayName, setNotification, setNotifications, setHapticsOn, finishOnboarding],
+    [state, theme, hapticsOn, setExperience, toggleMarket, togglePlatform, toggleWatch, setEmail, setMarkets, setPlatforms, setTheme, setDisplayName, setNotification, setNotifications, setHapticsOn, finishOnboarding],
   );
 
   return <SetupContext.Provider value={value}>{children}</SetupContext.Provider>;

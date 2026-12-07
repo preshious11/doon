@@ -1,3 +1,4 @@
+import { isCurrent, type AccountScope } from '@/state/account-scope';
 import { ruleLessonRows, type RuleLessonRow } from '@/lib/rule-lessons';
 import { supabase } from '@/lib/supabase';
 
@@ -159,7 +160,7 @@ function check<T>(label: string, result: { data: T[] | null; error: { message: s
   return result.data ?? [];
 }
 
-export async function loadCatalogue(): Promise<void> {
+export async function loadCatalogue(account: AccountScope): Promise<void> {
   const [assets, platforms, openSignals, closedSignals, signalEvents, marks, flags, stats, news, alerts, lessons, levels, ruleLessons] = await Promise.all([
     supabase.from('assets').select('*, latest_prices(price, change_24h_pct, is_sample, fetched_at)').eq('is_active', true).order('symbol'),
     supabase.from('platforms').select('id, name, slug, logo_url, url, app_url, markets').eq('is_active', true).order('sort_order').order('name'),
@@ -176,6 +177,7 @@ export async function loadCatalogue(): Promise<void> {
     supabase.from('experience_levels').select('id, label').order('sort_order'),
     supabase.from('rule_lessons_current').select('rule, title, body, reading_minutes'),
   ]);
+  if (!account.userId || !isCurrent(account)) return;
   cache = {
     assets: check('assets', assets) as unknown as AssetRow[],
     platforms: check('platforms', platforms) as unknown as PlatformRow[],

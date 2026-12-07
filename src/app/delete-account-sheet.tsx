@@ -27,7 +27,7 @@ export default function DeleteAccountSheet() {
               busy.current = false;
             });
           if (error) {
-            Alert.alert('Could not delete your account', `${error} Your account was not deleted. Try again in a moment.`);
+            Alert.alert('Account deletion', error);
             return;
           }
           router.dismissAll();
