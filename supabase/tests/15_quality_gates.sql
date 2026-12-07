@@ -143,7 +143,7 @@ begin
   assert why like 'daily limit of new crypto signals reached%', 'a queued candidate must use up the daily limit: ' || coalesce(why, 'passed');
   -- a second candidate on the asset that is already waiting to publish is blocked
   insert into signal_candidates (asset_id, direction, entry_price, stop_loss, tp1, tp2, tp3, timeframe, rule, candle_open_time, atr, source_ref)
-  values (a1, 'buy', 100, 97, 103, 106, 109, '4h', 'breakout', t, 2, 'q3') returning id into c_same;
+  values (a1, 'buy', 100, 97, 103, 106, 109, '4h', 'ema_cross', t, 2, 'q3') returning id into c_same;
   why := vet_candidate(c_same);
   assert why like 'this asset already has a signal about to be published%', 'same asset is blocked: ' || coalesce(why, 'passed');
   -- with room left in the day and nothing queued, the candidate passes
