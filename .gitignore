@@ -53,6 +53,7 @@ __pycache__/
 
 # markdown docs (excluded from remote)
 *.md
+!supabase/dev/database-validation.md
 
 
 # Production validation output

@@ -3,11 +3,9 @@
 -- 2. anon cannot read signals or signal_events
 -- 3. push_tokens format CHECK constraint rejects invalid tokens
 -- 4. watchlist_items cap trigger rejects > 100 items per user
--- 5. cross-user UPDATE/DELETE on watchlist_items/profiles/push_tokens affects 0 rows
+-- Cross-user DML is covered in 39_rls_isolation.sql.
 
-BEGIN;
-
--- 1. Verify signal_stats has security_invoker = true
+-- test: Verify signal_stats has security_invoker = true
 DO $$
 DECLARE
   has_invoker boolean;
@@ -26,7 +24,7 @@ BEGIN
   END IF;
 END $$;
 
--- 2. Verify anon cannot SELECT from signals or signal_events
+-- test: Verify anon cannot SELECT from signals or signal_events
 DO $$
 BEGIN
   IF has_table_privilege('anon', 'public.signals', 'SELECT')
@@ -35,31 +33,39 @@ BEGIN
   END IF;
 END $$;
 
--- 3. Verify push_tokens rejects invalid token formats
+-- test: Verify push_tokens rejects invalid token formats
 DO $$
 DECLARE
   uid uuid := gen_random_uuid();
   rejected boolean := false;
+  violation_name text;
 BEGIN
   INSERT INTO auth.users (id, email) VALUES (uid, 'sec-test-1@example.com');
+  INSERT INTO public.push_tokens (user_id, token, device_platform)
+  VALUES (uid, 'ExponentPushToken[fixture-format-control]', 'android');
   BEGIN
     INSERT INTO public.push_tokens (user_id, token, device_platform)
     VALUES (uid, 'invalid-token-format', 'android');
   EXCEPTION WHEN check_violation THEN
+    GET STACKED DIAGNOSTICS violation_name = CONSTRAINT_NAME;
+    ASSERT violation_name = 'push_tokens_token_format_chk', 'expected the token format constraint';
     rejected := true;
   END;
   IF NOT rejected THEN
     RAISE EXCEPTION 'push_tokens accepted an invalid token format';
   END IF;
+  ASSERT (SELECT array_agg(token) FROM public.push_tokens WHERE user_id = uid)
+    = ARRAY['ExponentPushToken[fixture-format-control]'], 'only the valid token remains';
 END $$;
 
--- 4. Verify watchlist_items cap rejects > 100 items per user
+-- test: Verify watchlist_items cap rejects > 100 items per user
 DO $$
 DECLARE
   uid uuid := gen_random_uuid();
   rejected boolean := false;
   i int;
   aid uuid;
+  failure_context text;
 BEGIN
   INSERT INTO auth.users (id, email) VALUES (uid, 'sec-test-2@example.com');
   -- Insert 100 dummy assets if needed or reuse existing + dummy
@@ -72,6 +78,10 @@ BEGIN
       INSERT INTO public.watchlist_items (user_id, asset_id) VALUES (uid, aid);
     EXCEPTION WHEN raise_exception THEN
       IF i = 101 THEN
+        GET STACKED DIAGNOSTICS failure_context = PG_EXCEPTION_CONTEXT;
+        ASSERT SQLERRM = 'Watchlist limit reached (max 100 items)'
+          AND split_part(failure_context, chr(10), 1) ~ '^PL/pgSQL function (public[.])?enforce_watchlist_cap[(][)] line [0-9]+ at RAISE$',
+          'expected the watchlist cap trigger';
         rejected := true;
       ELSE
         RAISE;
@@ -79,11 +89,8 @@ BEGIN
     END;
   END LOOP;
 
+  ASSERT (SELECT count(*) FROM public.watchlist_items WHERE user_id = uid) = 100, 'the first 100 items remain';
   IF NOT rejected THEN
     RAISE EXCEPTION 'watchlist_items allowed more than 100 items for a single user';
   END IF;
 END $$;
-
-SELECT 'ok    12_defense_in_depth.sql: security_invoker, anon restrictions, push token format, and watchlist cap verified';
-
-ROLLBACK;

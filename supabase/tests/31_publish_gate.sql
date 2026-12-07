@@ -1,6 +1,6 @@
 
 -- test: a good accepted candidate passes the gate and is published once
-create or replace function gate_fixture(p_dir text default 'buy', p_entry numeric default 100, p_stop numeric default 97,
+create or replace function doon_fixture_helpers.gate_fixture(p_dir text default 'buy', p_entry numeric default 100, p_stop numeric default 97,
   p_tp1 numeric default 103, p_tp2 numeric default 106, p_tp3 numeric default 109, p_atr numeric default 2, p_rule text default 'ema_cross')
 returns uuid language plpgsql as $$
 declare a uuid; c uuid; t timestamptz := date_trunc('hour', now()) - interval '1 hour';
@@ -19,7 +19,7 @@ begin
   return c;
 end $$;
 do $$
-declare c uuid := gate_fixture(); n int;
+declare c uuid := doon_fixture_helpers.gate_fixture(); n int;
 begin
   assert publish_gate(c) is null, 'a good candidate passes: ' || coalesce(publish_gate(c), '');
   assert publish_approved() = 1, 'it is published';
@@ -28,7 +28,7 @@ begin
 end $$;
 
 -- test: an accepted row that fails a check is NOT published (bad reward to risk, tiny stop, wrong order, missing level, never vetted)
-create or replace function gate_fixture(p_dir text default 'buy', p_entry numeric default 100, p_stop numeric default 97,
+create or replace function doon_fixture_helpers.gate_fixture(p_dir text default 'buy', p_entry numeric default 100, p_stop numeric default 97,
   p_tp1 numeric default 103, p_tp2 numeric default 106, p_tp3 numeric default 109, p_atr numeric default 2, p_rule text default 'ema_cross')
 returns uuid language plpgsql as $$
 declare a uuid; c uuid; t timestamptz := date_trunc('hour', now()) - interval '1 hour';
@@ -51,22 +51,22 @@ declare c uuid; before_n int; why text;
 begin
   select count(*) into before_n from signals;
   -- reward to risk 0.5 with a 0.1 ATR stop
-  c := gate_fixture('buy', 100, 99.9, 100.05, 100.1, 100.15, 2);
+  c := doon_fixture_helpers.gate_fixture('buy', 100, 99.9, 100.05, 100.1, 100.15, 2);
   assert publish_gate(c) is not null, 'bad levels are refused';
   assert publish_approved() = 0, 'nothing published';
   assert (select status from signal_candidates where id = c) = 'rejected' and (select rejection_reason from signal_candidates where id = c) like 'not published:%', 'the row is rejected with a reason';
   -- targets on the wrong side
-  c := gate_fixture('buy', 100, 97, 97, 94, 91);
+  c := doon_fixture_helpers.gate_fixture('buy', 100, 97, 97, 94, 91);
   assert publish_gate(c) like 'stop and targets are not in the right order%', 'wrong order: ' || coalesce(publish_gate(c), 'pass');
   -- sell with a stop below the entry
-  c := gate_fixture('sell', 100, 97, 103, 106, 109);
+  c := doon_fixture_helpers.gate_fixture('sell', 100, 97, 103, 106, 109);
   assert publish_gate(c) like 'stop and targets are not in the right order%', 'sell with the stop below entry';
   -- a missing target
-  c := gate_fixture();
+  c := doon_fixture_helpers.gate_fixture();
   update signal_candidates set tp3 = null where id = c;
   assert publish_gate(c) like 'levels are missing%', 'null target';
   -- never vetted
-  c := gate_fixture();
+  c := doon_fixture_helpers.gate_fixture();
   update signal_candidates set vetted_at = null where id = c;
   assert publish_gate(c) = 'candidate was not vetted', 'not vetted';
   update signal_candidates set vetted_at = now(), reviewed_by = null where id = c;
@@ -75,7 +75,7 @@ begin
 end $$;
 
 -- test: levels that collapse at the asset's decimals, or miss the 1.5 ATR / 1R-2R-3R design, are refused
-create or replace function gate_fixture(p_dir text default 'buy', p_entry numeric default 100, p_stop numeric default 97,
+create or replace function doon_fixture_helpers.gate_fixture(p_dir text default 'buy', p_entry numeric default 100, p_stop numeric default 97,
   p_tp1 numeric default 103, p_tp2 numeric default 106, p_tp3 numeric default 109, p_atr numeric default 2, p_rule text default 'ema_cross')
 returns uuid language plpgsql as $$
 declare a uuid; c uuid; t timestamptz := date_trunc('hour', now()) - interval '1 hour';
@@ -96,17 +96,17 @@ end $$;
 do $$
 declare c uuid;
 begin
-  c := gate_fixture('buy', 100, 99.97, 100.03, 100.06, 100.09, 0.02);
+  c := doon_fixture_helpers.gate_fixture('buy', 100, 99.97, 100.03, 100.06, 100.09, 0.02);
   update assets set price_decimals = 1 where symbol = 'DOGE/USDT';
   assert publish_gate(c) like 'levels would show as equal%', 'collision: ' || coalesce(publish_gate(c), 'pass');
-  c := gate_fixture('buy', 100, 97, 103, 105, 108, 2);
+  c := doon_fixture_helpers.gate_fixture('buy', 100, 97, 103, 105, 108, 2);
   assert publish_gate(c) like 'levels do not follow the design%', 'RR 1.5/2.5 instead of 2/3: ' || coalesce(publish_gate(c), 'pass');
-  c := gate_fixture('buy', 100, 96, 104, 108, 112, 2);
+  c := doon_fixture_helpers.gate_fixture('buy', 100, 96, 104, 108, 112, 2);
   assert publish_gate(c) like 'levels do not follow the design%', '2 ATR stop instead of 1.5: ' || coalesce(publish_gate(c), 'pass');
 end $$;
 
 -- test: a candidate published too long after its candle closed is refused, with a limit per timeframe
-create or replace function gate_fixture(p_dir text default 'buy', p_entry numeric default 100, p_stop numeric default 97,
+create or replace function doon_fixture_helpers.gate_fixture(p_dir text default 'buy', p_entry numeric default 100, p_stop numeric default 97,
   p_tp1 numeric default 103, p_tp2 numeric default 106, p_tp3 numeric default 109, p_atr numeric default 2, p_rule text default 'ema_cross')
 returns uuid language plpgsql as $$
 declare a uuid; c uuid; t timestamptz := date_trunc('hour', now()) - interval '1 hour';
@@ -127,7 +127,7 @@ end $$;
 do $$
 declare c uuid; a uuid;
 begin
-  c := gate_fixture();
+  c := doon_fixture_helpers.gate_fixture();
   select id into a from assets where symbol = 'DOGE/USDT';
   update vetting_settings set value = '0.25' where key = 'max_publish_delay_fraction';
   update signal_candidates set candle_open_time = now() - interval '3 hours' where id = c;
@@ -137,7 +137,7 @@ begin
 end $$;
 
 -- test: price already at the stop or at target 1 since the candle closed is refused
-create or replace function gate_fixture(p_dir text default 'buy', p_entry numeric default 100, p_stop numeric default 97,
+create or replace function doon_fixture_helpers.gate_fixture(p_dir text default 'buy', p_entry numeric default 100, p_stop numeric default 97,
   p_tp1 numeric default 103, p_tp2 numeric default 106, p_tp3 numeric default 109, p_atr numeric default 2, p_rule text default 'ema_cross')
 returns uuid language plpgsql as $$
 declare a uuid; c uuid; t timestamptz := date_trunc('hour', now()) - interval '1 hour';
@@ -158,7 +158,7 @@ end $$;
 do $$
 declare c uuid; a uuid; t0 timestamptz := date_trunc('hour', now()) - interval '2 hours';
 begin
-  c := gate_fixture();
+  c := doon_fixture_helpers.gate_fixture();
   select id into a from assets where symbol = 'DOGE/USDT';
   update vetting_settings set value = '5' where key = 'max_publish_delay_fraction';
   delete from candles where asset_id = a and timeframe = '1h';
@@ -179,7 +179,7 @@ begin
 end $$;
 
 -- test: a candle jump is only published once the next candle confirms it; other markets need a recent price
-create or replace function gate_fixture(p_dir text default 'buy', p_entry numeric default 100, p_stop numeric default 97,
+create or replace function doon_fixture_helpers.gate_fixture(p_dir text default 'buy', p_entry numeric default 100, p_stop numeric default 97,
   p_tp1 numeric default 103, p_tp2 numeric default 106, p_tp3 numeric default 109, p_atr numeric default 2, p_rule text default 'ema_cross')
 returns uuid language plpgsql as $$
 declare a uuid; c uuid; t timestamptz := date_trunc('hour', now()) - interval '1 hour';
@@ -200,7 +200,7 @@ end $$;
 do $$
 declare c uuid; a uuid; t0 timestamptz := date_trunc('hour', now()) - interval '2 hours'; ts text := 'YYYY-MM-DD"T"HH24:MI:SS"Z"';
 begin
-  c := gate_fixture();
+  c := doon_fixture_helpers.gate_fixture();
   select id into a from assets where symbol = 'DOGE/USDT';
   update vetting_settings set value = '5' where key = 'max_publish_delay_fraction';
   delete from candles where asset_id = a and timeframe = '1h';
@@ -222,7 +222,7 @@ begin
 end $$;
 
 -- test: kill switches stop new publishing per rule and per timeframe, and nothing else
-create or replace function gate_fixture(p_dir text default 'buy', p_entry numeric default 100, p_stop numeric default 97,
+create or replace function doon_fixture_helpers.gate_fixture(p_dir text default 'buy', p_entry numeric default 100, p_stop numeric default 97,
   p_tp1 numeric default 103, p_tp2 numeric default 106, p_tp3 numeric default 109, p_atr numeric default 2, p_rule text default 'ema_cross')
 returns uuid language plpgsql as $$
 declare a uuid; c uuid; t timestamptz := date_trunc('hour', now()) - interval '1 hour';
@@ -244,7 +244,7 @@ do $$
 declare c uuid; d uuid;
 begin
   update vetting_settings set value = 'true' where key like 'rule_enabled:%';
-  c := gate_fixture('buy', 100, 97, 103, 106, 109, 2, 'breakout');
+  c := doon_fixture_helpers.gate_fixture('buy', 100, 97, 103, 106, 109, 2, 'breakout');
   assert publish_gate(c) is null, 'on by default';
   update vetting_settings set value = 'false' where key = 'rule_enabled:breakout';
   assert publish_gate(c) like 'publishing is switched off for the breakout rule', 'breakout off';
@@ -255,4 +255,19 @@ begin
   update vetting_settings set value = 'true' where key = 'timeframe_enabled:1h';
   update vetting_settings set value = 'true' where key = 'rule_enabled:breakout';
   assert publish_gate(c) is null, 'back on';
+end $$;
+
+-- test: a qualified fixture helper is callable without shadowing an unqualified application function
+create function doon_fixture_helpers.results_metrics(jsonb) returns jsonb
+language sql as $$ select '{"fixture_shadow":true}'::jsonb $$;
+
+do $$
+declare input jsonb := '[]';
+begin
+  assert doon_fixture_helpers.results_metrics(input) = '{"fixture_shadow":true}'::jsonb,
+    'the qualified helper is callable';
+  assert public.results_metrics(input) is distinct from doon_fixture_helpers.results_metrics(input),
+    'the helper and application results are distinguishable';
+  assert results_metrics(input) is not distinct from public.results_metrics(input),
+    'unqualified calls resolve to the application function';
 end $$;
