@@ -31,12 +31,12 @@ export default function HomeScreen() {
   'use no memo'; // prices move every second; the compiler must not cache what this screen reads
   const t = useCopy();
   useLive();
-  const { session } = useAuth();
+  const { session, account } = useAuth();
   const userId = session?.user.id;
   useEffect(() => {
     // Doon's own notification sheet, shown once per install.
-    if (userId) void maybeShowPermissionSheet(userId).catch(() => undefined);
-  }, [userId]);
+    if (userId) void maybeShowPermissionSheet(account).catch(() => undefined);
+  }, [userId, account]);
   const tileWidth = useMarketTileWidth();
   const { padding } = useLayout();
   const bleed = { marginHorizontal: -padding };

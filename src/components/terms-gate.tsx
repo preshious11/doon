@@ -16,7 +16,7 @@ type Check = { status: 'checking' } | { status: 'done'; mode: TermsGateMode };
 //            removes that half-made account.
 //   returning someone who already had an account and never accepted this version. Declining signs out and keeps the account.
 // Normal sign-ins of people who accepted never see this. Changing app_flags.terms_version asks everyone again.
-export function TermsGate({ children }: { children: ReactNode }) {
+export function TermsGate({ children, authRoute }: { children: ReactNode; authRoute: boolean }) {
   const { session } = useAuth();
   const userId = session?.user.id;
   const createdAt = session?.user.created_at;
@@ -43,7 +43,7 @@ export function TermsGate({ children }: { children: ReactNode }) {
     };
   }, [userId, current, createdAt]);
 
-  if (!userId) return <>{children}</>;
+  if (!userId || authRoute) return <>{children}</>;
   if (check.status === 'checking') return null;
   if (check.mode !== 'none') return <GateScreen mode={check.mode} onAccepted={() => setCheck({ status: 'done', mode: 'none' })} />;
   return <>{children}</>;
@@ -89,7 +89,7 @@ function GateScreen({ mode, onAccepted }: { mode: Exclude<TermsGateMode, 'none'>
         await signOut();
       }
     } catch {
-      // Stay on the screen; the person can try again.
+      setError('Could not finish signing out. Please try again.');
     } finally {
       setBusy(false);
     }

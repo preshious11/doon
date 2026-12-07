@@ -1,8 +1,9 @@
+import { isCurrent } from './account-scope';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import * as Notifications from 'expo-notifications';
 import { AppState, Platform } from 'react-native';
 
-import { applyStored, startLive, stopLive, touch } from '@/data/live';
+import { applyStored, startLive, touch } from '@/data/live';
 import {
   ensureNotificationChannels,
   getPermissionDetails,
@@ -22,74 +23,71 @@ const DataContext = createContext<DataContextValue | null>(null);
 const shownReady = (status: DataStatus, signedIn: boolean) => signedIn && status === 'ready';
 
 export function DataProvider({ children }: { children: ReactNode }) {
-  const { session } = useAuth();
-  const signedIn = Boolean(session);
-  const [loadState, setLoadState] = useState<{ status: DataStatus; owner: string | null }>({ status: 'idle', owner: null });
-  const owner = session?.user.id ?? null;
+  const { account } = useAuth();
+  const signedIn = Boolean(account.userId);
+  const [loadState, setLoadState] = useState<{ status: DataStatus; owner: typeof account | null }>({ status: 'idle', owner: null });
   // A result belongs to the account that loaded it; after the account changes it reads as not loaded until the new load lands.
-  const status: DataStatus = loadState.owner === owner ? loadState.status : 'idle';
-  const setStatus = useCallback((next: DataStatus) => setLoadState({ status: next, owner }), [owner]);
+  const status: DataStatus = loadState.owner === account ? loadState.status : 'idle';
+  const setStatus = useCallback((next: DataStatus) => setLoadState({ status: next, owner: account }), [account]);
   const [attempt, setAttempt] = useState(0);
   const [refreshVersion, setRefreshVersion] = useState(0);
 
   useEffect(() => {
-    if (!signedIn) {
-      stopLive();
-      store.clear();
-      return;
-    }
+    if (!signedIn) return;
     let cancelled = false;
-    loadCatalogue()
+    loadCatalogue(account)
       .then(() => {
-        if (cancelled) return;
+        if (cancelled || !isCurrent(account)) return;
         startLive(store.get().assets);
         setStatus('ready');
       })
-      .catch(() => !cancelled && setStatus('error'));
+      .catch(() => !cancelled && isCurrent(account) && setStatus('error'));
     return () => {
       cancelled = true;
     };
-  }, [signedIn, attempt, setStatus]);
+  }, [account, signedIn, attempt, setStatus]);
 
   // Signals, news and alerts are pushed to the app as they change, so the lists never go stale.
   const ready = shownReady(status, signedIn);
   useEffect(() => {
-    if (!ready || !session?.user.id) return;
-    const userId = session.user.id;
+    if (!ready || !account.userId) return;
     // Register this device whenever notifications are allowed (also after the person switches them on in their phone's
     // settings). Asking for permission is not done here: Home shows Doon's own sheet once.
     const check = () => {
       void ensureNotificationChannels()
         .then(getPermissionDetails)
-        .then((os) => (os.status === 'granted' ? registerPushToken(userId) : undefined))
+        .then((os) => (os.status === 'granted' ? registerPushToken(account) : undefined))
         .catch(() => undefined);
     };
     check();
     const appState = AppState.addEventListener('change', (next) => {
       if (next === 'active') check();
     });
-    const stopTaps = listenNotificationTaps();
+    const stopTaps = listenNotificationTaps(account);
     return () => {
       appState.remove();
       stopTaps();
     };
-  }, [ready, session?.user.id]);
+  }, [ready, account]);
 
   useEffect(() => {
     if (!ready) return;
+    let disposed = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const refresh = () => {
+      if (disposed || !isCurrent(account)) return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
-        loadCatalogue().then(() => { startLive(store.get().assets); }).catch(() => undefined);
+        loadCatalogue(account).then(() => { if (!disposed && isCurrent(account)) startLive(store.get().assets); }).catch(() => undefined);
       }, 500);
     };
-    const channel = supabase.channel('catalogue');
+    const channel = supabase.channel('catalogue-' + account.generation);
     ['signals', 'signal_events', 'news_articles', 'market_alerts', 'lessons'].forEach((table) =>
       channel.on('postgres_changes', { event: '*', schema: 'public', table }, refresh),
     );
     // Cached prices stored by backend jobs arrive via Supabase Realtime for all asset classes.
     channel.on('postgres_changes', { event: '*', schema: 'public', table: 'latest_prices' }, (payload) => {
+      if (disposed || !isCurrent(account)) return;
       const row = payload.new as { asset_id?: string; price?: number; change_24h_pct?: number | null; fetched_at?: string; is_sample?: boolean };
       if (!row?.asset_id || row.price === undefined) return;
       const asset = store.get().assets.find((entry) => entry.id === row.asset_id);
@@ -114,13 +112,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
     // A push that arrives while the app is open also refreshes the list, so it shows up with the banner.
     const pushArrived = Platform.OS === 'web' ? null : Notifications.addNotificationReceivedListener(() => { refresh(); });
     return () => {
+      disposed = true;
       pushArrived?.remove();
       if (timer) clearTimeout(timer);
       clearInterval(reconciliation);
       foreground.remove();
       supabase.removeChannel(channel);
     };
-  }, [ready]);
+  }, [ready, account]);
 
   const reload = useCallback(() => {
     setStatus('idle');
@@ -128,12 +127,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, [setStatus]);
 
   const refresh = useCallback(async () => {
-    if (!signedIn) return;
-    await loadCatalogue();
+    if (!signedIn || !isCurrent(account)) return;
+    await loadCatalogue(account);
+    if (!isCurrent(account)) return;
     startLive(store.get().assets);
     touch();
     setRefreshVersion((current) => current + 1);
-  }, [signedIn]);
+  }, [signedIn, account]);
 
   // Signed out means nothing to load; signed in and not yet loaded reads as loading.
   const shown: DataStatus = !signedIn ? 'idle' : status === 'idle' ? 'loading' : status;

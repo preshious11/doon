@@ -1,3 +1,4 @@
+import { currentAccount, isCurrent } from '@/state/account-scope';
 import type { ExperienceId, MarketId } from '@/content/setup-options';
 import { supabase } from '@/lib/supabase';
 
@@ -30,22 +31,25 @@ export type UserState = {
 // Saves run one after another, so quick taps can't interleave their delete and insert steps.
 let queue: Promise<unknown> = Promise.resolve();
 function enqueue(job: () => Promise<unknown>): Promise<void> {
-  queue = queue.then(job).catch(() => undefined);
+  const account = currentAccount();
+  queue = queue.then(() => isCurrent(account) ? job() : undefined).catch(() => undefined);
   return queue as Promise<void>;
 }
 
 type WriteResult = PromiseLike<{ error: { message: string } | null }>;
 
 // Every save checks its result and tries once more after a short pause, so a brief network drop does not silently lose a choice.
-async function write(label: string, run: () => WriteResult): Promise<boolean> {
+async function write(userId: string, label: string, run: () => WriteResult): Promise<boolean> {
+  const account = currentAccount();
   for (let attempt = 0; attempt < 2; attempt += 1) {
+    if (account.userId !== userId || !isCurrent(account)) return false;
     let error: { message: string } | null;
     try {
       ({ error } = await run());
     } catch (thrown) {
       error = { message: thrown instanceof Error ? thrown.message : 'request failed' };
     }
-    if (!error) return true;
+    if (!error) return isCurrent(account);
     if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 800));
     else if (__DEV__) console.warn(`[user-sync] ${label} failed: ${error.message}`);
   }
@@ -91,11 +95,11 @@ export async function loadUserState(userId: string): Promise<UserState> {
 
 // Saved through the same profile update as the other choices. Returns whether it was saved, so the sheet can say so.
 export async function saveDisplayName(userId: string, name: string): Promise<boolean> {
-  return write('display name', () => supabase.from('profiles').update({ display_name: name === '' ? null : name }).eq('id', userId));
+  return write(userId, 'display name', () => supabase.from('profiles').update({ display_name: name === '' ? null : name }).eq('id', userId));
 }
 
 export async function saveExperience(userId: string, id: ExperienceId) {
-  await write('experience', () => supabase.from('profiles').update({ experience_level: id }).eq('id', userId));
+  await write(userId, 'experience', () => supabase.from('profiles').update({ experience_level: id }).eq('id', userId));
 }
 
 export function saveMarkets(userId: string, markets: MarketId[]) {
@@ -105,14 +109,14 @@ export function saveMarkets(userId: string, markets: MarketId[]) {
 async function writeMarkets(userId: string, markets: MarketId[]) {
   const classes = markets.map((market) => classOfMarket[market]);
   if (classes.length === 0) {
-    await write('markets', () => supabase.from('user_markets').delete().eq('user_id', userId));
+    await write(userId, 'markets', () => supabase.from('user_markets').delete().eq('user_id', userId));
     return;
   }
-  const added = await write('markets', () =>
+  const added = await write(userId, 'markets', () =>
     supabase.from('user_markets').upsert(classes.map((asset_class, position) => ({ user_id: userId, asset_class, position })), { onConflict: 'user_id,asset_class' }),
   );
   if (!added) return;
-  await write('markets cleanup', () => supabase.from('user_markets').delete().eq('user_id', userId).not('asset_class', 'in', `(${classes.join(',')})`));
+  await write(userId, 'markets cleanup', () => supabase.from('user_markets').delete().eq('user_id', userId).not('asset_class', 'in', `(${classes.join(',')})`));
 }
 
 export function savePlatforms(userId: string, slugs: string[]) {
@@ -122,14 +126,14 @@ export function savePlatforms(userId: string, slugs: string[]) {
 async function writePlatforms(userId: string, slugs: string[]) {
   const ids = slugs.map(platformIdOf).filter((id): id is string => Boolean(id));
   if (ids.length === 0) {
-    await write('platforms', () => supabase.from('user_platforms').delete().eq('user_id', userId));
+    await write(userId, 'platforms', () => supabase.from('user_platforms').delete().eq('user_id', userId));
     return;
   }
-  const added = await write('platforms', () =>
+  const added = await write(userId, 'platforms', () =>
     supabase.from('user_platforms').upsert(ids.map((platform_id) => ({ user_id: userId, platform_id })), { onConflict: 'user_id,platform_id' }),
   );
   if (!added) return;
-  await write('platforms cleanup', () => supabase.from('user_platforms').delete().eq('user_id', userId).not('platform_id', 'in', `(${ids.join(',')})`));
+  await write(userId, 'platforms cleanup', () => supabase.from('user_platforms').delete().eq('user_id', userId).not('platform_id', 'in', `(${ids.join(',')})`));
 }
 
 export function setWatching(userId: string, symbol: string, watching: boolean) {
@@ -140,14 +144,14 @@ async function writeWatching(userId: string, symbol: string, watching: boolean) 
   const assetId = assetIdOf(symbol);
   if (!assetId) return;
   if (watching) {
-    await write('watchlist add', () => supabase.from('watchlist_items').upsert({ user_id: userId, asset_id: assetId }, { onConflict: 'user_id,asset_id' }));
+    await write(userId, 'watchlist add', () => supabase.from('watchlist_items').upsert({ user_id: userId, asset_id: assetId }, { onConflict: 'user_id,asset_id' }));
   } else {
-    await write('watchlist remove', () => supabase.from('watchlist_items').delete().eq('user_id', userId).eq('asset_id', assetId));
+    await write(userId, 'watchlist remove', () => supabase.from('watchlist_items').delete().eq('user_id', userId).eq('asset_id', assetId));
   }
 }
 
 export async function saveNotifications(userId: string, prefs: NotificationPrefsRow) {
-  await write('notification settings', () =>
+  await write(userId, 'notification settings', () =>
     supabase
       .from('notification_settings')
       .upsert({ user_id: userId, new_signals: prefs.signals, signal_updates: prefs.updates, market_alerts: prefs.alerts, news: prefs.news }),
@@ -155,7 +159,7 @@ export async function saveNotifications(userId: string, prefs: NotificationPrefs
 }
 
 export async function completeOnboarding(userId: string) {
-  await write('onboarding', () =>
+  await write(userId, 'onboarding', () =>
     supabase.from('profiles').update({ onboarding_completed_at: new Date().toISOString(), onboarding_step: 4 }).eq('id', userId),
   );
 }
