@@ -18,7 +18,7 @@ begin
   assert publish_gate(c) is null, 'resumes when the switch is turned off';
 end $$;
 
--- test: circuit breaker trigger 1: a market's newest candle is too old while the market is open
+-- test: a stale candle in one open market raises a warning for that market and does not trip the breaker
 do $$
 declare a uuid; r text;
 begin
@@ -27,10 +27,9 @@ begin
   select id into a from assets where symbol = 'DOGE/USDT';
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char((date_trunc('hour', now()) - interval '6 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
   r := circuit_check();
-  assert r like 'the newest crypto candle%', 'tripped by a stale candle: ' || coalesce(r, 'null');
-  assert (select value from app_flags where key = 'circuit_breaker_tripped') = 'true', 'the flag is set';
-  assert exists (select 1 from operator_alerts where kind = 'circuit_breaker'), 'an alert is raised';
-  assert circuit_check() is null, 'it does not trip again while tripped';
+  assert r is null, 'a stale candle does not trip the breaker: ' || coalesce(r, 'null');
+  assert (select value from app_flags where key = 'circuit_breaker_tripped') = 'false', 'the flag stays off';
+  assert exists (select 1 from operator_alerts where kind = 'stale_candles_crypto'), 'a warning is raised for that market';
 end $$;
 
 -- test: circuit breaker trigger 2: the pipeline fails several times in a row
