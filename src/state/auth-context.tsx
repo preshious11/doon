@@ -1,3 +1,4 @@
+import { leavePushAccount } from '@/lib/push-binding';
 import type { Session } from '@supabase/supabase-js';
 import * as Linking from 'expo-linking';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -120,6 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const previous = currentAccount();
       const scope = switchAccount(next?.user.id ?? null);
       if (scope !== previous) {
+        leavePushAccount(previous);
         store.clear();
         resetWatchOrder();
         stopLive();

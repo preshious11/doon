@@ -4,6 +4,8 @@ declare u uuid := gen_random_uuid(); u2 uuid := gen_random_uuid(); l1 uuid; l2 u
 begin
   insert into auth.users (id, email) values (u, 'push-a@example.test'), (u2, 'push-b@example.test') on conflict do nothing;
   insert into push_tokens (user_id, token, device_platform) values (u, 'ExponentPushToken[good]', 'android'), (u2, 'ExponentPushToken[dead]', 'android');
+  insert into push_installations(id,verifier) select id,sha256(uuid_send(id)) from push_tokens where user_id in (u,u2);
+  update push_tokens set installation=id,expires_at=now()+interval '1 hour' where user_id in (u,u2);
   insert into notification_log (user_id, kind, status, title, body, data) values (u, 'new_signal', 'pending', 'BTC · Buy', 'New setup', '{}'::jsonb) returning id into l1;
   insert into notification_log (user_id, kind, status, title, body, data) values (u2, 'new_signal', 'pending', 'ETH · Sell', 'New setup', '{}'::jsonb) returning id into l2;
   assert dispatch_pending_pushes() >= 2, 'two pushes are queued';
@@ -13,7 +15,7 @@ begin
   -- the push service answers: the first is accepted, the second is refused because the phone is gone
   insert into net._http_response (id, status_code, content, timed_out) values (rid, 200,
     '{"data":[{"status":"ok","id":"TICKET-1"},{"status":"error","message":"gone","details":{"error":"DeviceNotRegistered"}}]}', false);
-  update push_tokens set last_seen_at=now()-interval '1 minute' where user_id=u2; -- client clock can lag on refresh
+  update push_tokens set id=gen_random_uuid() where user_id=u2; -- simulate a new server-issued generation
   -- the batch order is the order of messages: find which delivery is which
   update push_deliveries set batch_index = 0 where log_id = l1; update push_deliveries set batch_index = 1 where log_id = l2;
   perform reconcile_push_deliveries();
@@ -41,6 +43,8 @@ declare u uuid := gen_random_uuid(); l uuid; rid bigint;
 begin
   insert into auth.users (id, email) values (u, 'push-c@example.test') on conflict do nothing;
   insert into push_tokens (user_id, token, device_platform) values (u, 'ExponentPushToken[slow]', 'android');
+  insert into push_installations(id,verifier) select id,sha256(uuid_send(id)) from push_tokens where user_id = u;
+  update push_tokens set installation=id,expires_at=now()+interval '1 hour' where user_id = u;
   insert into notification_log (user_id, kind, status, title, body, data) values (u, 'new_signal', 'pending', 'SOL · Buy', 'New setup', '{}'::jsonb) returning id into l;
   perform dispatch_pending_pushes();
   for i in 1..3 loop
@@ -67,6 +71,8 @@ begin
   perform dispatch_pending_pushes();
   assert (select status from notification_log where id = l) = 'skipped', 'still skipped with no phone';
   insert into push_tokens (user_id, token, device_platform) values (u, 'ExponentPushToken[late]', 'android');
+  insert into push_installations(id,verifier) select id,sha256(uuid_send(id)) from push_tokens where user_id = u;
+  update push_tokens set installation=id,expires_at=now()+interval '1 hour' where user_id = u;
   perform dispatch_pending_pushes();
   assert (select status from notification_log where id = l) = 'sent', 'sent once a phone is registered';
   assert (select count(*) from push_deliveries where log_id = l) = 1, 'and tracked';
