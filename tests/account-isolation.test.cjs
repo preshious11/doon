@@ -184,6 +184,7 @@ test('auth events win over stale bootstrap; failed logout keeps the session and 
     './account-scope': scope, '@/data/prefs': { prefs: {} }, '@/data/live': { stopLive: () => {} },
     '@/data/store': { store: { clear: () => reset.push('clear') } }, '@/data/sort-store': { resetWatchOrder: () => {} },
     '@/data/notification-read-store': { activateNotificationReadState: () => {} },
+    '@/lib/push-binding': { leavePushAccount() {} },
     '@/lib/notifications': { signOutAfterPushCleanup: (_scope, signOut) => signOut() },
     '@/lib/supabase': { supabase: { auth: {
       onAuthStateChange: cb => { listener = cb; return { data: { subscription: {} } }; },
@@ -219,10 +220,10 @@ test('token retrieval started for A cannot register on B; logout waits for a sub
     '@/lib/notification-permission': {}, 'expo-notifications': {
       setNotificationHandler() {}, getPermissionsAsync: async () => ({ status: 'granted' }),
       getExpoPushTokenAsync: () => lookup,
-    }, '@/lib/supabase': { supabase: { from: () => ({
-      upsert: row => ({ abortSignal: () => { events.push(row.user_id); return submitted.promise; } }),
-      delete: () => ({ eq: () => ({ eq: () => ({ abortSignal: async () => { events.push('delete'); return {}; } }) }) }),
-    }) } },
+    }, '@/lib/push-binding': {
+      enrollPushEndpoint: async account => { events.push(account.userId); await submitted.promise; return true; },
+      relinquishPushBinding: async () => { events.push('delete'); },
+    },
   });
   const a = scope.switchAccount('A');
   const stale = notifications.registerPushToken(a);
@@ -242,43 +243,38 @@ test('token retrieval started for A cannot register on B; logout waits for a sub
   assert.deepEqual(events, ['B', 'delete', 'logout']);
 });
 
-function logoutHarness(lookup, remove, register = assert.fail) {
+function logoutHarness(lookup, remove, register = assert.fail, permission = 'granted') {
   const scope = boundary(), account = scope.switchAccount('A');
   const api = load('src/lib/notifications.ts', {
     '@/state/account-scope': scope, 'expo-constants': {}, 'expo-router': {},
     'react-native': { Platform: { OS: 'ios' } }, '@react-native-async-storage/async-storage': {},
     '@/lib/notification-permission': {}, 'expo-notifications': {
-      setNotificationHandler() {}, getPermissionsAsync: async () => ({ status: 'granted' }),
+      setNotificationHandler() {}, getPermissionsAsync: async () => ({ status: permission }),
       getExpoPushTokenAsync: lookup,
-    }, '@/lib/supabase': { supabase: { from: () => ({
-      upsert: () => ({ abortSignal: register }),
-      delete: () => ({ eq: (column, user) => {
-        assert.deepEqual([column, user], ['user_id', 'A']);
-        return { eq: (column, token) => {
-          assert.deepEqual([column, token], ['token', 'device']);
-          return { abortSignal: remove };
-        } };
-      } }),
-    }) } },
+    }, '@/lib/push-binding': {
+      enrollPushEndpoint: register,
+      relinquishPushBinding: (_account, signal) => remove(signal),
+    },
   });
   return { scope, account, register: () => api.registerPushToken(account),
     logout: (finish, ms) => api.signOutAfterPushCleanup(account, finish, ms) };
 }
 
-test('Expo lookup failure still initiates auth sign-out', async () => {
+test('logout releases its acknowledged binding without looking up an Expo token', async () => {
   let calls = 0;
-  const h = logoutHarness(async () => { throw Error('unavailable'); }, assert.fail);
+  const h = logoutHarness(assert.fail, async () => {}, assert.fail, 'denied');
+  assert.equal((await h.register()).ok, false);
   await h.logout(async () => { calls++; });
   assert.equal(calls, 1);
 });
 
-test('both token deletion attempts may fail without suppressing auth sign-out', async () => {
+test('binding revocation may fail without suppressing auth sign-out', async () => {
   const events = [];
   const h = logoutHarness(async () => ({ data: 'device' }), async () => {
-    events.push('delete A'); return { error: true };
+    events.push('delete A'); throw Error('unavailable');
   });
   await h.logout(async () => { events.push('auth'); });
-  assert.deepEqual(events, ['delete A', 'delete A', 'auth']);
+  assert.deepEqual(events, ['delete A', 'auth']);
 });
 
 test('cleanup deadline permits logout and disables late retries', async () => {
@@ -310,10 +306,13 @@ test('a pending registration shares the cleanup deadline and cannot start a late
   assert.equal(deletes, 0);
 });
 
-test('a switch during Expo lookup cancels A logout and prevents a late delete', async () => {
+test('a switch during binding cleanup cancels A logout', async () => {
   const pending = deferred();
   let deletes = 0, calls = 0;
-  const h = logoutHarness(() => pending.promise, async () => { deletes++; return {}; });
+  const h = logoutHarness(assert.fail, async signal => {
+    await pending.promise;
+    if (!signal.aborted) deletes++;
+  });
   const logout = h.logout(async () => { calls++; });
   await tick();
   h.scope.switchAccount('B');

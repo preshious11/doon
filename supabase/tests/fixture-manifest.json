@@ -14,7 +14,7 @@
   "13_cached_quotes.sql": [1,"005cbcdeeab1c697f1ed2054c660f245ebb8ac286ab0e87e7241ea28279e8565"],
   "14_candle_coverage.sql": [3,"bfa86d9cfdff07598cae78dd2d554271b0f3931ac38305d0904551bb17e85147"],
   "15_quality_gates.sql": [8,"5dcb5031ee20571193c8ad87bf16d8d36326785bf5bd48d1883453a7b43396eb"],
-  "16_security.sql": [4,"9b3c389d49258f3c4e34d5d669694946414c264e484ad5848f4e4665b90f9806"],
+  "16_security.sql": [4,"738e6207fb58fbd5a6c675923860b2fd7b8c9f954fa18591b53dff28502120b3"],
   "17_signal_marks.sql": [2,"dc0042035e1bbe44cca59d99cab669609916f938cad2b92de4025e8fdae67620"],
   "18_gate_candidates.sql": [2,"b49b1c7aa4aa398fbec03f715b6737cfb6cd4ca1f17afbcbb591c9755b1bea80"],
   "19_terms.sql": [2,"69eb0d0265a1b92da08288ebaeef2fdd9eb99c77e949fd4f23c1d8e80364793f"],
@@ -33,9 +33,9 @@
   "32_closed_signal_and_first_candle.sql": [3,"5a2fe538edd0b043173371318471b892a043d129bb507c8ba4dbf801fe1f23a4"],
   "33_results_strict_and_provenance.sql": [2,"82c926686a4282a22628d6c4c4626cdd666b46d88161c9474e250f7ba24ad58f"],
   "34_forex_weekend_bars.sql": [1,"8d0dac912a08ca1e0c1f2fd45d46a4c507244f93c1febf9eb5fd662de66e4023"],
-  "35_push_delivery.sql": [3,"c00e014351202b0d830bd57e3acee4de7bb150fc16acd152972e3817861c2db9"],
+  "35_push_delivery.sql": [3,"dfc65feddc5e9eb8745ac2774fbe1827871394ba85d33d0db90171af002750a1"],
   "36_ai_request_log.sql": [1,"355a9a703d8801b33d3e5b499225909183a6a0493fce2fc9c9be38ca4a2825d0"],
   "37_live_record_and_pipeline_log.sql": [3,"2366aef6757d8071691257a8a1a95b2eec60b729a6e41b580caa46b9c0eea878"],
   "38_protection.sql": [12,"a8b3e5b288578f68c920ffedb9df34076422409c2766cfb5acbffd93ab99cb43"],
-  "39_rls_isolation.sql": [12,"7c99a9f0acf46d3c4f18796195ddf4a9efbe7f5237195d089b2c0d0b54056b22"]
+  "39_rls_isolation.sql": [12,"d28fd8838b7ecb31f68b99dbab462f18e41d11054424b53c1badcac734426390"]
 }
