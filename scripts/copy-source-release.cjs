@@ -14,3 +14,6 @@ module.exports.push(
   row('export.row', 'Profile', 'src/app/profile-details.tsx', '', 'Download my data', 30),
   row('export.failed', 'Profile', 'src/app/profile-details.tsx', '', 'Could not prepare your data. Try again in a moment.', 100),
 );
+module.exports.push(
+  row('exit.hint', 'App', 'src/hooks/double-back-exit.ts', '', 'Tap back again to close the app', 50),
+);
