@@ -22,8 +22,10 @@ if (Platform.OS !== 'web') {
 
 // Android groups notifications into channels the user can switch on or off. Android 13+ also only shows the
 // permission prompt once a channel exists, so these are created before permission is requested.
-export const CHANNEL_SIGNALS = 'signals';
-export const CHANNEL_ALERTS = 'alerts';
+// Android fixes a channel's sound when it is first created, so the channels that carry the Doon sound have new ids.
+export const CHANNEL_SIGNALS = 'signals-v2';
+export const CHANNEL_ALERTS = 'alerts-v2';
+const DOON_SOUND = 'alert.wav';
 
 export async function ensureNotificationChannels(): Promise<void> {
   if (Platform.OS !== 'android') return;
@@ -36,11 +38,13 @@ export async function ensureNotificationChannels(): Promise<void> {
       name: 'Signals',
       description: 'New signals and target or stop updates for your watchlist',
       importance: AndroidImportance.HIGH,
+      sound: DOON_SOUND,
     });
     await Notifications.setNotificationChannelAsync(CHANNEL_ALERTS, {
       name: 'Market alerts',
       description: 'Sharp moves and major economic events',
       importance: AndroidImportance.HIGH,
+      sound: DOON_SOUND,
     });
   } catch {
     // Channels are best effort; the default channel still receives pushes.
