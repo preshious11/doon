@@ -14,9 +14,12 @@ setup {
   insert into auth.users(id) select md5('push-test-'||u)::uuid from generate_series(0,20) u;
   insert into push_tokens(user_id,token,device_platform)
     select md5('push-test-'||((i-1)/5))::uuid,'ExponentPushToken[synthetic-'||i||']','ios' from generate_series(1,101) i;
+  insert into push_installations(id,generation,verifier) select id,id,sha256(convert_to(id::text,'UTF8')) from push_tokens where token like 'ExponentPushToken[synthetic-%';
+  update push_tokens set installation=id,expires_at=now()+interval '1 hour' where token like 'ExponentPushToken[synthetic-%';
   insert into notification_log(user_id,status,kind) select id,'pending','new_signal' from auth.users;
 }
 session a
+setup { set application_name='doon_delivery_a'; }
 step begin_a { begin; }
 step commit_a { commit; }
 step abort_a { rollback; }
@@ -80,12 +83,100 @@ step mixed { do $$ begin
  assert (select count(*) from push_deliveries where status='retry_wait' and error='MessageRateExceeded')=1;
  assert not exists(select from push_deliveries where error like '%synthetic%');
 end $$; }
+step expiry_target {
+  delete from notification_log where user_id<>(select user_id from push_tokens where token='ExponentPushToken[synthetic-1]');
+  delete from push_tokens where token<>'ExponentPushToken[synthetic-1]';
+}
+step seed_retry { do $$ begin assert dispatch_pending_pushes()=1; end $$; }
+step initial_expiry { do $$ begin assert dispatch_pending_pushes()=0; end $$; }
+step retry_expiry { do $$ begin assert reconcile_push_deliveries()=0; end $$; }
+step assert_initial_expiry { do $$ begin
+  assert (select count(*)=1 from push_deliveries where status='failed' and error='registration_expired' and attempts=0);
+  assert not exists(select from captured);
+end $$; }
+step assert_retry_expiry { do $$ begin
+  assert (select count(*)=1 from push_deliveries where status='failed' and error='registration_expired' and attempts=1 and next_retry_at is null);
+  assert (select count(*)=1 from captured);
+end $$; }
+step provider_race_seed {
+  delete from notification_log;
+  delete from push_tokens where token not in ('ExponentPushToken[synthetic-1]','ExponentPushToken[synthetic-6]',
+    'ExponentPushToken[synthetic-11]','ExponentPushToken[synthetic-16]');
+  -- Provider errors lock the second dispatch target before the first. One error is for an old generation.
+  do $$ declare t push_tokens; log uuid; ord int:=0; begin
+    for t in select * from push_tokens order by array_position(
+      array['ExponentPushToken[synthetic-6]','ExponentPushToken[synthetic-1]',
+        'ExponentPushToken[synthetic-11]','ExponentPushToken[synthetic-16]'],token) loop
+      ord:=ord+1;
+      insert into notification_log(user_id,status,kind) values(t.user_id,'sent','new_signal') returning id into log;
+      insert into push_deliveries(id,log_id,user_id,token,registration_id,message,status,
+        request_id,receipt_request_id,ticket_id,receipt_deadline,attempts)
+        values(lpad(ord::text,32,'0')::uuid,log,t.user_id,t.token,
+          case when ord=3 then gen_random_uuid() else t.id end,jsonb_build_object(),'receipt_pending',
+          -1,-2,'race-'||ord,now()+interval '1 hour',1);
+    end loop;
+  end $$;
+  insert into net._http_response(id,status_code,content) select -2,200,
+    jsonb_build_object('data',jsonb_object_agg(ticket_id,
+      case when ticket_id='race-4' then jsonb_build_object('status','ok')
+      else jsonb_build_object('status','error','details',jsonb_build_object('error','DeviceNotRegistered')) end))::text
+    from push_deliveries;
+}
+step new_first {
+  insert into notification_log(user_id,status,kind)
+    select user_id,'pending','new_signal' from push_tokens where token='ExponentPushToken[synthetic-1]';
+}
+step new_second {
+  insert into notification_log(user_id,status,kind)
+    select user_id,'pending','new_signal' from push_tokens where token='ExponentPushToken[synthetic-6]';
+}
+step send_one { do $$ begin assert dispatch_pending_pushes()=1; end $$; }
+step deferred { do $$ begin
+  assert dispatch_pending_pushes()=0;
+  assert (select count(*)=2 from notification_log where status='pending');
+end $$; }
+step no_live_targets { do $$ begin
+  assert dispatch_pending_pushes()=0;
+  assert not exists(select from captured);
+end $$; }
+step reconcile_waiting { do $$ begin
+  assert exists(select from pg_stat_activity where application_name='doon_delivery_b'
+    and wait_event='advisory' and pg_backend_pid()=any(pg_blocking_pids(pid)));
+end $$; }
+step both_sent_once { do $$ begin
+  assert dispatch_pending_pushes()=0;
+  assert (select count(*)=2 and count(distinct body->0->>'to')=2 from captured);
+  assert (select count(*)=2 from push_deliveries where status='queued' and attempts=1);
+end $$; }
+step receipts_intact { do $$ begin
+  assert (select count(*)=3 from push_deliveries where status='failed' and error='DeviceNotRegistered' and receipt_request_id=-2);
+  assert exists(select from push_deliveries where ticket_id='race-4' and status='delivered' and delivered_at is not null);
+  assert (select array_agg(token order by token) from push_tokens)
+    = array['ExponentPushToken[synthetic-11]','ExponentPushToken[synthetic-16]'];
+end $$; }
 session b
+setup { set application_name='doon_delivery_b'; }
 step begin_b { begin; }
 step commit_b { commit; }
-step revoke { delete from push_tokens where id=(select registration_id from push_deliveries where status='retry_wait'); }
+step revoke { do $$ declare d push_deliveries; begin
+  select * into strict d from push_deliveries where status='retry_wait';
+  perform set_config('request.jwt.claim.sub',d.user_id::text,true);
+  perform revoke_push_binding(d.registration_id,d.registration_id::text,d.registration_id);
+end $$; }
 step other_dispatch { do $$ begin assert dispatch_pending_pushes()=0; end $$; }
 step other_reconcile { do $$ begin assert reconcile_push_deliveries()=0; end $$; }
+step set_short_lease { update push_tokens set expires_at=clock_timestamp()+interval '4 seconds'; }
+step hold_registration { select 1 from push_tokens for update; }
+step await_expiry { do $$ declare deadline timestamptz; begin
+  select expires_at into strict deadline from push_tokens;
+  assert clock_timestamp()<deadline, 'worker must reach the lock before lease expiry';
+  assert exists(select from pg_stat_activity where application_name='doon_delivery_a'
+    and wait_event_type='Lock' and pg_backend_pid()=any(pg_blocking_pids(pid)));
+  -- Leave the tuple unchanged while the worker waits so the test exercises a wall-clock-only change.
+  perform pg_sleep_until(deadline);
+  assert clock_timestamp()>=deadline;
+end $$; }
+step reconcile_provider_errors { do $$ begin assert reconcile_push_deliveries()=4; end $$; }
 permutation begin_a dispatch other_dispatch commit_a mapped
 permutation begin_a dispatch other_dispatch abort_a empty dispatch mapped
 permutation dispatch http reconcile retry_due begin_a reconcile other_reconcile commit_a late_ticket reconcile retried
@@ -97,3 +188,7 @@ permutation dispatch tickets reconcile poll deadline reconcile expired
 permutation dispatch tickets reconcile poll partial_receipt reconcile deadline reconcile mixed
 permutation dispatch http reconcile retry_due begin_b revoke reconcile commit_b revoked
 permutation dispatch http reconcile retry_due begin_a reconcile begin_b revoke commit_a commit_b retried
+permutation expiry_target set_short_lease begin_b hold_registration initial_expiry await_expiry commit_b assert_initial_expiry
+permutation expiry_target seed_retry http reconcile retry_due set_short_lease begin_b hold_registration retry_expiry await_expiry commit_b assert_retry_expiry
+permutation provider_race_seed begin_a new_first send_one reconcile_provider_errors reconcile_waiting new_second send_one commit_a receipts_intact both_sent_once
+permutation provider_race_seed new_first new_second begin_b reconcile_provider_errors deferred commit_b receipts_intact no_live_targets
