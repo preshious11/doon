@@ -173,28 +173,22 @@ begin
   assert n = 0, 'A must not read B rows in push_tokens';
   select count(*) into n from push_tokens;
   assert n = 1, 'A sees only their own row in push_tokens, not the whole table';
-  -- RLS filters the update of B's existing row.
-  update push_tokens set token = 'ExponentPushToken[hijacked]' where user_id = b;
-  get diagnostics n = row_count;
-  assert n = 0, 'A must not update B rows in push_tokens';
-  -- delete B's row
-  delete from push_tokens where user_id = b;
-  get diagnostics n = row_count;
-  assert n = 0, 'A must not delete B rows in push_tokens';
-  -- insert a row owned by B
   begin
-    insert into push_tokens (user_id, token, device_platform) values (b, 'ExponentPushToken[forged]', 'android');
-    assert false, 'A must not insert a push_tokens row owned by B';
-  exception when insufficient_privilege then
-    assert sqlerrm = 'new row violates row-level security policy for table "push_tokens"', 'expected the push_tokens RLS denial';
-  end;
-  -- take over: move A's own row to B
+    update push_tokens set user_id=a where user_id=b;
+    assert false, 'registration writes require the ownership RPC';
+  exception when insufficient_privilege then null; end;
   begin
-    update push_tokens set user_id = b where user_id = a;
-    assert false, 'A must not hand their push_tokens row to B';
-  exception when insufficient_privilege then
-    assert sqlerrm = 'new row violates row-level security policy for table "push_tokens"', 'expected the push_tokens RLS denial';
-  end;
+    delete from push_tokens where user_id=b;
+    assert false, 'registration writes require the ownership RPC';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into push_tokens(user_id,token,device_platform) values(b,'ExponentPushToken[forged]','android');
+    assert false, 'registration writes require the ownership RPC';
+  exception when insufficient_privilege then null; end;
+  begin
+    update push_tokens set user_id=b where user_id=a;
+    assert false, 'registration writes require the ownership RPC';
+  exception when insufficient_privilege then null; end;
   reset role;
 
   assert (select to_jsonb(t) from push_tokens t where user_id = a) = before_a, 'A retains the original row';
@@ -210,12 +204,14 @@ begin
   select count(*) into n from push_tokens where user_id = a;
   assert n = 0, 'B must not read A rows in push_tokens';
   assert (select count(*) from push_tokens where user_id = b) = 1, 'B can read their own row';
-  update push_tokens set token = 'ExponentPushToken[hijacked]' where user_id = b;
-  get diagnostics n = row_count;
-  assert n = 1, 'B can update their own row';
-  delete from push_tokens where user_id = b;
-  get diagnostics n = row_count;
-  assert n = 1, 'B can delete their own row';
+  begin
+    update push_tokens set token='ExponentPushToken[changed]' where user_id=b;
+    assert false, 'registration writes require the ownership RPC';
+  exception when insufficient_privilege then null; end;
+  begin
+    delete from push_tokens where user_id=b;
+    assert false, 'registration writes require the ownership RPC';
+  exception when insufficient_privilege then null; end;
   reset role;
 end $$;
 
@@ -580,7 +576,11 @@ begin
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.prosecdef
     and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))
-    and p.proname not in ('accept_terms', 'current_legal', 'delete_my_account', 'quiet_market_summary', 'report_app_error', 'app_status', 'export_my_data');
+    and p.proname not in ('accept_terms', 'current_legal', 'delete_my_account', 'quiet_market_summary', 'report_app_error', 'app_status', 'export_my_data')
+    and not (not has_function_privilege('anon',p.oid,'execute') and p.oid in (
+      'public.new_push_installation()'::regprocedure, 'public.begin_push_enrollment(uuid,text,uuid,text,text)'::regprocedure,
+      'public.complete_push_enrollment(uuid,text,uuid,uuid,text,text)'::regprocedure))
+    and p.oid not in ('public.push_binding_ack(uuid,text,uuid,text)'::regprocedure, 'public.revoke_push_binding(uuid,text,uuid)'::regprocedure);
   assert extra is null, 'unexpected security definer functions open to app roles: ' || coalesce(extra, '');
   assert not has_function_privilege('anon', 'public.delete_my_account()'::regprocedure, 'execute'), 'anon must not delete accounts';
   assert not has_function_privilege('anon', 'public.accept_terms(text)'::regprocedure, 'execute'), 'anon must not accept terms';
