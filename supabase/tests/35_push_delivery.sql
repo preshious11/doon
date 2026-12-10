@@ -1,4 +1,4 @@
--- test: a push is delivered only when the phone's receipt says so; a rejected push fails and a dead token is removed
+-- test: a successful receipt confirms provider handoff; a rejected push fails without revoking a refreshed registration
 do $$
 declare u uuid := gen_random_uuid(); u2 uuid := gen_random_uuid(); l1 uuid; l2 uuid; rid bigint; rrid bigint; n int; s text;
 begin
@@ -13,6 +13,7 @@ begin
   -- the push service answers: the first is accepted, the second is refused because the phone is gone
   insert into net._http_response (id, status_code, content, timed_out) values (rid, 200,
     '{"data":[{"status":"ok","id":"TICKET-1"},{"status":"error","message":"gone","details":{"error":"DeviceNotRegistered"}}]}', false);
+  update push_tokens set last_seen_at=now()-interval '1 minute' where user_id=u2; -- client clock can lag on refresh
   -- the batch order is the order of messages: find which delivery is which
   update push_deliveries set batch_index = 0 where log_id = l1; update push_deliveries set batch_index = 1 where log_id = l2;
   perform reconcile_push_deliveries();
@@ -20,7 +21,7 @@ begin
   assert (select ticket_id from push_deliveries where log_id = l1) = 'TICKET-1', 'the ticket is stored';
   assert (select status from push_deliveries where log_id = l2) = 'failed', 'a refused push fails';
   assert (select error from push_deliveries where log_id = l2) = 'DeviceNotRegistered', 'with the reason';
-  assert not exists (select 1 from push_tokens where token = 'ExponentPushToken[dead]'), 'a phone that is no longer registered loses its token';
+  assert exists (select 1 from push_tokens where user_id=u2 and token = 'ExponentPushToken[dead]'), 'an old ticket cannot revoke a refreshed registration';
   -- 15 minutes later the receipt is asked for, then it answers
   update push_deliveries set updated_at = now() - interval '16 minutes' where log_id = l1;
   perform reconcile_push_deliveries();
@@ -34,7 +35,7 @@ begin
   assert (select delivered from push_delivery_report where notification_id = l1) = 1 and (select failed from push_delivery_report where notification_id = l2) = 1, 'the report shows both';
 end $$;
 
--- test: a push that cannot reach the push service is retried, up to three tries, then given up
+-- test: a rate-limited push is retried, up to three tries, then given up
 do $$
 declare u uuid := gen_random_uuid(); l uuid; rid bigint;
 begin
@@ -44,7 +45,7 @@ begin
   perform dispatch_pending_pushes();
   for i in 1..3 loop
     select request_id into rid from push_deliveries where log_id = l;
-    insert into net._http_response (id, status_code, content, timed_out, error_msg) values (rid, null, null, true, 'Timeout of 10000 ms');
+    insert into net._http_response (id, status_code, content, timed_out, error_msg) values (rid, 429, null, false, 'rate limited');
     perform reconcile_push_deliveries();
     if i < 3 then
       assert (select status from push_deliveries where log_id = l) = 'retry_wait', 'waits before try ' || (i + 1);
