@@ -70,8 +70,8 @@ begin
      and exists(select from push_tokens where user_id=n.user_id))
     order by sent_at,id limit 600 for update skip locked loop
     insert into push_deliveries(log_id,user_id,token,registration_id,message,status,attempts)
-      select job.id,job.user_id,t.token,t.id,jsonb_build_object('to',t.token,'sound','default',
-        'channelId',case when job.kind='market_alert' then 'alerts' else 'signals' end,
+      select job.id,job.user_id,t.token,t.id,jsonb_build_object('to',t.token,'sound','alert.wav',
+        'channelId',case when job.kind='market_alert' then 'alerts-v2' else 'signals-v2' end,
         'title',coalesce(job.title,'Doon'),'body',coalesce(job.body,''),'data',coalesce(job.data,'{}'::jsonb)), 'ready',0
       from push_tokens t where t.user_id=job.user_id on conflict do nothing;
     if exists(select from push_deliveries where log_id=job.id) then
