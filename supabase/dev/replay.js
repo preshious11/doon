@@ -278,6 +278,7 @@ async function grantFixtures(client, config) {
       news_articles, notification_log, notification_settings, operator_alerts, profiles, provider_calls,
       push_tokens, rule_runs, self_check_results, signal_candidates, signal_events, signals, user_markets,
       user_platforms, watchlist_items to ${fixture};
+    grant insert (id,verifier) on push_installations to ${fixture};
     grant select on alert_settings to ${fixture};
     grant usage on sequence cron.job_run_details_runid_seq to ${fixture};
   `);

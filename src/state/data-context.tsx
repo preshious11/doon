@@ -1,6 +1,8 @@
 import { isCurrent } from './account-scope';
+import { receivePushProof, retryPushRelease } from '@/lib/push-binding';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import * as Notifications from 'expo-notifications';
+import { addNetworkStateListener } from 'expo-network';
 import { AppState, Platform } from 'react-native';
 
 import { applyStored, startLive, touch } from '@/data/live';
@@ -23,7 +25,7 @@ const DataContext = createContext<DataContextValue | null>(null);
 const shownReady = (status: DataStatus, signedIn: boolean) => signedIn && status === 'ready';
 
 export function DataProvider({ children }: { children: ReactNode }) {
-  const { account } = useAuth();
+  const { account, ready: authReady } = useAuth();
   const signedIn = Boolean(account.userId);
   const [loadState, setLoadState] = useState<{ status: DataStatus; owner: typeof account | null }>({ status: 'idle', owner: null });
   // A result belongs to the account that loaded it; after the account changes it reads as not loaded until the new load lands.
@@ -31,6 +33,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const setStatus = useCallback((next: DataStatus) => setLoadState({ status: next, owner: account }), [account]);
   const [attempt, setAttempt] = useState(0);
   const [refreshVersion, setRefreshVersion] = useState(0);
+  useEffect(() => {
+    if (!authReady || Platform.OS === 'web') return;
+    retryPushRelease(account);
+    const network = addNetworkStateListener(state => { if (state.isConnected) retryPushRelease(account); });
+    const proofs = !account.userId ? null : Notifications.addNotificationReceivedListener(event => {
+      if (event.request.content.data) receivePushProof(event.request.content.data);
+    });
+    const sub = AppState.addEventListener('change', next => { if (next === 'active') retryPushRelease(account); });
+    return () => { sub.remove(); network.remove(); proofs?.remove(); };
+  }, [account, authReady]);
 
   useEffect(() => {
     if (!signedIn) return;
@@ -60,12 +72,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
         .catch(() => undefined);
     };
     check();
+    const rotation = Platform.OS === 'web' ? null : Notifications.addPushTokenListener(token => {
+      void registerPushToken(account, token);
+    });
     const appState = AppState.addEventListener('change', (next) => {
       if (next === 'active') check();
     });
     const stopTaps = listenNotificationTaps(account);
     return () => {
       appState.remove();
+      rotation?.remove();
       stopTaps();
     };
   }, [ready, account]);
@@ -110,7 +126,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     });
     const reconciliation = setInterval(refresh, 60000);
     // A push that arrives while the app is open also refreshes the list, so it shows up with the banner.
-    const pushArrived = Platform.OS === 'web' ? null : Notifications.addNotificationReceivedListener(() => { refresh(); });
+    const pushArrived = Platform.OS === 'web' ? null : Notifications.addNotificationReceivedListener(event => { if (event.request.content.data?.type !== 'doon.push.verify') refresh(); });
     return () => {
       disposed = true;
       pushArrived?.remove();
