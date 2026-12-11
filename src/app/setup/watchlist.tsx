@@ -20,8 +20,8 @@ export default function WatchlistSetupScreen() {
   const matches = getPopularAssets(markets).filter((symbol) => symbol.toLowerCase().includes(query.trim().toLowerCase()));
 
   const finish = async () => {
+    if ((await finishOnboarding()).status !== 'success') return;
     haptics.success();
-    finishOnboarding();
     // Clear the sign-up and setup screens from the stack so Back from Home leaves the app instead of returning to them.
     if (router.canGoBack()) router.dismissAll();
     router.replace('/home');

@@ -56,7 +56,7 @@ test('external sign-out invalidates the journal tree; refreshing the same user p
 });
 
 test('a failed B profile load starts empty and a late A save cannot publish', async () => {
-  const scope = boundary(), pending = deferred(), prefs = {};
+  const scope = boundary(), pending = deferred(), prefs = {}; let notifiedMarkets;
   let auth, local;
   const react = {
     createContext: () => ({ Provider: 'Setup' }), useCallback: f => f, useMemo: f => f(),
@@ -70,12 +70,16 @@ test('a failed B profile load starts empty and a late A save cannot publish', as
   };
   const { SetupProvider } = load('src/state/setup-context.tsx', {
     react, 'react/jsx-runtime': jsx, './account-scope': scope, '@/data/prefs': { prefs },
+    '@/data/live': {touch() { notifiedMarkets = [...prefs.markets]; }},
     '@/state/auth-context': { useAuth: () => auth }, '@/state/data-context': { useData: () => ({ status: 'ready' }) },
-    '@/utils/haptics': {}, '@/data/user-sync': { saveDisplayName: () => pending.promise,
-      loadUserState: async id => {
-        if (id === 'B') throw Error('offline');
-        return { displayName: 'Private A', watchlist: ['A-symbol'], markets: [], platforms: [], onboardingDone: true };
-      } },
+    '@/utils/haptics': {}, 'react-native': {Alert:{alert:()=>{}}},
+    '@/data/user-sync': { preferenceSession: (account,publish) => ({
+      refresh: async () => {
+        if (account.userId === 'B') throw Error('offline');
+        publish({displayName:'Private A',watchlist:['A-symbol'],markets:['crypto'],platforms:[],onboardingDone:true});
+      },
+      mutate: async () => { await pending.promise; return {status:'success'}; },
+    }) },
   });
   function mount(id) {
     auth = { account: scope.switchAccount(id), session: { user: { email: id + '@example.test' } } };
@@ -87,6 +91,8 @@ test('a failed B profile load starts empty and a late A save cannot publish', as
   const a = mount('A');
   await tick();
   assert.equal(a.state[0].displayName, 'Private A');
+  assert.deepEqual(prefs.markets, ['crypto']);
+  assert.deepEqual(notifiedMarkets, ['crypto']);
   const save = a.value.setDisplayName('late A');
   const b = mount('B');
   assert.notEqual(a.key, b.key);

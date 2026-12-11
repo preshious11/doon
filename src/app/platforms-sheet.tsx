@@ -27,7 +27,8 @@ export default function PlatformsSheet() {
   const t = useCopy();
   const styles = useStyles();
   const colors = useColors();
-  const { platforms, setPlatforms } = useSetup();
+  const { platforms, setPlatforms, revision } = useSetup();
+  const [draftRevision, setDraftRevision] = useState(revision);
   const [draft, setDraft] = useState<PlatformId[]>(platforms);
   const [query, setQuery] = useState('');
 
@@ -44,8 +45,13 @@ export default function PlatformsSheet() {
         <SheetButton
           label="Save"
           tone="primary"
-          onPress={() => {
-            setPlatforms(draft);
+          onPress={async () => {
+            const result = await setPlatforms(draft, draftRevision);
+            if (result.status === 'conflict' && result.snapshot) {
+              setDraft(result.snapshot.platforms);
+              setDraftRevision(result.snapshot.revision);
+            }
+            if (result.status !== 'success') return;
             router.back();
           }}
         />

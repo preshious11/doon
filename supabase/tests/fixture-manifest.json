@@ -14,15 +14,15 @@
   "13_cached_quotes.sql": [1,"005cbcdeeab1c697f1ed2054c660f245ebb8ac286ab0e87e7241ea28279e8565"],
   "14_candle_coverage.sql": [3,"bfa86d9cfdff07598cae78dd2d554271b0f3931ac38305d0904551bb17e85147"],
   "15_quality_gates.sql": [8,"5dcb5031ee20571193c8ad87bf16d8d36326785bf5bd48d1883453a7b43396eb"],
-  "16_security.sql": [4,"738e6207fb58fbd5a6c675923860b2fd7b8c9f954fa18591b53dff28502120b3"],
+  "16_security.sql": [4,"7a462d50f70cd912d96804b6444925be1dc27015ebaee2775d656288c6fdf5a4"],
   "17_signal_marks.sql": [2,"dc0042035e1bbe44cca59d99cab669609916f938cad2b92de4025e8fdae67620"],
   "18_gate_candidates.sql": [2,"b49b1c7aa4aa398fbec03f715b6737cfb6cd4ca1f17afbcbb591c9755b1bea80"],
-  "19_terms.sql": [2,"69eb0d0265a1b92da08288ebaeef2fdd9eb99c77e949fd4f23c1d8e80364793f"],
+  "19_terms.sql": [2,"066e2fb5ad08fa66deb27b1e82c1cb4212583b4e9dae17c6961c98ab15ffa7b6"],
   "20_ai_text_review.sql": [6,"3b1a646e499786f4f8f6db3fd70c925373f04c51830f510295fc8a74ca9bc64f"],
   "21_market_order_and_reading_time.sql": [2,"c12d8857b716d6c23ccb1e51e83b1c41be08d21aa3b0ec2db5246000d990c5d3"],
   "22_news_summary_refresh.sql": [1,"f887c459249ae7f2b95c5ca6f69e47579ec25012e00c7e7d67869960ecd5cf71"],
   "23_legal_and_signup_terms.sql": [2,"bdab04fcf56741608a15020714b5f0d733b71d80ef5d4650eaf1e7908fd2e972"],
-  "24_profile_display_name.sql": [1,"937e496a12578cd4df14319a3a47288d70ff579cd45a0ca2418b9a72a22e5531"],
+  "24_profile_display_name.sql": [1,"2994b2967ede8eaad6ce39b20f20729835c60cbd77f32572021ccb0a8c9bb2cf"],
   "25_signal_immutability.sql": [6,"8160d6d072731c82ea4b0fc59960f88b6c347231e431c33c2d2456fad371bd2f"],
   "26_results_metrics.sql": [6,"6cc9df52c0454a7062c9d60df2a8ca7ef859aaf225869705bf5ff551a1db4b5b"],
   "27_rule_lessons.sql": [2,"9a2ad832646477f8446d8dd40016ae276b5d848855220da0f627933428ee5488"],
@@ -37,5 +37,5 @@
   "36_ai_request_log.sql": [1,"355a9a703d8801b33d3e5b499225909183a6a0493fce2fc9c9be38ca4a2825d0"],
   "37_live_record_and_pipeline_log.sql": [3,"2366aef6757d8071691257a8a1a95b2eec60b729a6e41b580caa46b9c0eea878"],
   "38_protection.sql": [12,"a8b3e5b288578f68c920ffedb9df34076422409c2766cfb5acbffd93ab99cb43"],
-  "39_rls_isolation.sql": [12,"d28fd8838b7ecb31f68b99dbab462f18e41d11054424b53c1badcac734426390"]
+  "39_rls_isolation.sql": [12,"770b969fa7f81c0384c0011c9ec2fddb40abfcf8fd5cf6d2611b08e13564061c"]
 }
