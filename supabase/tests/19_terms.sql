@@ -1,6 +1,6 @@
 -- test: terms acceptance is recorded only through accept_terms, only for the current version, and only for the signed-in person
 do $$
-declare u uuid := gen_random_uuid(); current_version text; got record; failure_context text; n int;
+declare u uuid := gen_random_uuid(); current_version text; got record; failure_context text;
 begin
   select value into current_version from app_flags where key = 'terms_version';
   assert current_version is not null, 'a current terms version must be set';
@@ -38,10 +38,8 @@ begin
   exception when insufficient_privilege then
     assert sqlerrm = 'permission denied for table profiles', 'expected the profiles ACL denial';
   end;
-  update profiles set experience_level = null where id = u; -- columns the app saves stay writable
-
-  get diagnostics n = row_count;
-  assert n = 1, 'the app can update its own profile';
+  assert account_preferences('{"displayName":"Terms test"}',0)->>'status'='success',
+    'the app can update its own preferences through the revision boundary';
   reset role;
   assert exists (select 1 from profiles where id = u and terms_version = got.terms_version
     and terms_accepted_at = got.terms_accepted_at), 'the accepted version and time are unchanged';

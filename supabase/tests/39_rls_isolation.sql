@@ -5,74 +5,28 @@
 
 -- test: profiles: user A cannot read, change, delete or take over user B's rows
 do $$
-declare a uuid := gen_random_uuid(); b uuid := gen_random_uuid(); n integer; before_a jsonb; before_b jsonb;
+declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); before_b jsonb;
 begin
-  insert into auth.users (id, email, instance_id, aud, role) values
-    (a, 'a-profiles@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated'),
-    (b, 'b-profiles@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated');
+ insert into auth.users(id) values(a),(b);
 
-  update profiles set display_name = 'Bee' where id = b;
-  select to_jsonb(t) into strict before_a from profiles t where id = a;
-  select to_jsonb(t) into strict before_b from profiles t where id = b;
-  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
-  perform set_config('request.jwt.claim.sub', a::text, true);
-  set local role authenticated;
-
-  -- control: A sees their own row, so the checks below are not passing on an empty table
-  select count(*) into n from profiles where id = a;
-  assert n = 1, 'A must see their own profiles row';
-  -- read
-  select count(*) into n from profiles where id = b;
-  assert n = 0, 'A must not read B rows in profiles';
-  select count(*) into n from profiles;
-  assert n = 1, 'A sees only their own row in profiles, not the whole table';
-  -- RLS filters the update of B's existing row.
-  update profiles set display_name = 'hacked' where id = b;
-  get diagnostics n = row_count;
-  assert n = 0, 'A must not update B rows in profiles';
-  -- delete B's row
-  assert not has_table_privilege(current_user, 'public.profiles', 'DELETE'), 'DELETE privilege is absent';
-  begin
-    delete from profiles where id = b;
-    assert false, 'cross-user delete must be denied';
-  exception when insufficient_privilege then
-    assert sqlerrm = 'permission denied for table profiles', 'expected the profiles ACL denial';
-  end;
-  -- insert a row owned by B
-  assert not has_column_privilege(current_user, 'public.profiles', 'id', 'INSERT'), 'profile id lacks INSERT privilege';
-  begin
-    insert into profiles (id) values (b);
-    assert false, 'A must not insert a profiles row owned by B';
-  exception when insufficient_privilege then
-    assert sqlerrm = 'permission denied for table profiles', 'expected the profiles ACL denial';
-  end;
-  -- take over: move A's own row to B
-  assert not has_column_privilege(current_user, 'public.profiles', 'id', 'UPDATE'), 'the owner column lacks UPDATE privilege';
-  begin
-    update profiles set id = b where id = a;
-    assert false, 'A must not hand their profiles row to B';
-  exception when insufficient_privilege then
-    assert sqlerrm = 'permission denied for table profiles', 'expected the profiles ACL denial';
-  end;
-  reset role;
-
-  assert (select to_jsonb(t) from profiles t where id = a) = before_a, 'A retains the original row';
-  assert (select to_jsonb(t) from profiles t where id = b) = before_b, 'B retains the original row';
-  -- B's data is untouched
-  select count(*) into n from profiles where id = b;
-  assert n = 1, 'B still has exactly one profiles row';
-  assert (select display_name from profiles where id = b) = 'Bee', 'B profile name unchanged';
-  -- and B can see it
-  perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
-  perform set_config('request.jwt.claim.sub', b::text, true);
-  set local role authenticated;
-  select count(*) into n from profiles where id = a;
-  assert n = 0, 'B must not read A rows in profiles';
-  assert (select count(*) from profiles where id = b) = 1, 'B can read their own row';
-  update profiles set display_name = 'hacked' where id = b;
-  get diagnostics n = row_count;
-  assert n = 1, 'B can update their own row';
-  reset role;
+ select to_jsonb(t) into strict before_b from profiles t where id=b;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ set local role authenticated;
+ assert (select count(*) from profiles)=1, 'caller reads only own row';
+ assert not exists(select from profiles where id=b);
+ begin update profiles set display_name='synthetic' where id=a; assert false,'direct update allowed';
+ exception when insufficient_privilege then null; end;
+ begin delete from profiles where id=b; assert false,'direct delete allowed';
+ exception when insufficient_privilege then null; end;
+ assert not has_any_column_privilege(current_user,'profiles','INSERT,UPDATE');
+ assert account_preferences(jsonb_build_object('displayName','A name'),0)->>'status'='success';
+ reset role;
+ assert (select to_jsonb(t) from profiles t where id=b)=before_b, 'B retained';
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ set local role authenticated;
+ assert (select count(*) from profiles)=1;
+ assert account_preferences()->'snapshot'->>'displayName'='';
+ reset role;
 end $$;
 
 -- test: journal_entries: user A cannot read, change, delete or take over user B's rows
@@ -217,283 +171,106 @@ end $$;
 
 -- test: watchlist_items: user A cannot read, change, delete or take over user B's rows
 do $$
-declare a uuid := gen_random_uuid(); b uuid := gen_random_uuid(); n integer; before_a jsonb; before_b jsonb; aid uuid;
+declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); before_b jsonb;
 begin
-  insert into auth.users (id, email, instance_id, aud, role) values
-    (a, 'a-watchlist_items@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated'),
-    (b, 'b-watchlist_items@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated');
-  select id into aid from assets order by symbol limit 1;
-  insert into watchlist_items (user_id, asset_id) values (b, aid);
-  insert into watchlist_items (user_id, asset_id) values (a, aid);
-  select to_jsonb(t) into strict before_a from watchlist_items t where user_id = a;
-  select to_jsonb(t) into strict before_b from watchlist_items t where user_id = b;
-  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
-  perform set_config('request.jwt.claim.sub', a::text, true);
-  set local role authenticated;
-
-  -- control: A sees their own row, so the checks below are not passing on an empty table
-  select count(*) into n from watchlist_items where user_id = a;
-  assert n = 1, 'A must see their own watchlist_items row';
-  -- read
-  select count(*) into n from watchlist_items where user_id = b;
-  assert n = 0, 'A must not read B rows in watchlist_items';
-  select count(*) into n from watchlist_items;
-  assert n = 1, 'A sees only their own row in watchlist_items, not the whole table';
-  -- RLS filters the update of B's existing row.
-  update watchlist_items set asset_id = (select id from assets order by symbol offset 1 limit 1) where user_id = b;
-  get diagnostics n = row_count;
-  assert n = 0, 'A must not update B rows in watchlist_items';
-  -- delete B's row
-  delete from watchlist_items where user_id = b;
-  get diagnostics n = row_count;
-  assert n = 0, 'A must not delete B rows in watchlist_items';
-  -- insert a row owned by B
-  begin
-    insert into watchlist_items (user_id, asset_id) values (b, (select id from assets order by symbol offset 1 limit 1));
-    assert false, 'A must not insert a watchlist_items row owned by B';
-  exception when insufficient_privilege then
-    assert sqlerrm = 'new row violates row-level security policy for table "watchlist_items"', 'expected the watchlist_items RLS denial';
-  end;
-  -- take over: move A's own row to B
-  begin
-    update watchlist_items set user_id = b where user_id = a;
-    assert false, 'A must not hand their watchlist_items row to B';
-  exception when insufficient_privilege then
-    assert sqlerrm = 'new row violates row-level security policy for table "watchlist_items"', 'expected the watchlist_items RLS denial';
-  end;
-  reset role;
-
-  assert (select to_jsonb(t) from watchlist_items t where user_id = a) = before_a, 'A retains the original row';
-  assert (select to_jsonb(t) from watchlist_items t where user_id = b) = before_b, 'B retains the original row';
-  -- B's data is untouched
-  select count(*) into n from watchlist_items where user_id = b;
-  assert n = 1, 'B still has exactly one watchlist_items row';
-
-  -- and B can see it
-  perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
-  perform set_config('request.jwt.claim.sub', b::text, true);
-  set local role authenticated;
-  select count(*) into n from watchlist_items where user_id = a;
-  assert n = 0, 'B must not read A rows in watchlist_items';
-  assert (select count(*) from watchlist_items where user_id = b) = 1, 'B can read their own row';
-  update watchlist_items set asset_id = (select id from assets order by symbol offset 1 limit 1) where user_id = b;
-  get diagnostics n = row_count;
-  assert n = 1, 'B can update their own row';
-  delete from watchlist_items where user_id = b;
-  get diagnostics n = row_count;
-  assert n = 1, 'B can delete their own row';
-  reset role;
+ insert into auth.users(id) values(a),(b);
+ insert into watchlist_items(user_id,asset_id) select a,id from assets limit 1; insert into watchlist_items(user_id,asset_id) select b,id from assets limit 1;
+ select to_jsonb(t) into strict before_b from watchlist_items t where user_id=b;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ set local role authenticated;
+ assert (select count(*) from watchlist_items)=1, 'caller reads only own row';
+ assert not exists(select from watchlist_items where user_id=b);
+ begin update watchlist_items set asset_id=(select id from assets limit 1) where user_id=a; assert false,'direct update allowed';
+ exception when insufficient_privilege then null; end;
+ begin delete from watchlist_items where user_id=b; assert false,'direct delete allowed';
+ exception when insufficient_privilege then null; end;
+ assert not has_any_column_privilege(current_user,'watchlist_items','INSERT,UPDATE');
+ assert account_preferences(jsonb_build_object('displayName','A name'),0)->>'status'='success';
+ reset role;
+ assert (select to_jsonb(t) from watchlist_items t where user_id=b)=before_b, 'B retained';
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ set local role authenticated;
+ assert (select count(*) from watchlist_items)=1;
+ assert account_preferences()->'snapshot'->>'displayName'='';
+ reset role;
 end $$;
 
 -- test: user_markets: user A cannot read, change, delete or take over user B's rows
 do $$
-declare a uuid := gen_random_uuid(); b uuid := gen_random_uuid(); n integer; before_a jsonb; before_b jsonb;
+declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); before_b jsonb;
 begin
-  insert into auth.users (id, email, instance_id, aud, role) values
-    (a, 'a-user_markets@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated'),
-    (b, 'b-user_markets@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated');
-
-  insert into user_markets (user_id, asset_class) values (b, 'crypto');
-  insert into user_markets (user_id, asset_class) values (a, 'forex');
-  select to_jsonb(t) into strict before_a from user_markets t where user_id = a;
-  select to_jsonb(t) into strict before_b from user_markets t where user_id = b;
-  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
-  perform set_config('request.jwt.claim.sub', a::text, true);
-  set local role authenticated;
-
-  -- control: A sees their own row, so the checks below are not passing on an empty table
-  select count(*) into n from user_markets where user_id = a;
-  assert n = 1, 'A must see their own user_markets row';
-  -- read
-  select count(*) into n from user_markets where user_id = b;
-  assert n = 0, 'A must not read B rows in user_markets';
-  select count(*) into n from user_markets;
-  assert n = 1, 'A sees only their own row in user_markets, not the whole table';
-  -- RLS filters the update of B's existing row.
-  update user_markets set asset_class = 'commodity' where user_id = b;
-  get diagnostics n = row_count;
-  assert n = 0, 'A must not update B rows in user_markets';
-  -- delete B's row
-  delete from user_markets where user_id = b;
-  get diagnostics n = row_count;
-  assert n = 0, 'A must not delete B rows in user_markets';
-  -- insert a row owned by B
-  begin
-    insert into user_markets (user_id, asset_class) values (b, 'stock');
-    assert false, 'A must not insert a user_markets row owned by B';
-  exception when insufficient_privilege then
-    assert sqlerrm = 'new row violates row-level security policy for table "user_markets"', 'expected the user_markets RLS denial';
-  end;
-  -- take over: move A's own row to B
-  begin
-    update user_markets set user_id = b where user_id = a;
-    assert false, 'A must not hand their user_markets row to B';
-  exception when insufficient_privilege then
-    assert sqlerrm = 'new row violates row-level security policy for table "user_markets"', 'expected the user_markets RLS denial';
-  end;
-  reset role;
-
-  assert (select to_jsonb(t) from user_markets t where user_id = a) = before_a, 'A retains the original row';
-  assert (select to_jsonb(t) from user_markets t where user_id = b) = before_b, 'B retains the original row';
-  -- B's data is untouched
-  select count(*) into n from user_markets where user_id = b;
-  assert n = 1, 'B still has exactly one user_markets row';
-
-  -- and B can see it
-  perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
-  perform set_config('request.jwt.claim.sub', b::text, true);
-  set local role authenticated;
-  select count(*) into n from user_markets where user_id = a;
-  assert n = 0, 'B must not read A rows in user_markets';
-  assert (select count(*) from user_markets where user_id = b) = 1, 'B can read their own row';
-  update user_markets set asset_class = 'commodity' where user_id = b;
-  get diagnostics n = row_count;
-  assert n = 1, 'B can update their own row';
-  delete from user_markets where user_id = b;
-  get diagnostics n = row_count;
-  assert n = 1, 'B can delete their own row';
-  reset role;
+ insert into auth.users(id) values(a),(b);
+ insert into user_markets(user_id,asset_class) values(a,'crypto'),(b,'crypto');
+ select to_jsonb(t) into strict before_b from user_markets t where user_id=b;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ set local role authenticated;
+ assert (select count(*) from user_markets)=1, 'caller reads only own row';
+ assert not exists(select from user_markets where user_id=b);
+ begin update user_markets set asset_class='crypto' where user_id=a; assert false,'direct update allowed';
+ exception when insufficient_privilege then null; end;
+ begin delete from user_markets where user_id=b; assert false,'direct delete allowed';
+ exception when insufficient_privilege then null; end;
+ assert not has_any_column_privilege(current_user,'user_markets','INSERT,UPDATE');
+ assert account_preferences(jsonb_build_object('displayName','A name'),0)->>'status'='success';
+ reset role;
+ assert (select to_jsonb(t) from user_markets t where user_id=b)=before_b, 'B retained';
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ set local role authenticated;
+ assert (select count(*) from user_markets)=1;
+ assert account_preferences()->'snapshot'->>'displayName'='';
+ reset role;
 end $$;
 
 -- test: user_platforms: user A cannot read, change, delete or take over user B's rows
 do $$
-declare a uuid := gen_random_uuid(); b uuid := gen_random_uuid(); n integer; before_a jsonb; before_b jsonb; pid uuid;
+declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); before_b jsonb;
 begin
-  insert into auth.users (id, email, instance_id, aud, role) values
-    (a, 'a-user_platforms@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated'),
-    (b, 'b-user_platforms@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated');
-  select id into pid from platforms order by name limit 1;
-  insert into user_platforms (user_id, platform_id) values (b, pid);
-  insert into user_platforms (user_id, platform_id) values (a, pid);
-  select to_jsonb(t) into strict before_a from user_platforms t where user_id = a;
-  select to_jsonb(t) into strict before_b from user_platforms t where user_id = b;
-  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
-  perform set_config('request.jwt.claim.sub', a::text, true);
-  set local role authenticated;
-
-  -- control: A sees their own row, so the checks below are not passing on an empty table
-  select count(*) into n from user_platforms where user_id = a;
-  assert n = 1, 'A must see their own user_platforms row';
-  -- read
-  select count(*) into n from user_platforms where user_id = b;
-  assert n = 0, 'A must not read B rows in user_platforms';
-  select count(*) into n from user_platforms;
-  assert n = 1, 'A sees only their own row in user_platforms, not the whole table';
-  -- RLS filters the update of B's existing row.
-  update user_platforms set platform_id = (select id from platforms order by name offset 1 limit 1) where user_id = b;
-  get diagnostics n = row_count;
-  assert n = 0, 'A must not update B rows in user_platforms';
-  -- delete B's row
-  delete from user_platforms where user_id = b;
-  get diagnostics n = row_count;
-  assert n = 0, 'A must not delete B rows in user_platforms';
-  -- insert a row owned by B
-  begin
-    insert into user_platforms (user_id, platform_id) values (b, (select id from platforms order by name offset 1 limit 1));
-    assert false, 'A must not insert a user_platforms row owned by B';
-  exception when insufficient_privilege then
-    assert sqlerrm = 'new row violates row-level security policy for table "user_platforms"', 'expected the user_platforms RLS denial';
-  end;
-  -- take over: move A's own row to B
-  begin
-    update user_platforms set user_id = b where user_id = a;
-    assert false, 'A must not hand their user_platforms row to B';
-  exception when insufficient_privilege then
-    assert sqlerrm = 'new row violates row-level security policy for table "user_platforms"', 'expected the user_platforms RLS denial';
-  end;
-  reset role;
-
-  assert (select to_jsonb(t) from user_platforms t where user_id = a) = before_a, 'A retains the original row';
-  assert (select to_jsonb(t) from user_platforms t where user_id = b) = before_b, 'B retains the original row';
-  -- B's data is untouched
-  select count(*) into n from user_platforms where user_id = b;
-  assert n = 1, 'B still has exactly one user_platforms row';
-
-  -- and B can see it
-  perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
-  perform set_config('request.jwt.claim.sub', b::text, true);
-  set local role authenticated;
-  select count(*) into n from user_platforms where user_id = a;
-  assert n = 0, 'B must not read A rows in user_platforms';
-  assert (select count(*) from user_platforms where user_id = b) = 1, 'B can read their own row';
-  update user_platforms set platform_id = (select id from platforms order by name offset 1 limit 1) where user_id = b;
-  get diagnostics n = row_count;
-  assert n = 1, 'B can update their own row';
-  delete from user_platforms where user_id = b;
-  get diagnostics n = row_count;
-  assert n = 1, 'B can delete their own row';
-  reset role;
+ insert into auth.users(id) values(a),(b);
+ insert into user_platforms(user_id,platform_id) select a,id from platforms limit 1; insert into user_platforms(user_id,platform_id) select b,id from platforms limit 1;
+ select to_jsonb(t) into strict before_b from user_platforms t where user_id=b;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ set local role authenticated;
+ assert (select count(*) from user_platforms)=1, 'caller reads only own row';
+ assert not exists(select from user_platforms where user_id=b);
+ begin update user_platforms set platform_id=(select id from platforms limit 1) where user_id=a; assert false,'direct update allowed';
+ exception when insufficient_privilege then null; end;
+ begin delete from user_platforms where user_id=b; assert false,'direct delete allowed';
+ exception when insufficient_privilege then null; end;
+ assert not has_any_column_privilege(current_user,'user_platforms','INSERT,UPDATE');
+ assert account_preferences(jsonb_build_object('displayName','A name'),0)->>'status'='success';
+ reset role;
+ assert (select to_jsonb(t) from user_platforms t where user_id=b)=before_b, 'B retained';
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ set local role authenticated;
+ assert (select count(*) from user_platforms)=1;
+ assert account_preferences()->'snapshot'->>'displayName'='';
+ reset role;
 end $$;
 
 -- test: notification_settings: user A cannot read, change, delete or take over user B's rows
 do $$
-declare a uuid := gen_random_uuid(); b uuid := gen_random_uuid(); n integer; before_a jsonb; before_b jsonb;
+declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); before_b jsonb;
 begin
-  insert into auth.users (id, email, instance_id, aud, role) values
-    (a, 'a-notification_settings@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated'),
-    (b, 'b-notification_settings@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated');
+ insert into auth.users(id) values(a),(b);
 
-  insert into notification_settings (user_id) values (b) on conflict (user_id) do nothing;
-  insert into notification_settings (user_id) values (a) on conflict (user_id) do nothing;
-  select to_jsonb(t) into strict before_a from notification_settings t where user_id = a;
-  select to_jsonb(t) into strict before_b from notification_settings t where user_id = b;
-  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
-  perform set_config('request.jwt.claim.sub', a::text, true);
-  set local role authenticated;
-
-  -- control: A sees their own row, so the checks below are not passing on an empty table
-  select count(*) into n from notification_settings where user_id = a;
-  assert n = 1, 'A must see their own notification_settings row';
-  -- read
-  select count(*) into n from notification_settings where user_id = b;
-  assert n = 0, 'A must not read B rows in notification_settings';
-  select count(*) into n from notification_settings;
-  assert n = 1, 'A sees only their own row in notification_settings, not the whole table';
-  -- RLS filters the update of B's existing row.
-  update notification_settings set news = not news where user_id = b;
-  get diagnostics n = row_count;
-  assert n = 0, 'A must not update B rows in notification_settings';
-  -- delete B's row
-  assert not has_table_privilege(current_user, 'public.notification_settings', 'DELETE'), 'DELETE privilege is absent';
-  begin
-    delete from notification_settings where user_id = b;
-    assert false, 'cross-user delete must be denied';
-  exception when insufficient_privilege then
-    assert sqlerrm = 'permission denied for table notification_settings', 'expected the notification_settings ACL denial';
-  end;
-  -- insert a row owned by B
-  begin
-    insert into notification_settings (user_id) values (b);
-    assert false, 'A must not insert a notification_settings row owned by B';
-  exception when insufficient_privilege then
-    assert sqlerrm = 'new row violates row-level security policy for table "notification_settings"', 'expected the notification_settings RLS denial';
-  end;
-  -- take over: move A's own row to B
-  begin
-    update notification_settings set user_id = b where user_id = a;
-    assert false, 'A must not hand their notification_settings row to B';
-  exception when insufficient_privilege then
-    assert sqlerrm = 'new row violates row-level security policy for table "notification_settings"', 'expected the notification_settings RLS denial';
-  end;
-  reset role;
-
-  assert (select to_jsonb(t) from notification_settings t where user_id = a) = before_a, 'A retains the original row';
-  assert (select to_jsonb(t) from notification_settings t where user_id = b) = before_b, 'B retains the original row';
-  -- B's data is untouched
-  select count(*) into n from notification_settings where user_id = b;
-  assert n = 1, 'B still has exactly one notification_settings row';
-
-  -- and B can see it
-  perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
-  perform set_config('request.jwt.claim.sub', b::text, true);
-  set local role authenticated;
-  select count(*) into n from notification_settings where user_id = a;
-  assert n = 0, 'B must not read A rows in notification_settings';
-  assert (select count(*) from notification_settings where user_id = b) = 1, 'B can read their own row';
-  update notification_settings set news = not news where user_id = b;
-  get diagnostics n = row_count;
-  assert n = 1, 'B can update their own row';
-  reset role;
+ select to_jsonb(t) into strict before_b from notification_settings t where user_id=b;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ set local role authenticated;
+ assert (select count(*) from notification_settings)=1, 'caller reads only own row';
+ assert not exists(select from notification_settings where user_id=b);
+ begin update notification_settings set news=true where user_id=a; assert false,'direct update allowed';
+ exception when insufficient_privilege then null; end;
+ begin delete from notification_settings where user_id=b; assert false,'direct delete allowed';
+ exception when insufficient_privilege then null; end;
+ assert not has_any_column_privilege(current_user,'notification_settings','INSERT,UPDATE');
+ assert account_preferences(jsonb_build_object('displayName','A name'),0)->>'status'='success';
+ reset role;
+ assert (select to_jsonb(t) from notification_settings t where user_id=b)=before_b, 'B retained';
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ set local role authenticated;
+ assert (select count(*) from notification_settings)=1;
+ assert account_preferences()->'snapshot'->>'displayName'='';
+ reset role;
 end $$;
 
 -- test: notification_log and push_deliveries are closed to app roles (no grants, no policies)
@@ -576,7 +353,7 @@ begin
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.prosecdef
     and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))
-    and p.proname not in ('accept_terms', 'current_legal', 'delete_my_account', 'quiet_market_summary', 'report_app_error', 'app_status', 'export_my_data')
+    and p.proname not in ('accept_terms', 'current_legal', 'delete_my_account', 'quiet_market_summary', 'report_app_error', 'app_status', 'export_my_data', 'account_preferences')
     and not (not has_function_privilege('anon',p.oid,'execute') and p.oid in (
       'public.new_push_installation()'::regprocedure, 'public.begin_push_enrollment(uuid,text,uuid,text,text)'::regprocedure,
       'public.complete_push_enrollment(uuid,text,uuid,uuid,text,text)'::regprocedure))

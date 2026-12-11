@@ -6,6 +6,7 @@ import { getPermissionDetails, requestNotificationPermission } from '@/lib/notif
 import { switchStep } from '@/lib/notification-permission';
 import { useAuth } from '@/state/auth-context';
 import { useSetup } from '@/state/setup-context';
+import type { SaveResult } from '@/data/user-sync';
 import { useCopy } from '@/lib/copy';
 
 export default function NotificationsSheet() {
@@ -15,8 +16,8 @@ export default function NotificationsSheet() {
 
   // A switch keeps the person's choice either way. If the phone has notifications off, the switch also asks the system (when it
   // still can) or offers Settings (when it cannot). Settings is never opened without this tap.
-  const onSwitch = async (apply: () => void) => {
-    apply();
+  const onSwitch = async (apply: () => Promise<SaveResult>) => {
+    if ((await apply()).status !== 'success' || !isCurrent(account)) return;
     let step: ReturnType<typeof switchStep>;
     try {
       step = switchStep(await getPermissionDetails());
