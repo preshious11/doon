@@ -35,7 +35,7 @@
   "34_forex_weekend_bars.sql": [1,"8d0dac912a08ca1e0c1f2fd45d46a4c507244f93c1febf9eb5fd662de66e4023"],
   "35_push_delivery.sql": [3,"dfc65feddc5e9eb8745ac2774fbe1827871394ba85d33d0db90171af002750a1"],
   "36_ai_request_log.sql": [1,"355a9a703d8801b33d3e5b499225909183a6a0493fce2fc9c9be38ca4a2825d0"],
-  "37_live_record_and_pipeline_log.sql": [3,"2366aef6757d8071691257a8a1a95b2eec60b729a6e41b580caa46b9c0eea878"],
-  "38_protection.sql": [12,"a8b3e5b288578f68c920ffedb9df34076422409c2766cfb5acbffd93ab99cb43"],
+  "37_live_record_and_pipeline_log.sql": [3,"3413daf9bf8a2897648b63a3dedecadf3d9f58301672ccb1808aec092366bda8"],
+  "38_protection.sql": [12,"a905199359638a360478313d74836357e89a3b4fe6c5413682a4bc9a6b96ce26"],
   "39_rls_isolation.sql": [12,"d28fd8838b7ecb31f68b99dbab462f18e41d11054424b53c1badcac734426390"]
 }
