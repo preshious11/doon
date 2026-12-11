@@ -28,30 +28,27 @@ async function timedFetch(url: string, init: RequestInit, ms: number): Promise<R
 
 // Every request sent to the provider is counted, so the real number per day can be read from ai_requests (view ai_requests_per_day).
 type RequestLogRow = { model: string; kind: string; status: number | null; ok: boolean; ms: number; rate_limited: boolean };
-const requestLog: RequestLogRow[] = [];
-export async function flushRequestLog(db: Db): Promise<void> {
+export type RequestLog = RequestLogRow[];
+export async function flushRequestLog(db: Db, requestLog: RequestLog): Promise<void> {
   if (requestLog.length === 0) return;
   const rows = requestLog.splice(0, requestLog.length);
-  try {
-    const { error } = await db.from('ai_requests').insert(rows);
-    if (error) console.error('ai_requests log failed:', error.message);
-  } catch (e) {
-    // The log is for measuring; a failure to write it never touches a signal.
-    console.error('ai_requests log failed:', e instanceof Error ? e.message : String(e));
-  }
+  const { error } = await db.from('ai_requests').insert(rows);
+  if (error) throw new Error('ai_log_write_failed');
 }
 
-type Answer = { text: string | null; transient: boolean; rateLimited: boolean; problem?: string };
+type ProviderProblem = 'unavailable' | 'rate_limited';
+type Answer = { text: string | null; transient: boolean; rateLimited: boolean; problem?: ProviderProblem };
 
-/** What the provider says about the limit it applied, from a 429 reply (the quota name and value), so the real limits can be read from the logs. */
-async function quotaNote(res: Response): Promise<string> {
+// Only the quota class affects the existing per-model backoff.
+async function isDailyQuota(response: Response): Promise<boolean> {
   try {
-    const body = await res.json();
-    const violations = (body?.error?.details ?? []).flatMap((d: { violations?: { quotaId?: string; quotaValue?: string }[] }) => d?.violations ?? []);
-    const text = violations.map((v: { quotaId?: string; quotaValue?: string }) => `${v.quotaId ?? '?'}=${v.quotaValue ?? '?'}`).join(', ');
-    return text ? ` (${text})` : '';
+    const body = await response.json();
+    return Array.isArray(body?.error?.details) && body.error.details.some(
+      (detail: { violations?: { quotaId?: string }[] }) => Array.isArray(detail?.violations) &&
+        detail.violations.some(violation => /PerDay/i.test(violation?.quotaId ?? '')),
+    );
   } catch {
-    return '';
+    return false;
   }
 }
 
@@ -59,13 +56,15 @@ async function quotaNote(res: Response): Promise<string> {
 const exhaustedUntil = new Map<string, number>();
 const nextUtcMidnight = () => { const d = new Date(); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1); };
 
-async function ask(system: string, userText: string, key: string, kind: string): Promise<Answer> {
+async function ask(system: string, userText: string, key: string, kind: string, requestLog: RequestLog): Promise<Answer> {
   let transient = false;
   let rateLimited = false;
-  let problem = '';
+  let problem: ProviderProblem = 'unavailable';
   for (const model of MODELS) {
-    if ((exhaustedUntil.get(model) ?? 0) > Date.now()) { problem = `${model} daily limit used up`; rateLimited = true; transient = true; continue; }
+    if ((exhaustedUntil.get(model) ?? 0) > Date.now()) { problem = 'rate_limited'; rateLimited = true; transient = true; continue; }
+    const diagnosticModel = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.1-flash-lite'].includes(model) ? model : 'configured';
     const startedAt = Date.now();
+    const logIndex = requestLog.length;
     try {
       const res = await timedFetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
@@ -80,14 +79,13 @@ async function ask(system: string, userText: string, key: string, kind: string):
         },
         CALL_LIMIT_MS,
       );
-      requestLog.push({ model, kind, status: res.status, ok: res.ok, ms: Date.now() - startedAt, rate_limited: res.status === 429 });
+      requestLog.push({ model: diagnosticModel, kind, status: res.status, ok: res.ok, ms: Date.now() - startedAt, rate_limited: res.status === 429 });
       if (!res.ok) {
         transient = res.status === 429 || res.status >= 500;
         rateLimited = rateLimited || res.status === 429;
-        const note = res.status === 429 ? await quotaNote(res) : '';
-        problem = `${model} HTTP ${res.status}${note}`;
+        problem = res.status === 429 ? 'rate_limited' : 'unavailable';
         // A per-day limit is per model: remember it and try the next model. A per-minute limit or an outage is the same for every model: stop here.
-        if (res.status === 429 && /PerDay/i.test(note)) { exhaustedUntil.set(model, nextUtcMidnight()); continue; }
+        if (res.status === 429 && await isDailyQuota(res)) { exhaustedUntil.set(model, nextUtcMidnight()); continue; }
         if (transient) break;
         continue;
       }
@@ -95,11 +93,11 @@ async function ask(system: string, userText: string, key: string, kind: string):
       const parts = body?.candidates?.[0]?.content?.parts;
       const text = Array.isArray(parts) ? parts.map((p: { text?: string }) => p?.text ?? '').join('').trim() : '';
       if (text) return { text, transient: false, rateLimited: false };
-      problem = `${model} empty reply`;
-    } catch (e) {
-      requestLog.push({ model, kind, status: null, ok: false, ms: Date.now() - startedAt, rate_limited: false });
+      problem = 'unavailable';
+    } catch {
+      if (requestLog.length === logIndex) requestLog.push({ model: diagnosticModel, kind, status: null, ok: false, ms: Date.now() - startedAt, rate_limited: false });
       transient = true;
-      problem = `${model} ${e instanceof Error ? e.message : String(e)}`;
+      problem = 'unavailable';
     }
   }
   return { text: null, transient, rateLimited, problem };
@@ -107,7 +105,8 @@ async function ask(system: string, userText: string, key: string, kind: string):
 
 async function activePrompt(db: Db, key: string): Promise<{ version: number; text: string } | null> {
   const { data, error } = await db.rpc('active_ai_prompt', { p_key: key });
-  if (error || !Array.isArray(data) || data.length === 0) return null;
+  if (error) throw new Error('ai_prompt_read_failed');
+  if (!Array.isArray(data) || data.length === 0) return null;
   return { version: data[0].version, text: data[0].text };
 }
 
@@ -139,35 +138,35 @@ type Candidate = {
   created_at: string;
 };
 
-async function attemptExplanation(db: Db, key: string, prompt: { version: number; text: string }, row: Candidate, anchor: Date, stats: Stats): Promise<void> {
+async function attemptExplanation(db: Db, key: string, prompt: { version: number; text: string }, row: Candidate, anchor: Date, stats: Stats, requestLog: RequestLog): Promise<void> {
   const now = new Date();
   let facts = row.ai_facts;
   if (!facts) {
-    await db.rpc('refresh_candidate_facts', { p_id: row.id });
-    const { data } = await db.from('signal_candidates').select('ai_facts').eq('id', row.id).single();
+    await db.rpc('refresh_candidate_facts', { p_id: row.id }).throwOnError();
+    const { data } = await db.from('signal_candidates').select('ai_facts').eq('id', row.id).single().throwOnError();
     facts = data?.ai_facts ?? null;
   }
   const failures = row.ai_failures ?? [];
   const attempts = (row.ai_attempts ?? 0) + 1;
   // Only a text that failed a check counts as a failed attempt, and only that can end in "gave up".
-  const fail = async (reason: string, rejected?: string) => {
+  const fail = async () => {
     const gaveUp = row.ai_until ? now.getTime() >= Date.parse(row.ai_until) : shouldGiveUp(anchor, now);
     await db
       .from('signal_candidates')
       .update({
         ai_status: gaveUp ? 'gave_up' : 'pending',
         ai_attempts: attempts,
-        ai_failures: keepLast(failures, { at: now.toISOString(), reason, ...(rejected ? { text: rejected.slice(0, 400) } : {}) }),
+        ai_failures: keepLast(failures, { at: now.toISOString(), reason: 'validation_failed' }),
         ai_next_at: gaveUp ? null : nextRetryAt(anchor, attempts, now).toISOString(),
       })
-      .eq('id', row.id);
+      .eq('id', row.id).select('id').single().throwOnError();
     stats.failed += 1;
-    stats.reasons.push(reason);
+    stats.reasons.push('validation_failed');
     if (gaveUp) stats.gave_up += 1;
   };
   // A rate limit, an outage or a timeout says nothing about the text. Wait longer each time, do not count an attempt, and move the
   // 24-hour limit by the same wait so the time spent waiting never causes "gave up".
-  const wait = async (problem: string) => {
+  const wait = async (problem: ProviderProblem = 'unavailable') => {
     const waitMinutes = providerBackoffMinutes(trailingProviderProblems(failures.map((f) => f.reason)));
     const next = new Date(now.getTime() + waitMinutes * 60_000);
     await db
@@ -177,14 +176,15 @@ async function attemptExplanation(db: Db, key: string, prompt: { version: number
         ai_next_at: next.toISOString(),
         ...(row.ai_until ? { ai_until: new Date(Date.parse(row.ai_until) + waitMinutes * 60_000).toISOString() } : {}),
       })
-      .eq('id', row.id);
+      .eq('id', row.id).select('id').single().throwOnError();
     stats.waiting += 1;
+    if (problem === 'rate_limited') stats.limited += 1;
     stats.reasons.push(`${PROVIDER_PREFIX}${problem}`);
   };
-  if (!facts) return fail('no facts could be measured for this signal');
+  if (!facts) return fail();
 
   const checkFacts = withDerivedFacts(facts);
-  const { data: note } = await db.rpc('active_rule_explainer', { p_rule: row.rule ?? '' });
+  const { data: note } = await db.rpc('active_rule_explainer', { p_rule: row.rule ?? '' }).throwOnError();
   // How the other texts for this rule began, so this one does not begin the same way.
   const { data: recent } = await db
     .from('signal_candidates')
@@ -194,32 +194,32 @@ async function attemptExplanation(db: Db, key: string, prompt: { version: number
     .not('ai_text', 'is', null)
     .neq('id', row.id)
     .order('created_at', { ascending: false })
-    .limit(6);
+    .limit(6).throwOnError();
   const recentTexts: string[] = (recent ?? []).map((r: { ai_text: string }) => r.ai_text);
   const avoid = recentTexts.map((t) => t.split(/\s+/).slice(0, 4).join(' '));
   const previous = checkFailures(failures).map((f) => f.reason);
   const user = `Facts:\n${JSON.stringify({ ...checkFacts, mentionable: undefined })}\n\nRule note:\n${JSON.stringify(note ?? {})}\n\nopening_style: ${openingStyleFor(row.id)}\navoid_openings: ${JSON.stringify(avoid)}\n${
     previous.length ? `previous_failures: ${JSON.stringify(previous)}\n` : ''
   }\nWrite the note. Plain text only.`;
-  const answer = await ask(prompt.text, user, key, 'explanation');
+  const answer = await ask(prompt.text, user, key, 'explanation', requestLog);
   if (answer.rateLimited) stats.rate_limited = true;
-  if (!answer.text) return wait(answer.problem ?? 'no reply');
+  if (!answer.text) return wait(answer.problem);
   const checked = checkGeneratedText(answer.text, checkFacts, 'explanation', { recentTexts });
-  if (!checked.ok) return fail(checked.reason, answer.text);
+  if (!checked.ok) return fail();
   await db
     .from('signal_candidates')
     .update({ ai_text: checked.text, ai_status: 'done', ai_version: prompt.version, ai_attempts: attempts, ai_failures: [], ai_next_at: null })
-    .eq('id', row.id);
+    .eq('id', row.id).select('id').single().throwOnError();
   stats.ready += 1;
 }
 
-type Stats = { tried: number; ready: number; failed: number; waiting: number; gave_up: number; rate_limited: boolean; reasons: string[]; note?: string };
-const newStats = (): Stats => ({ tried: 0, ready: 0, failed: 0, waiting: 0, gave_up: 0, rate_limited: false, reasons: [] });
+type Stats = { tried: number; ready: number; failed: number; waiting: number; limited: number; gave_up: number; rate_limited: boolean; reasons: string[]; note?: string };
+const newStats = (): Stats => ({ tried: 0, ready: 0, failed: 0, waiting: 0, limited: 0, gave_up: 0, rate_limited: false, reasons: [] });
 
-export async function generateExplanations(db: Db, key: string) {
+export async function generateExplanations(db: Db, key: string, requestLog: RequestLog = []) {
   const stats = { fresh: newStats(), retry: newStats() };
   // Close out anything whose time is up or whose signal has closed. These keep showing their facts.
-  await db.rpc('close_out_explanations');
+  await db.rpc('close_out_explanations').throwOnError();
   if (!key) return { ...stats, note: 'no Gemini key; signals show their facts' };
   const prompt = await activePrompt(db, 'signal_text');
   if (!prompt) return { ...stats, note: 'no active prompt; signals show their facts' };
@@ -265,10 +265,10 @@ export async function generateExplanations(db: Db, key: string) {
     if (stats.fresh.rate_limited) break;
     stats.fresh.tried += 1;
     try {
-      await attemptExplanation(db, key, prompt, row, new Date(row.created_at), stats.fresh);
-    } catch (e) {
+      await attemptExplanation(db, key, prompt, row, new Date(row.created_at), stats.fresh, requestLog);
+    } catch {
       stats.fresh.failed += 1;
-      stats.fresh.reasons.push(`error: ${e instanceof Error ? e.message : String(e)}`);
+      stats.fresh.reasons.push('ai_operation_failed');
     }
   }
   const retries = dueRows as (Candidate & { published_at: string })[];
@@ -276,10 +276,10 @@ export async function generateExplanations(db: Db, key: string) {
     if (stats.fresh.rate_limited || stats.retry.rate_limited) break;
     stats.retry.tried += 1;
     try {
-      await attemptExplanation(db, key, prompt, row, new Date(row.published_at ?? row.created_at), stats.retry);
-    } catch (e) {
+      await attemptExplanation(db, key, prompt, row, new Date(row.published_at ?? row.created_at), stats.retry, requestLog);
+    } catch {
       stats.retry.failed += 1;
-      stats.retry.reasons.push(`error: ${e instanceof Error ? e.message : String(e)}`);
+      stats.retry.reasons.push('ai_operation_failed');
     }
   }
   return stats;
@@ -289,7 +289,7 @@ export async function generateExplanations(db: Db, key: string) {
 // "How it closed"
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-export async function generateCloseTexts(db: Db, key: string) {
+export async function generateCloseTexts(db: Db, key: string, requestLog: RequestLog = []) {
   const stats = newStats();
   if (!key) return { ...stats, note: 'no Gemini key' };
   const prompt = await activePrompt(db, 'close_text');
@@ -310,35 +310,35 @@ export async function generateCloseTexts(db: Db, key: string) {
     .limit(CLOSE_PER_RUN);
   if (error) throw new Error(error.message);
   // How the last few texts began, so a new one does not start the same way.
-  const { data: recent } = await db.from('signals').select('close_text').eq('close_text_status', 'ready').not('close_text', 'is', null).order('closed_at', { ascending: false }).limit(4);
+  const { data: recent } = await db.from('signals').select('close_text').eq('close_text_status', 'ready').not('close_text', 'is', null).order('closed_at', { ascending: false }).limit(4).throwOnError();
   const recentTexts: string[] = (recent ?? []).map((r: { close_text: string }) => r.close_text);
   for (const row of rows ?? []) {
     if (stats.rate_limited) break;
     stats.tried += 1;
     const asset = row.assets as { symbol: string; name: string; price_decimals: number };
-    const { data: events } = await db.from('signal_events').select('kind, price, occurred_at').eq('signal_id', row.id).order('occurred_at');
+    const { data: events } = await db.from('signal_events').select('kind, price, occurred_at').eq('signal_id', row.id).order('occurred_at').throwOnError();
     const facts = buildCloseFacts(row, events ?? [], asset);
     const attempts = (row.close_text_attempts ?? 0) + 1;
     const failures: Failure[] = row.close_text_failures ?? [];
     const anchor = new Date(row.closed_at ?? row.published_at);
-    const fail = async (reason: string, rejected?: string) => {
+    const fail = async () => {
       const gaveUp = row.close_text_until ? Date.now() >= Date.parse(row.close_text_until) : shouldGiveUp(anchor, new Date());
       await db
         .from('signals')
         .update({
           close_text_status: gaveUp ? 'gave_up' : 'pending',
           close_text_attempts: attempts,
-          close_text_failures: keepLast(failures, { at: new Date().toISOString(), reason, ...(rejected ? { text: rejected.slice(0, 400) } : {}) }),
+          close_text_failures: keepLast(failures, { at: new Date().toISOString(), reason: 'validation_failed' }),
           close_text_next_at: gaveUp ? null : nextRetryAt(anchor, attempts, new Date()).toISOString(),
           close_text_facts: facts,
         })
-        .eq('id', row.id);
+        .eq('id', row.id).select('id').single().throwOnError();
       stats.failed += 1;
-      stats.reasons.push(reason);
+      stats.reasons.push('validation_failed');
       if (gaveUp) stats.gave_up += 1;
     };
     // A rate limit or an outage is not a failed attempt: wait longer each time and move the 24-hour limit by the wait.
-    const wait = async (problem: string) => {
+    const wait = async (problem: ProviderProblem = 'unavailable') => {
       const waitMinutes = providerBackoffMinutes(trailingProviderProblems(failures.map((f) => f.reason)));
       await db
         .from('signals')
@@ -347,8 +347,9 @@ export async function generateCloseTexts(db: Db, key: string) {
           close_text_next_at: new Date(Date.now() + waitMinutes * 60_000).toISOString(),
           ...(row.close_text_until ? { close_text_until: new Date(Date.parse(row.close_text_until) + waitMinutes * 60_000).toISOString() } : {}),
         })
-        .eq('id', row.id);
+        .eq('id', row.id).select('id').single().throwOnError();
       stats.waiting += 1;
+      if (problem === 'rate_limited') stats.limited += 1;
       stats.reasons.push(`${PROVIDER_PREFIX}${problem}`);
     };
     const avoid = recentTexts.map((t) => t.split(/\s+/).slice(0, 2).join(' '));
@@ -356,21 +357,21 @@ export async function generateCloseTexts(db: Db, key: string) {
     const user = `Facts (this signal has closed):\n${JSON.stringify(facts)}\n\navoid_openings: ${JSON.stringify(avoid)}\n${
       previous.length ? `previous_failures: ${JSON.stringify(previous)}\n` : ''
     }\nWrite the note. Plain text only.`;
-    const answer = await ask(prompt.text, user, key, 'close');
+    const answer = await ask(prompt.text, user, key, 'close', requestLog);
     if (answer.rateLimited) stats.rate_limited = true;
     if (!answer.text) {
-      await wait(answer.problem ?? 'no reply');
+      await wait(answer.problem);
       continue;
     }
     const checked = checkGeneratedText(answer.text, facts, 'close', { recentTexts });
     if (!checked.ok) {
-      await fail(checked.reason, answer.text);
+      await fail();
       continue;
     }
     await db
       .from('signals')
       .update({ close_text: checked.text, close_text_status: 'ready', close_text_version: prompt.version, close_text_attempts: attempts, close_text_failures: [], close_text_next_at: null, close_text_facts: facts })
-      .eq('id', row.id);
+      .eq('id', row.id).select('id').single().throwOnError();
     recentTexts.unshift(checked.text);
     stats.ready += 1;
   }

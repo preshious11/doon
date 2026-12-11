@@ -41,7 +41,7 @@ begin
   delete from candles where timeframe = '1h';
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char((date_trunc('hour', now()) - interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
   assert circuit_check() is null, 'quiet when all is well';
-  for i in 1..6 loop insert into pipeline_requests (request_id, requested_at, timed_out, status_code, answered_at) values (900000 + i, now() - make_interval(mins => 10 - i), true, null, now()); end loop;
+  for i in 1..6 loop insert into pipeline_runs (requested_at, finished_at, outcome) values (now() - make_interval(mins => 10 - i),now(),'required_failure'); end loop;
   r := circuit_check();
   assert r like 'the pipeline failed or timed out 6 times in a row', 'tripped by six failures: ' || coalesce(r, 'null');
 end $$;
@@ -120,7 +120,7 @@ begin
   assert dispatch_operator_alerts() = 0 and (select status from operator_alerts where operator_alerts.id = aid) = 'pending', 'stays pending with no channel';
   insert into operator_settings (key, value) values ('push_token', 'ExponentPushToken[owner]');
   assert dispatch_operator_alerts() >= 1, 'sent once a phone is set';
-  assert (select status from operator_alerts where operator_alerts.id = aid) = 'sent' and (select channels from operator_alerts where operator_alerts.id = aid) = 'push', 'recorded as sent by push';
+  assert (select status from operator_alerts where operator_alerts.id = aid) = 'queued' and exists(select from operator_alert_attempts where alert_id=aid and channel='push' and state='queued'), 'recorded as queued on the push channel';
   assert not has_table_privilege('authenticated', 'operator_settings', 'SELECT') and not has_table_privilege('anon', 'operator_alerts', 'SELECT'), 'closed to the app';
 end $$;
 
