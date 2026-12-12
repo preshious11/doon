@@ -169,6 +169,8 @@ end $$;
 do $$
 declare a uuid; sid uuid; u uuid := gen_random_uuid(); n int;
 begin
+  perform set_config('request.jwt.claim.sub',gen_random_uuid()::text,true);
+  insert into auth.users(id,raw_user_meta_data) values(auth.uid(),jsonb_build_object('terms_version',(select value from app_flags where key='terms_version')));
   select id into a from assets where asset_class = 'crypto' limit 1;
   update signals set status = 'cancelled', closed_at = now() where asset_id = a and not is_sample and status in ('active', 'tp1_hit', 'tp2_hit');
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, status, is_sample, published_at, expires_at)

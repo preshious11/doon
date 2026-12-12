@@ -86,6 +86,7 @@ begin
   update signals set status = 'cancelled', closed_at = now() where asset_id = aid and not is_sample and status in ('active', 'tp1_hit', 'tp2_hit');
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, tp2, tp3, status, is_sample, published_at, expires_at)
   values (aid, 'buy', '1h', 100, 97, 103, 106, 109, 'active', false, now(), now() + interval '1 day') returning id into sid;
+  update profiles set terms_version=(select value from app_flags where key='terms_version'), terms_accepted_at=now() where id in (a,b);
   insert into journal_entries (user_id, signal_id, note) values (b, sid, 'b private note');
   insert into journal_entries (user_id, signal_id, note) values (a, sid, 'a own note');
   select to_jsonb(t) into strict before_a from journal_entries t where user_id = a;
@@ -557,6 +558,7 @@ begin
   update signals set status = 'cancelled', closed_at = now() where asset_id = aid and not is_sample and status in ('active', 'tp1_hit', 'tp2_hit');
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, status, is_sample, published_at, expires_at)
   values (aid, 'buy', '1h', 100, 97, 103, 'active', false, now(), now() + interval '1 day') returning id into sid;
+  update profiles set terms_version=(select value from app_flags where key='terms_version'), terms_accepted_at=now() where id in (a,b);
   insert into journal_entries (user_id, signal_id, note) values (a, sid, 'a'), (b, sid, 'b one');
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
   perform set_config('request.jwt.claim.sub', a::text, true);
@@ -576,7 +578,7 @@ begin
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.prosecdef
     and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))
-    and p.proname not in ('accept_terms', 'current_legal', 'delete_my_account', 'quiet_market_summary', 'report_app_error', 'app_status', 'export_my_data')
+    and p.proname not in ('accept_terms', 'current_legal', 'delete_my_account', 'quiet_market_summary', 'report_app_error', 'app_status', 'export_my_data', 'terms_eligible', 'terms_status')
     and not (not has_function_privilege('anon',p.oid,'execute') and p.oid in (
       'public.new_push_installation()'::regprocedure, 'public.begin_push_enrollment(uuid,text,uuid,text,text)'::regprocedure,
       'public.complete_push_enrollment(uuid,text,uuid,uuid,text,text)'::regprocedure))

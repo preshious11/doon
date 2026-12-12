@@ -19,9 +19,9 @@ test('a new version asks everyone again', () => {
   assert.equal(t.needsTermsAcceptance('2026-11-24', '2027-02-01'), true);
 });
 
-test('nobody is blocked when the current version is not known', () => {
-  assert.equal(t.needsTermsAcceptance(null, undefined), false);
-  assert.equal(t.needsTermsAcceptance(null, ''), false);
+test('unknown required terms never authorize access', () => {
+  assert.equal(t.needsTermsAcceptance(null, undefined), true);
+  assert.equal(t.needsTermsAcceptance(null, ''), true);
 });
 
 test('Accept stays disabled until the very end of long text', () => {
@@ -64,7 +64,7 @@ test('the gate shows the sign-up agreement for a new provider account, the one-t
   assert.equal(t.termsGateMode(null, '2026-11-24', ago(10 * 24 * 3600 * 1000), NOW), 'returning');
   assert.equal(t.termsGateMode('2026-11-24', '2026-11-24', ago(10_000), NOW), 'none');
   assert.equal(t.termsGateMode('2026-11-24', '2026-12-31', ago(10 * 24 * 3600 * 1000), NOW), 'returning');
-  assert.equal(t.termsGateMode(null, undefined, ago(10_000), NOW), 'none');
+  assert.equal(t.termsGateMode(null, undefined, ago(10_000), NOW), 'new');
 });
 
 test('a normal sign-in of someone who accepted never shows anything', () => {

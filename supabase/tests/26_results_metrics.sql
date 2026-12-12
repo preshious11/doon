@@ -71,6 +71,7 @@ begin
   select id into sid from signals where status = 'expired' and entry_price = 100 and stop_loss = 90 order by created_at desc limit 1;
   insert into signal_events (signal_id, kind, price) values (sid, 'expired', 104);
   perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
+  perform public.accept_terms((select value from public.app_flags where key='terms_version'));
   set local role authenticated;
   select jsonb_agg(to_jsonb(s) order by period, asset_class, symbol) into before_stats from signal_stats s;
   select * into r from results_summary where dimension = 'all';
@@ -100,6 +101,7 @@ declare u uuid := gen_random_uuid(); r record;
 begin
   insert into auth.users (id, email, instance_id, aud, role) values (u, 'empty@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated');
   perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
+  perform public.accept_terms((select value from public.app_flags where key='terms_version'));
   set local role authenticated;
   select * into r from results_summary;
   assert r.dimension = 'all' and r.n = 0 and r.first_target_rate is null and r.short_record, 'one empty row';

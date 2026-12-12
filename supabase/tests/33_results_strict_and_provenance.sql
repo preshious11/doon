@@ -7,6 +7,7 @@ begin
   delete from user_markets where user_id = u;
   insert into user_markets (user_id, asset_class) select u, c from unnest(enum_range(null::asset_class)) c;
   perform set_config('request.jwt.claim.sub', u::text, true);
+  perform public.accept_terms((select value from public.app_flags where key='terms_version'));
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, tp2, tp3, status, is_sample, published_at, entry_reached_at, closed_at, result_r, highest_tp, rule)
   select a.id, 'buy', '1h', 100, 97, 103, 106, 109, v.st::signal_status, false, now() - interval '2 days' + v.i * interval '1 hour', now() - interval '2 days', now() - interval '1 day' + v.i * interval '1 hour', v.r, v.tp, 'ema_cross'
   from (select id from assets where asset_class = 'crypto' limit 1) a,
@@ -29,6 +30,7 @@ begin
   delete from user_markets where user_id = u;
   insert into user_markets (user_id, asset_class) values (u, 'crypto');
   perform set_config('request.jwt.claim.sub', u::text, true);
+  perform public.accept_terms((select value from public.app_flags where key='terms_version'));
   select id into a from assets where asset_class = 'crypto' limit 1;
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, tp2, tp3, status, is_sample, published_at, entry_reached_at, closed_at, result_r, highest_tp, rule)
   values (a, 'buy', '1h', 100, 97, 103, 106, 109, 'stopped', false, now() - interval '3 days', now() - interval '3 days', now() - interval '2 days', -1, 0, 'breakout') returning id into sid;

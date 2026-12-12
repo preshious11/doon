@@ -2,6 +2,8 @@
 do $$
 declare a uuid; before_n int; r record;
 begin
+  perform set_config('request.jwt.claim.sub',gen_random_uuid()::text,true);
+  insert into auth.users(id,raw_user_meta_data) values(auth.uid(),jsonb_build_object('terms_version',(select value from app_flags where key='terms_version')));
   select id into a from assets where asset_class = 'crypto' limit 1;
   select coalesce(max(closed_count), 0) into before_n from live_record;
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, tp2, tp3, status, is_sample, published_at, entry_reached_at, closed_at, result_r, highest_tp, rule)
