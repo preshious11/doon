@@ -55,6 +55,6 @@ begin
   select value into old_version from app_flags where key = 'terms_version';
   insert into auth.users (id, email, instance_id, aud, role) values (u, 'terms2@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated');
   update profiles set terms_version = old_version, terms_accepted_at = now() where id = u;
-  update app_flags set value = '2099-01-01' where key = 'terms_version';
+  perform activate_terms('2099-01-01',(select jsonb_agg(jsonb_build_object('kind',kind,'title',title,'updated_label',updated_label,'sections',sections)) from current_legal()));
   assert (select terms_version is distinct from (select value from app_flags where key = 'terms_version') from profiles where id = u), 'after a new version is published the person has not accepted it';
 end $$;

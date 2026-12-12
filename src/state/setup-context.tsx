@@ -99,7 +99,9 @@ function AccountSetup({ children, account, theme, setTheme, hapticsOn, setHaptic
   });
 
   useEffect(() => {
-    if (!userId || status !== 'ready') return;
+    // Own-account preferences remain readable while terms block the product catalogue.
+    // Catalogue-backed labels are rehydrated when the catalogue becomes ready.
+    if (!userId || (status !== 'ready' && status !== 'idle')) return;
     let cancelled = false;
     loadUserState(userId)
       .then((saved) => {

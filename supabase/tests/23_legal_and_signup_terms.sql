@@ -9,8 +9,10 @@ begin
   assert (select version from current_legal() limit 1) = (select value from app_flags where key = 'terms_version'), 'it is the current version';
   assert (select jsonb_array_length(sections) > 0 from current_legal() where kind = 'terms'), 'the terms have sections';
   assert not has_table_privilege('anon', 'legal_documents', 'SELECT'), 'the table itself is not readable';
-  update app_flags set value = '2099-01-01' where key = 'terms_version';
-  assert (select count(*) from current_legal()) = 0, 'after a new version is set and before it is written, nothing is returned';
+  begin update app_flags set value = '2099-01-01' where key = 'terms_version';
+    assert false, 'missing documents cannot become active';
+  exception when raise_exception then assert sqlerrm='terms_documents_required'; end;
+  assert (select count(*) from current_legal()) = 2, 'the valid document pair remains active';
 end $$;
 
 -- test: sign-up records the accepted version only when it is the current one, with the database clock

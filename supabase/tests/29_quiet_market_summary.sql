@@ -7,6 +7,7 @@ begin
   insert into auth.users (id, email, instance_id, aud, role) values (u, 'quiet@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated');
   insert into user_markets (user_id, asset_class) values (u, 'crypto') on conflict do nothing;
   perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
+  perform public.accept_terms((select value from public.app_flags where key='terms_version'));
   set local role authenticated;
   before_s := quiet_market_summary();
   reset role;
@@ -53,6 +54,7 @@ begin
   insert into signal_candidates (asset_id, direction, entry_price, stop_loss, tp1, timeframe, rule, status, rejection_reason)
   values (a, 'buy', 100, 95, 105, '1h', 'breakout', 'rejected', 'market is closed');
   perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
+  perform public.accept_terms((select value from public.app_flags where key='terms_version'));
   set local role authenticated;
   s := quiet_market_summary();
   reset role;

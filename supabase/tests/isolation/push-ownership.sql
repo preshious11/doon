@@ -94,6 +94,7 @@ do $$ declare a client_state; g uuid; newer uuid; expired uuid; begin
    exception when raise_exception then assert sqlerrm='verification rate limited'; exit; end;
    assert n<8, 'reservations must be bounded';
  end loop;
+ perform accept_terms((select value from app_flags where key='terms_version'));
  update push_tokens set expires_at=clock_timestamp()-interval '1 second' where id=newer;
  insert into notification_log(user_id,status,kind) values(auth.uid(),'pending','new_signal');
  assert dispatch_pending_pushes()=0;

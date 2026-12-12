@@ -9,6 +9,7 @@ begin
   insert into auth.users (id, email, instance_id, aud, role) values (ub, 'jb@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated');
 
   perform set_config('request.jwt.claims', json_build_object('sub', ua, 'role', 'authenticated')::text, true);
+  perform public.accept_terms((select value from public.app_flags where key='terms_version'));
   set local role authenticated;
   insert into journal_entries (signal_id, note) values (sid, 'my first trade') returning id into ea;
   assert (select user_id from journal_entries where id = ea) = ua, 'the entry belongs to the signed-in person without sending an id';
@@ -16,6 +17,7 @@ begin
 
   select to_jsonb(j) into strict before_entry from journal_entries j where id = ea and user_id = ua;
   perform set_config('request.jwt.claims', json_build_object('sub', ub, 'role', 'authenticated')::text, true);
+  perform public.accept_terms((select value from public.app_flags where key='terms_version'));
   set local role authenticated;
   select count(*) into n from journal_entries;
   assert n = 0, 'another person sees nothing, got ' || n;
@@ -50,6 +52,7 @@ begin
   values (a, 'buy', '1h', 100, 95, 105, 110, 'active', false, now(), now() + interval '1 day', now()) returning id into sid;
   insert into auth.users (id, email, instance_id, aud, role) values (u, 'jc@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated');
   perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
+  perform public.accept_terms((select value from public.app_flags where key='terms_version'));
   set local role authenticated;
   insert into journal_entries (signal_id) values (sid) returning id into ea;
   select * into r from journal_view where id = ea;
@@ -106,6 +109,7 @@ begin
   select id into s4 from signals where status = 'active' and timeframe = '4h' order by created_at desc limit 1;
   insert into auth.users (id, email, instance_id, aud, role) values (u, 'jd@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated');
   perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
+  perform public.accept_terms((select value from public.app_flags where key='terms_version'));
   set local role authenticated;
   select * into r from journal_summary;
   assert r.trades = 0 and r.closed = 0 and r.total_r is null and r.first_target_rate is null and r.short_record, 'an empty journal has no figures';
@@ -128,6 +132,7 @@ begin
   values (a, 'buy', '15m', 100, 95, 105, 'cancelled', false, now(), now()) returning id into sid;
   insert into auth.users (id, email, instance_id, aud, role) values (u, 'je@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated');
   perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
+  perform public.accept_terms((select value from public.app_flags where key='terms_version'));
   set local role authenticated;
   insert into journal_entries (signal_id, note) values (sid, 'first') returning id into ea;
   delete from journal_entries where id = ea;

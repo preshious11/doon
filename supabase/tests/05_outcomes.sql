@@ -229,10 +229,12 @@ begin
          (a2, 'buy', '1h', 1.10, 1.09, 1.11, 'stopped', 0, -1.00, false, now() - interval '2 days', now() - interval '1 day');
 
   perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
+  perform public.accept_terms((select value from public.app_flags where key='terms_version'));
   select * into st from signal_stats where period = 'all' and asset_class = 'all' and symbol = 'all';
   assert st.closed_count = 1 and st.wins = 1 and st.net_r = 1.00, 'joined user sees only their own crypto signal: ' || coalesce(row_to_json(st)::text, 'no row');
 
   perform set_config('request.jwt.claims', json_build_object('sub', u_new, 'role', 'authenticated')::text, true);
+  perform public.accept_terms((select value from public.app_flags where key='terms_version'));
   select count(*) into n from signal_stats;
   assert n = 0, 'a brand new user has no statistics, found ' || n || ' rows';
 
