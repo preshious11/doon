@@ -12,10 +12,14 @@
       }
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "environment": "preview",
+      "env": { "DOON_APP_ENV": "staging" }
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "environment": "production",
+      "env": { "DOON_APP_ENV": "production" }
     }
   },
   "submit": {
