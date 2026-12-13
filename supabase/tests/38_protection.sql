@@ -154,11 +154,18 @@ begin
   assert coalesce((select value from vetting_settings where key = 'rule_enabled:breakout'), 'true') in ('true', 'false'), 'nothing was changed by the review itself';
 end $$;
 
--- test: app error reports are capped, store no person, and cannot be read by the app
+-- test: app error reports store fixed diagnostics and cannot be read by the app
 do $$
 begin
-  perform report_app_error(repeat('x', 900), repeat('y', 3000), 'stats', 'android', '1.0.0');
-  assert (select length(message) from app_errors) = 500 and (select length(stack) from app_errors) = 2000, 'sizes are capped';
+  perform report_app_error('https://example.test/?token=secret-canary', 'private@example.test',
+    'private@example.test', 'android', 'secret-canary');
+  assert exists (select from app_errors where message = 'legacy_error' and stack is null
+    and screen is null and platform = 'android' and app_version is null), 'legacy data is replaced with a fixed code';
+  perform report_app_error('js_fatal', 'secret-canary', null, 'private@example.test');
+  assert exists (select from app_errors where message = 'js_fatal' and platform is null and stack is null),
+    'structured event survives and unknown platform is discarded';
+  assert not exists (select from app_errors r where to_jsonb(r)::text like '%canary%'
+    or to_jsonb(r)::text like '%private@example.test%'), 'canaries are absent';
   assert has_function_privilege('anon', 'report_app_error(text, text, text, text, text)', 'EXECUTE'), 'the app can send a report';
   assert not has_table_privilege('authenticated', 'app_errors', 'SELECT'), 'but not read them';
 end $$;
