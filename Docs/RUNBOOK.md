@@ -40,6 +40,31 @@ Every migration has a rollback file with the same name in `supabase/rollbacks/*.
 ## Daily routine (5 minutes)
 `node supabase/dev/status.js`, read any alert, and check the backup line. Weekly: read the weekly summary and decide on any pause recommendation.
 
+## DOON-110 retention and cleanup
+
+The existing `prune-logs` pg_cron job keeps its 03:25 schedule and runs one top-level `CALL doon_retention.run_nightly()`. Submit that call on its own, outside any explicit transaction. The procedure commits after each table batch and moves between tables in turn. Each batch deletes at most 1,000 rows. Challenge batches delete at most 200 under the Expo send lock, which releases at each commit. The nightly caps are 80,000 provider ledger rows, 25,000 completed cron runs, 45,000 push challenges, 500 rule markers, and 250 completed ingestion trackers. The procedure stops starting batches after 90 seconds and leaves remaining work for later runs. Every cutoff uses database time.
+
+| Records | Existing policy used by the migration |
+| --- | --- |
+| `provider_calls`, completed `cron.job_run_details` | 14 days. The unscheduled legacy quote worker keeps its existing three-day provider ledger cutoff if invoked. |
+| `rule_runs` | Seven days in the collector and 14 days in scheduled cleanup. Preserve the marker for the latest eligible candle in each series. |
+| `ingest_requests` | Two days in the ingestion worker and 14 days in scheduled fallback. Only requests with recorded completion are eligible for deletion. |
+| `news_requests` | One hour before an unresolved request can enter missing-response observation. A reconciled news response still consumes its tracker in the response transaction. |
+| `pipeline_requests` on main | 30-day answered-history window, with the current breaker sample protected. Older requests answered recently retain the existing 30-day window from the time the answer was recorded. Unanswered requests stay available for reconciliation. |
+| `push_challenges` | Five minutes to prove ownership and one day before physical cleanup. Endpoint, account and installation budgets still count one hour of reservations, and the global budget still counts one minute. The scheduled job takes the Expo send lock before touching challenge rows. |
+
+For ingestion and news, a tracker past its existing cutoff can record a missing response. A second probe can mark its outcome unknown if at least 15 seconds have elapsed since the first recorded observation and neither a queue entry nor a response is visible. The observation uses the database clock at the probe. An unknown outcome remains eligible for reconciliation, including when a response arrives asynchronously after the second observation. Only consuming a response establishes completion. Cleanup leaves shared pg_net storage under the extension's control. Unresolved legacy quote trackers also stay available for reconciliation. Foreground workers keep observation evidence on their own request rows and never update scheduled status while holding provider locks.
+
+Authorized database operators can read `doon_retention.health` and `doon_retention.scheduled_run`. The singleton run record tracks committed deletes, skips, saturation, and the longest measured batch and challenge send-lock durations through commit. The lock measurement starts immediately before the nonblocking acquisition attempt and ends immediately after commit. `zero_work` is a completed run. `partial` means some work was skipped or the time budget ran out. `saturated` means a table hit its per-run cap. A failed batch rolls back independently, preserves prior progress, records its SQLSTATE, and reports a sanitized failure to pg_cron. An interrupted run with an expired deadline also appears failed. The operator check alerts on missing, disabled, failed, overdue, partial or saturated cleanup. Detecting a stopped scheduler still requires checking operator status independently.
+
+DOON-105 retains its own pipeline execution and operator attempt lifecycle. It replaces the main pipeline reconciler, including its answered-request deletion. Review bounded deletion in that reconciler when DOON-105 is integrated. Cleanup health runs through the `circuit_check()` call shared by main and DOON-105's operator checks. Review the DOON-109 release acceptance and cleanup test registration when its validation workflow is integrated. Deployment stays disabled.
+
+New app crash reports send a fixed fatal or uncaught code plus an enumerated platform. Older clients can use the existing RPC signature; unknown messages are stored only as `legacy_error`. Stacks, screen names, version text and other caller-supplied strings are discarded by the intake function. Historical `app_errors` need an owner decision on access, sanitization, retention and disposal, including backup copies.
+
+Notification history, delivery batches and receipts, installations and tokens, operator alerts and attempts, pipeline runs, journals and preferences, terms and audit evidence, and published signals and provenance have no new deletion policy. Existing candle trimming rules remain in effect. A future owner decision must cover account export, security evidence and ambiguous provider outcomes before housekeeping changes any of those records.
+
+Before deployment, verify extension permissions, scheduler timezone and health from an isolated staging rehearsal. Measure index-build locks during the migration and review the synthetic cleanup SQL and isolation checks. Recover through a reviewed forward migration. Already deleted rows can only be recovered from an approved backup.
+
 ## Maintenance mode and minimum version
 Both are rows in `app_flags`, read by the app before sign-in (`app_status()`); if the check cannot be reached the app opens normally.
 - Maintenance on: `update app_flags set value = 'true' where key = 'maintenance_mode';` The app shows a "Doon is being updated" screen. Off: set it back to `'false'`.

@@ -14,10 +14,10 @@ test('a signal can be entered for two bars of its own timeframe, then it is no l
   assert.equal(win.entryValidUntil(p, 'weekly'), null, 'an unknown timeframe never expires a signal by guesswork');
 });
 
-test('the error report keeps only the error text and the stack, never an object with people or money in it', () => {
+test('the error report sends only a fixed code and platform', () => {
   const src = require('node:fs').readFileSync('src/lib/error-report.ts', 'utf8');
-  for (const forbidden of ['user_id', 'email', 'session', 'price', 'signal']) assert.ok(!new RegExp(forbidden, 'i').test(src.replace(/^\/\/.*$/gm, '')), 'does not touch ' + forbidden);
-  assert.ok(src.includes("p_platform: Platform.OS") && src.includes('report_app_error'));
+  assert.match(src, /supabase\.rpc\('report_app_error',\s*\{\s*p_message: fatal === true \? 'js_fatal' : 'js_uncaught',\s*p_platform: Platform\.OS,\s*\}/);
+  assert.match(src, /reportError\(fatal\);\s*previous\(error, fatal\)/);
 });
 
 test('a version below the minimum is older, compared number by number', () => {
