@@ -37,5 +37,17 @@
   "36_ai_request_log.sql": [1,"355a9a703d8801b33d3e5b499225909183a6a0493fce2fc9c9be38ca4a2825d0"],
   "37_live_record_and_pipeline_log.sql": [3,"2366aef6757d8071691257a8a1a95b2eec60b729a6e41b580caa46b9c0eea878"],
   "38_protection.sql": [12,"e138fe15ed25ccebdc28b47422b3981585ee1d4d798ac200a60e119a827bbf13"],
-  "39_rls_isolation.sql": [12,"d28fd8838b7ecb31f68b99dbab462f18e41d11054424b53c1badcac734426390"]
+  "39_rls_isolation.sql": [12,"e914d31973d78ee60011486782f55fbe1c97035144847098f4f67d0554300b5b"],
+  "40_strict_entry.sql": [1,"d6fa7f182214882dc72fb328f058341d9ae4f569bf7a527e599cf94819a80919"],
+  "41_app_status.sql": [1,"18f4c5a4d603333615dc5a0565ebc1d3aa55661e6354fcbd9b52c6679331849f"],
+  "42_account_deletion.sql": [1,"8db1c374e16b5fc1d8db2ee347a60e58d8103ab519c2a494827883ca837d5cb7"],
+  "43_export_my_data.sql": [1,"736015f8143f04875de991c12f1d0333385a22607c4327580f87f5698c8e35a3"],
+  "44_log_retention.sql": [1,"187413a5e587cd6e92cb6d897e68774b186eafa2c253c4698b33ff94b6cd4902"],
+  "45_breaker_per_market.sql": [1,"6506397eb63112dac1dee22cf9e69a46fbf65d7f6b1b02393a9c2c10a3bcf7da"],
+  "46_market_close_alerts.sql": [1,"089e8863b77b8f1811bea0a3dfdc54ca634cdf2f78c9e6abcf7a4e888d877062"],
+  "47_vet_rule_switch.sql": [1,"dcae11f857711e0ccaabfcc73037c42c31d38a924f55c1f70cb127e3cbcad971"],
+  "48_marks_hourly.sql": [1,"e98edff02a6bcef3eff6775f00c7c0c9d4c0df3575adad11fc114c01e8c1019b"],
+  "49_close_at_market_close.sql": [1,"2ac61432718b7e752aa2929146770d5ec5a3632b6cb2275f31560851d64a1bcd"],
+  "50_breaker_self_healing.sql": [3,"38483d45af2346fbc3b70403266a8c81c646dee28b207d8d1246159fa0b7a7a7"],
+  "51_retention_config.sql": [3,"a85fcf545914594874d8f3d25febc6185bdcd18b6f3b04011d5f2285881e7839"]
 }
