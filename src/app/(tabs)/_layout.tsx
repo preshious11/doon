@@ -4,6 +4,7 @@ import { useRef, type ComponentRef } from 'react';
 import { View } from 'react-native';
 
 import { FloatingTabBar } from '@/components/floating-tab-bar';
+import { ChartWarmup } from '@/components/trading-view-chart';
 import { useDoubleBackToExit } from '@/hooks/double-back-exit';
 import { HideOnScrollProvider } from '@/hooks/hide-on-scroll';
 import { createStyles, useColors } from '@/theme/theme-context';
@@ -29,6 +30,7 @@ export default function TabsLayout() {
         </Tabs>
       </BlurTargetView>
       <FloatingTabBar blurTarget={blurTarget} />
+      <ChartWarmup />
     </View>
     </HideOnScrollProvider>
   );
