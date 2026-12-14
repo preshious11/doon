@@ -58,4 +58,4 @@ jobs:
         with:
           node-version: 22.14.0
       - name: Native Edge type checks
-        run: npx --yes deno@2.1.4 check supabase/functions/run-pipeline/index.ts supabase/functions/push-challenge/index.ts
+        run: npx --yes deno@2.9.9 check --frozen supabase/functions/run-pipeline/index.ts supabase/functions/push-challenge/index.ts
