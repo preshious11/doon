@@ -1,17 +1,10 @@
-// Load test on the scratch database only (refuses anything else): 10,000 users, 1,000 open signals (plus 4,000 closed), 50 notifications per user for today.
+// Load test on the local scratch database only (refuses any other database or host): 10,000 users, 1,000 open signals (plus 4,000 closed), 50 notifications per user for today.
 // Usage: node scripts/loadtest/run.js [--seed] [--measure] [--users 10000]
-const fs = require('fs');
-const path = require('path');
 const { Client } = require('pg');
-function env(n) {
-  const f = path.join(__dirname, '..', '..', '.env.local');
-  const l = fs.readFileSync(f, 'utf8').split(/\r?\n/).find((x) => x.startsWith(n + '='));
-  return l ? l.slice(n.length + 1).trim() : undefined;
-}
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const USERS = Number(arg('--users', 10000));
 const connect = async () => {
-  const c = new Client({ host: env('SUPABASE_DB_HOST'), port: 5432, user: env('SUPABASE_DB_USER'), password: env('SUPABASE_DB_PASSWORD'), database: 'doon_test', ssl: { rejectUnauthorized: false }, statement_timeout: 600000 });
+  const c = await require('../../supabase/dev/local-scratch').localScratchClient(Client, 'doon_test', { statement_timeout: 600000 });
   await c.connect();
   await c.query('set statement_timeout = 0');
   await c.query('set default_transaction_read_only = off');
