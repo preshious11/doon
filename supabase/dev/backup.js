@@ -16,7 +16,7 @@ function env(n) {
 const arg = (n) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
 const OUT = arg('--out') || process.env.DOON_BACKUP_DIR || path.join(process.env.USERPROFILE || process.env.HOME, 'doon-backups');
 const LABEL = arg('--label') || 'daily';
-const PAGE = 20000;
+const BLOCKS = 1000; // about 8 MB of table per query
 
 async function connect() {
   const c = new Client({
@@ -51,12 +51,16 @@ async function withRetry(fn) {
   for (const { s, t } of tabs) {
     const q = `"${s}"."${t}"`;
     try {
-      const total = Number((await withRetry((c) => c.query(`select count(*) n from ${q}`))).rows[0].n);
+      // Read the table in ranges of physical blocks (a TID range scan). The old "order by ctid limit/offset" sorted the whole table for every
+      // page and wrote tens of MB of temporary files each time, which pushed the database disk towards its limit during every backup.
+      const blocks = Number((await withRetry((c) => c.query(`select pg_relation_size('${q.replace(/'/g, "''")}') / current_setting('block_size')::int n`))).rows[0].n);
       const file = path.join(dir, 'data', `${s}.${t}.ndjson`);
       fs.writeFileSync(file, '');
-      for (let off = 0; off < total; off += PAGE) {
-        const rows = (await withRetry((c) => c.query(`select row_to_json(x) j from (select * from ${q} order by ctid limit ${PAGE} offset ${off}) x`))).rows;
-        fs.appendFileSync(file, rows.map((r) => JSON.stringify(r.j)).join('\n') + '\n');
+      let total = 0;
+      for (let from = 0; from <= blocks; from += BLOCKS) {
+        const rows = (await withRetry((c) => c.query(`select row_to_json(x) j from ${q} x where ctid >= '(${from},0)'::tid and ctid < '(${from + BLOCKS},0)'::tid`))).rows;
+        if (rows.length) fs.appendFileSync(file, rows.map((r) => JSON.stringify(r.j)).join('\n') + '\n');
+        total += rows.length;
       }
       info.tables[`${s}.${t}`] = total;
     } catch (e) { info.skipped[`${s}.${t}`] = e.message.slice(0, 80); }
