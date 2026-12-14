@@ -14,7 +14,7 @@ const { randomUUID } = require('node:crypto');
 const { MAX_DIAGNOSTIC_BYTES, parseFixtureDiagnostics, validateFixtureCompletion,
   verifyFixtureSource, fixtureFiles } = require('./fixture-diagnostics');
 const {
-  FIXTURE_SCHEMA, ValidationError, reportValidationFailure, resolveValidationDb, validateDatabase,
+  FIXTURE_SCHEMA, ValidationError, assertLocalServer, reportValidationFailure, resolveValidationDb, validateDatabase,
   verifyValidationDb, verifyFixturePrivileges, verifyMigrationOwnership, validationSession, validationCli,
 } = require('./validation-db');
 
@@ -83,16 +83,21 @@ class FixtureInterruption extends ValidationError {
   }
 }
 
+// The strict child gets only the fixture password; the admin child gets only the migration (owner) password.
 function runFixtureChild({ env, database, oid, signal, spawnChild = spawn, readFile = fs.readFileSync,
-  timeoutMs = 600000, killGraceMs = 3000, errorLog = console.error }) {
+  timeoutMs = 600000, killGraceMs = 3000, errorLog = console.error, runner = 'strict' }) {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(new FixtureInterruption());
+    if (runner !== 'strict' && runner !== 'admin') return reject(new ValidationError('Unknown fixture runner.'));
+    const admin = runner === 'admin';
     let child;
     try {
-      child = spawnChild(process.execPath, [path.join(__dirname, '..', 'tests', 'run.js'), oid, '--replay'], {
+      child = spawnChild(process.execPath, [path.join(__dirname, '..', 'tests', 'run.js'), oid, '--replay',
+        ...(admin ? ['--admin'] : [])], {
         env: {
           DOON_TEST_DB_APPROVAL_FILE: env.DOON_TEST_DB_APPROVAL_FILE,
-          DOON_TEST_DB_PASSWORD: env.DOON_TEST_DB_PASSWORD,
+          ...(admin ? { DOON_TEST_DB_MIGRATION_PASSWORD: env.DOON_TEST_DB_MIGRATION_PASSWORD }
+            : { DOON_TEST_DB_PASSWORD: env.DOON_TEST_DB_PASSWORD }),
           DOON_TEST_DB_NAME: database,
         },
         stdio: ['ignore', 'ignore', 'pipe'],
@@ -133,8 +138,8 @@ function runFixtureChild({ env, database, oid, signal, spawnChild = spawn, readF
       if (![0, 1, 130].includes(code)) return reject(new ValidationError('Fixture child exited unsuccessfully.'));
       const output = invalidOutput ? null : Buffer.concat(chunks, bytes).toString('utf8');
       const readFixture = (file) => readFile(path.join(__dirname, '..', 'tests', file), 'utf8');
-      const records = output === null ? null : parseFixtureDiagnostics(output);
-      let complete = validateFixtureCompletion(records, code);
+      const records = output === null ? null : parseFixtureDiagnostics(output, runner);
+      let complete = validateFixtureCompletion(records, code, runner);
       if (code === 0 && complete) {
         try {
           const bodies = new Set();
@@ -351,7 +356,7 @@ async function migrateScratch(Client, config, created, signal, readFile, listFil
 }
 
 async function runReplay({ env, argv = [], Client, signal, readFile = fs.readFileSync,
-  listFiles = fs.readdirSync, runFixtures = runFixtureChild, log = console.log, errorLog = console.error } = {}) {
+  listFiles = fs.readdirSync, runFixtures = runFixtureChild, log = console.log, errorLog = console.error, lookup } = {}) {
   let admin;
   let config;
   let controlOid;
@@ -372,6 +377,7 @@ async function runReplay({ env, argv = [], Client, signal, readFile = fs.readFil
     name = validateDatabase(names[1] ?? 'doon_replay_' + runId);
     retired = 'doon_replay_retired_' + runId;
     config = resolveValidationDb(env, { replay: true, database: name, readFile });
+    await assertLocalServer(config.admin.host, lookup);
     signal?.throwIfAborted();
     // Keep this control session available for cleanup after a handled interruption.
     admin = validationSession(Client, config.admin);
@@ -400,7 +406,20 @@ async function runReplay({ env, argv = [], Client, signal, readFile = fs.readFil
     await migrateScratch(Client, config, created, signal, readFile, listFiles);
     signal?.throwIfAborted();
     await client.query(`grant connect on database ${name} to "${config.fixtureRole}"`);
-    if (!await runFixtures({ env, database: name, oid: created.oid, signal, readFile, errorLog })) {
+    // Both runners always run, so one report shows the result of each.
+    const outcomes = [];
+    for (const runner of ['strict', 'admin']) {
+      signal?.throwIfAborted();
+      log(runner === 'strict' ? 'Strict runner (restricted fixture role):' : 'Admin runner (owner login, reviewed list):');
+      try {
+        outcomes.push(await runFixtures({ env, database: name, oid: created.oid, signal, readFile, errorLog, runner }) === true);
+      } catch (error) {
+        if (error instanceof FixtureInterruption || signal?.aborted) throw error;
+        reportValidationFailure(errorLog, error);
+        outcomes.push(false);
+      }
+    }
+    if (!outcomes.every(Boolean)) {
       throw new ValidationError('Replay SQL fixtures failed.');
     }
     signal?.throwIfAborted();

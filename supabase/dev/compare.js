@@ -57,8 +57,9 @@ const DATA = {
   us_market_holidays: `select day::text k from us_market_holidays order by 1`,
 };
 
-async function run(db, queries) {
-  const c = new Client({ ...base, database: db });
+// Production is only read. The rebuilt database lives on the local validation server.
+async function run(db, queries, local = false) {
+  const c = local ? await require('./local-scratch').localScratchClient(Client, db) : new Client({ ...base, database: db });
   await c.connect();
   const out = {};
   for (const [name, sql] of Object.entries(queries)) {
@@ -76,7 +77,7 @@ async function run(db, queries) {
   const replay = process.argv[2];
   if (!replay) throw new Error('usage: node supabase/dev/compare.js <replayed database name>');
   const queries = { ...QUERIES, ...Object.fromEntries(Object.entries(DATA).map(([k, v]) => [`data:${k}`, v])) };
-  const [prod, rebuilt] = await Promise.all([run('postgres', queries), run(replay, queries)]);
+  const [prod, rebuilt] = await Promise.all([run('postgres', queries), run(replay, queries, true)]);
   let total = 0;
   for (const name of Object.keys(queries)) {
     const a = new Set(prod[name]);
