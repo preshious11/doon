@@ -41,7 +41,7 @@
   "40_strict_entry.sql": [1,"d6fa7f182214882dc72fb328f058341d9ae4f569bf7a527e599cf94819a80919"],
   "41_app_status.sql": [1,"18f4c5a4d603333615dc5a0565ebc1d3aa55661e6354fcbd9b52c6679331849f"],
   "42_account_deletion.sql": [1,"8db1c374e16b5fc1d8db2ee347a60e58d8103ab519c2a494827883ca837d5cb7"],
-  "43_export_my_data.sql": [1,"736015f8143f04875de991c12f1d0333385a22607c4327580f87f5698c8e35a3"],
+  "43_export_my_data.sql": [1,"a229b561d1a8b25e4bdf06fc60dc6a8726184d2a01f8486fef778a1398fd3454"],
   "44_log_retention.sql": [1,"187413a5e587cd6e92cb6d897e68774b186eafa2c253c4698b33ff94b6cd4902"],
   "45_breaker_per_market.sql": [1,"6506397eb63112dac1dee22cf9e69a46fbf65d7f6b1b02393a9c2c10a3bcf7da"],
   "46_market_close_alerts.sql": [1,"089e8863b77b8f1811bea0a3dfdc54ca634cdf2f78c9e6abcf7a4e888d877062"],

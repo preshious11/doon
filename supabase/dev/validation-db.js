@@ -1,4 +1,5 @@
 const fs = require('node:fs');
+const dns = require('node:dns');
 const net = require('node:net');
 const tls = require('node:tls');
 const { X509Certificate } = require('node:crypto');
@@ -6,6 +7,7 @@ const { X509Certificate } = require('node:crypto');
 const ADMIN_DATABASE = 'doon_validation_admin';
 const FIXTURE_SCHEMA = 'doon_fixture_helpers';
 const PRODUCTION_PROJECT = 'etiqisoxcvfiokptdfyd';
+const LOCAL_HOST = 'localhost';
 const LEGACY_SETTINGS = [
   'DOON_DB', 'DOON_TEST_DB_MODE', 'DOON_TEST_DB_HOST', 'DOON_TEST_DB_PORT',
   'DOON_TEST_DB_USER', 'DOON_TEST_DB_IDENTITY', 'DOON_TEST_DB_CA_FILE',
@@ -32,7 +34,7 @@ function validateDatabase(name) {
   return name;
 }
 
-function resolveValidationDb(env, { replay = false, database, readFile = fs.readFileSync } = {}) {
+function resolveValidationDb(env, { replay = false, owner = false, database, readFile = fs.readFileSync } = {}) {
   if (LEGACY_SETTINGS.some((key) => Object.hasOwn(env, key)) || env.NODE_TLS_REJECT_UNAUTHORIZED === '0') {
     throw new ValidationError('Remove legacy PostgreSQL settings and TLS overrides before validation');
   }
@@ -63,6 +65,9 @@ function resolveValidationDb(env, { replay = false, database, readFile = fs.read
       || /(?:^|\.)pooler\.supabase\.com$/.test(host)) {
     throw new ValidationError('Production projects and shared Supabase poolers are refused');
   }
+  if (host !== LOCAL_HOST) {
+    throw new ValidationError('Validation runs only on a local server; non-local hosts are refused');
+  }
 
   const ssl = {
     rejectUnauthorized: true,
@@ -89,7 +94,12 @@ function resolveValidationDb(env, { replay = false, database, readFile = fs.read
   const name = validateDatabase(database ?? required(env, 'DOON_TEST_DB_NAME'));
   const base = { host, port, ssl, connectionTimeoutMillis: 5000, lock_timeout: 5000,
     statement_timeout: 30000, query_timeout: 35000, idle_in_transaction_session_timeout: 60000 };
-  const fixture = { ...base, database: name, user: fixtureRole, password: required(env, 'DOON_TEST_DB_PASSWORD') };
+  // The admin runner connects as the migration login, which owns every object in the scratch database.
+  const ownerSession = owner ? {
+    ...base, database: name, user: migrationRole, password: required(env, 'DOON_TEST_DB_MIGRATION_PASSWORD'),
+  } : undefined;
+  const fixture = owner ? undefined
+    : { ...base, database: name, user: fixtureRole, password: required(env, 'DOON_TEST_DB_PASSWORD') };
   const admin = replay ? {
     ...base, database: ADMIN_DATABASE, user: replayRole, password: required(env, 'DOON_TEST_DB_REPLAY_PASSWORD'),
   } : undefined;
@@ -99,7 +109,21 @@ function resolveValidationDb(env, { replay = false, database, readFile = fs.read
   if (admin && new Set([fixture.password, admin.password, migration.password]).size !== 3) {
     throw new ValidationError('Fixture, lifecycle and migration passwords must differ');
   }
-  return { fixture, admin, migration, fixtureRole, replayRole, migrationRole, markerOwner, marker: 'doon-validation:' + identity };
+  return { fixture, owner: ownerSession, admin, migration, fixtureRole, replayRole, migrationRole, markerOwner, marker: 'doon-validation:' + identity };
+}
+
+// The approved name must also resolve to loopback addresses only, so a changed hosts file cannot redirect a run.
+async function assertLocalServer(host, lookup = dns.promises.lookup) {
+  let addresses;
+  try {
+    addresses = await lookup(host, { all: true });
+  } catch {
+    throw new ValidationError('Cannot resolve the local validation server');
+  }
+  const loopback = ({ address, family }) => (family === 4 ? /^127\./.test(address) : address === '::1');
+  if (!Array.isArray(addresses) || !addresses.length || !addresses.every(loopback)) {
+    throw new ValidationError('Validation runs only on a local server; non-local hosts are refused');
+  }
 }
 
 async function verifyValidationDb(client, expected, config, expectedOid) {
@@ -271,6 +295,6 @@ async function validationCli(run) {
 }
 
 module.exports = {
-  ADMIN_DATABASE, FIXTURE_SCHEMA, ValidationError, reportValidationFailure, resolveValidationDb, validateDatabase,
+  ADMIN_DATABASE, FIXTURE_SCHEMA, LOCAL_HOST, ValidationError, assertLocalServer, reportValidationFailure, resolveValidationDb, validateDatabase,
   verifyValidationDb, verifyFixturePrivileges, verifyMigrationOwnership, validationSession, validationCli,
 };
