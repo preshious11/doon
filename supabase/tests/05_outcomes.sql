@@ -211,16 +211,22 @@ end $$;
 
 -- test: a person's record counts only signals published after they joined, in the markets they trade
 do $$
-declare u uuid := gen_random_uuid(); u_new uuid := gen_random_uuid(); a1 uuid; a2 uuid; n int; st record;
+declare
+  u uuid := gen_random_uuid();
+  u_forex uuid := gen_random_uuid();
+  u_new uuid := gen_random_uuid();
+  a1 uuid; a2 uuid; n int; st record;
 begin
   select id into a1 from assets where symbol = 'DOGE/USDT';
   select id into a2 from assets where symbol = 'EUR/USD';
   update signals set is_sample = true where not is_sample;
-  insert into auth.users (id, email, instance_id, aud, role) values (u, 'stats-a@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated'),
-                                                              (u_new, 'stats-b@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated');
-  update profiles set created_at = now() - interval '3 days' where id = u;
+  insert into auth.users (id, email, instance_id, aud, role) values
+    (u, 'stats-a@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated'),
+    (u_forex, 'stats-forex@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated'),
+    (u_new, 'stats-b@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated');
+  update profiles set created_at = now() - interval '3 days' where id in (u, u_forex);
   update profiles set created_at = now() where id = u_new;
-  insert into user_markets (user_id, asset_class) values (u, 'crypto'), (u_new, 'crypto');
+  insert into user_markets (user_id, asset_class) values (u, 'crypto'), (u_forex, 'forex'), (u_new, 'crypto');
 
   -- Published before u joined: not theirs. Published after, crypto: theirs. Published after, forex: not their market.
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, status, highest_tp, result_r, is_sample, published_at, closed_at)
@@ -228,9 +234,19 @@ begin
          (a1, 'buy', '4h', 100, 97, 103, 'stopped', 1, 1.00, false, now() - interval '2 days', now() - interval '1 day'),
          (a2, 'buy', '1h', 1.10, 1.09, 1.11, 'stopped', 0, -1.00, false, now() - interval '2 days', now() - interval '1 day');
 
+  assert not has_table_privilege('anon', 'public.signal_stats', 'SELECT'), 'anonymous callers cannot read the view';
+  set local role authenticated;
   perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
-  select * into st from signal_stats where period = 'all' and asset_class = 'all' and symbol = 'all';
-  assert st.closed_count = 1 and st.wins = 1 and st.net_r = 1.00, 'joined user sees only their own crypto signal: ' || coalesce(row_to_json(st)::text, 'no row');
+  select * into st from public.signal_stats where period = 'all' and asset_class = 'all' and symbol = 'all';
+  assert st.closed_count = 1 and st.wins = 1 and st.net_r = 1.00, 'crypto account sees only the eligible crypto signal';
+  assert not exists (select 1 from public.signal_stats where asset_class = 'forex'), 'crypto account does not see forex statistics';
+  assert not exists (select 1 from public.profiles where id = u_forex), 'crypto account cannot read the other profile';
+  assert not exists (select 1 from public.user_markets where user_id = u_forex), 'crypto account cannot read the other markets';
+
+  perform set_config('request.jwt.claims', json_build_object('sub', u_forex, 'role', 'authenticated')::text, true);
+  select * into st from public.signal_stats where period = 'all' and asset_class = 'all' and symbol = 'all';
+  assert st.closed_count = 1 and st.losses = 1 and st.net_r = -1.00, 'forex account sees only the eligible forex signal';
+  assert not exists (select 1 from public.signal_stats where asset_class = 'crypto'), 'forex account does not see crypto statistics';
 
   perform set_config('request.jwt.claims', json_build_object('sub', u_new, 'role', 'authenticated')::text, true);
   select count(*) into n from signal_stats;
@@ -239,4 +255,5 @@ begin
   perform set_config('request.jwt.claims', '', true);
   select count(*) into n from signal_stats;
   assert n = 0, 'no signed-in user means no statistics';
+  reset role;
 end $$;
