@@ -1,13 +1,13 @@
 import type { ImageSource } from 'expo-image';
-import { router } from 'expo-router';
-import { Children, Fragment, type ReactNode } from 'react';
-import { Platform, ScrollView, StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
+import { router, useNavigation } from 'expo-router';
+import { Children, Fragment, useEffect, type ReactNode } from 'react';
+import { ActivityIndicator, BackHandler, Platform, ScrollView, StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Icon } from '@/components/icon';
 import { PressableFeedback } from '@/components/pressable-feedback';
-import { iconSize, radius, sheetRadius, spacing, touchTarget } from '@/theme';
+import { disabledOpacity, iconSize, radius, sheetRadius, spacing, touchTarget } from '@/theme';
 import { createStyles, useColors, useScheme } from '@/theme/theme-context';
 import { haptics } from '@/utils/haptics';
 import { hitSlopFor } from '@/utils/hit-slop';
@@ -21,14 +21,28 @@ type SheetFrameProps = {
   footer?: ReactNode;
   fill?: boolean;
   onClose?: () => void;
+  // While a request is running the sheet cannot be closed: no close button, swipe-down or Back.
+  locked?: boolean;
 };
 
-export function SheetFrame({ title, subtitle, children, footer, fill = false, onClose }: SheetFrameProps) {
+// Blocks swipe-to-dismiss and the Android Back button while `locked`. Navigation the app starts itself still works.
+function useDismissLock(locked: boolean) {
+  const navigation = useNavigation();
+  useEffect(() => {
+    navigation.setOptions({ gestureEnabled: !locked });
+    if (!locked) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
+    return () => subscription.remove();
+  }, [locked, navigation]);
+}
+
+export function SheetFrame({ title, subtitle, children, footer, fill = false, onClose, locked = false }: SheetFrameProps) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const bottomInset = Math.max(insets.bottom, spacing.lg);
   const handleClose = onClose ?? (() => router.back());
+  useDismissLock(locked);
 
   return (
     <View style={[styles.container, fill ? styles.containerFill : { maxHeight: height * SHEET_MAX_HEIGHT_RATIO }]}>
@@ -41,9 +55,11 @@ export function SheetFrame({ title, subtitle, children, footer, fill = false, on
           <PressableFeedback
             accessibilityRole="button"
             accessibilityLabel={`Close ${title}`}
+            accessibilityState={{ disabled: locked }}
+            disabled={locked}
             hitSlop={hitSlopFor(iconSize.lg)}
             onPress={handleClose}
-            style={styles.closeButton}>
+            style={[styles.closeButton, locked && styles.inactive]}>
             <Icon source={require('@/assets/icons/cancel-x.svg')} size={iconSize.md} color="textSecondary" />
           </PressableFeedback>
         </View>
@@ -180,25 +196,34 @@ type SheetButtonProps = {
   onPress: () => void;
   icon?: ImageSource | number;
   tone: 'primary' | 'destructive' | 'neutral';
+  // `busy` shows a spinner in place of the icon; busy or disabled buttons ignore taps.
+  busy?: boolean;
+  disabled?: boolean;
 };
 
-export function SheetButton({ label, onPress, icon, tone }: SheetButtonProps) {
+export function SheetButton({ label, onPress, icon, tone, busy = false, disabled = false }: SheetButtonProps) {
   const styles = useStyles();
   const colors = useColors();
   const onDark = tone === 'neutral';
+  const inactive = busy || disabled;
+  const foreground = tone === 'primary' ? 'onBrandPrimary' : tone === 'destructive' ? 'onDestructive' : 'textPrimary';
   return (
     <PressableFeedback
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ busy, disabled: inactive }}
+      disabled={inactive}
       onPress={onPress}
       rippleColor={onDark ? colors.rippleLight : colors.rippleDark}
-      style={[styles.button, tone === 'primary' ? styles.primary : tone === 'destructive' ? styles.destructive : styles.neutral]}>
-      {icon ? (
-        <Icon
-          source={icon}
-          size={iconSize.md}
-          color={tone === 'primary' ? 'onBrandPrimary' : tone === 'destructive' ? 'onDestructive' : 'textPrimary'}
-        />
+      style={[
+        styles.button,
+        tone === 'primary' ? styles.primary : tone === 'destructive' ? styles.destructive : styles.neutral,
+        disabled && !busy && styles.inactive,
+      ]}>
+      {busy ? (
+        <ActivityIndicator size="small" color={colors[foreground]} style={styles.spinner} />
+      ) : icon ? (
+        <Icon source={icon} size={iconSize.md} color={foreground} />
       ) : null}
       <AppText variant="bodyBold" color={tone === 'neutral' ? 'textPrimary' : tone === 'destructive' ? 'onDestructive' : 'onBrandPrimary'}>
         {label}
@@ -279,4 +304,6 @@ const useStyles = createStyles((colors) => ({
   primary: { backgroundColor: colors.brandPrimary },
   destructive: { backgroundColor: colors.destructive },
   neutral: { backgroundColor: colors.sheetGroup },
+  inactive: { opacity: disabledOpacity },
+  spinner: { width: iconSize.md, height: iconSize.md },
 }));
