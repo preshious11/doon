@@ -273,6 +273,11 @@ async function runBatch3({ env, argv = [], Client, signal, readFile, listFiles,
         env, Client, signal, readFile, listFiles,
         log: () => {}, errorLog: () => {},
         runFixtures: async (args) => {
+          // The authorization controls belong to the restricted fixture role; the admin list runs on its own.
+          if (args.runner === 'admin') {
+            await report('admin_fixture_suite', emit, async () => requireCheck(await runFixtures(args)));
+            return true;
+          }
           const fixtureConfig = resolveValidationDb(env, { database: args.database, readFile });
           await report('authorization_controls', emit,
             () => runControls({ Client, config: fixtureConfig, oid: args.oid, signal, emit }));

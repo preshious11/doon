@@ -5,16 +5,16 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const tls = require('node:tls');
-const { resolveValidationDb, validationSession } = require('../supabase/dev/validation-db');
+const { assertLocalServer, resolveValidationDb, validationSession } = require('../supabase/dev/validation-db');
 const { runReplay, runFixtureChild } = require('../supabase/dev/replay');
 const { runBatch3 } = require('../supabase/dev/verify-batch3');
 const { DatabaseError } = require('pg');
 const { runValidationTests } = require('../supabase/tests/run');
-const { MAX_DIAGNOSTIC_BYTES, parseFixtureDiagnostics, discoverFixtureCases, fixtureFiles,
-  verifyFixtureSource } = require('../supabase/dev/fixture-diagnostics');
+const { MAX_DIAGNOSTIC_BYTES, parseFixtureDiagnostics, discoverFixtureCases, fixtureFiles, allFixtureFiles,
+  adminFixtureFiles, verifyFixtureSource, actsAsAppUser } = require('../supabase/dev/fixture-diagnostics');
 
 const approval = {
-  host: 'database.validation.example', port: 5432, fixtureRole: 'doon_fixture',
+  host: 'localhost', port: 5432, fixtureRole: 'doon_fixture',
   replayRole: 'doon_replay', migrationRole: 'doon_migrations', markerOwner: 'doon_identity_owner',
   identity: 'ccdb1984-fc99-47c0-989b-91c041122e14',
   fingerprint256: Array(32).fill('AB').join(':'),
@@ -104,9 +104,9 @@ function harness({ editIdentity, onConnect, onQuery, onEnd } = {}) {
     readFile(file) {
       if (file === credentials.DOON_TEST_DB_APPROVAL_FILE) return readApproval()();
       const name = path.basename(file);
-      return fixtureFiles.has(name) ? readFixtureSource(name) : 'select migration_case';
+      return allFixtureFiles.has(name) ? readFixtureSource(name) : 'select migration_case';
     },
-    listFiles: (dir) => dir.endsWith('tests') ? [...fixtureFiles.keys()] : ['01_migration.sql'],
+    listFiles: (dir) => dir.endsWith('tests') ? [...allFixtureFiles.keys()] : ['01_migration.sql'],
     runFixtures: async () => true,
   };
   return { opts, events, logs, coverage, databases, statements: () => events.filter(([event]) => event === 'sql').map((entry) => entry[2]) };
@@ -123,6 +123,7 @@ function batch3Harness({ query, onConnect, onEnd, fixtureResult = true } = {}) {
   const records = [];
   const sessions = new WeakMap();
   let fixtureRuns = 0;
+  let adminRuns = 0;
   const h = harness({
     onConnect, onEnd,
     onQuery(sql, params, db, databases, role) {
@@ -176,7 +177,11 @@ function batch3Harness({ query, onConnect, onEnd, fixtureResult = true } = {}) {
   });
   const run = (overrides) => runBatch3({
     ...h.opts, env: credentials, emit: (record) => records.push(record),
-    runFixtures: async ({ database, oid }) => {
+    runFixtures: async ({ database, oid, runner }) => {
+      if (runner === 'admin') {
+        ++adminRuns;
+        return fixtureResult;
+      }
       ++fixtureRuns;
       assert.equal(oid, h.databases.get(database)?.oid);
       assert.equal(h.events.at(-1)[0], 'end');
@@ -184,15 +189,16 @@ function batch3Harness({ query, onConnect, onEnd, fixtureResult = true } = {}) {
     },
     ...overrides,
   });
-  return { ...h, run, records, fixtureRuns: () => fixtureRuns };
+  return { ...h, run, records, fixtureRuns: () => fixtureRuns, adminRuns: () => adminRuns };
 }
 
 test('Batch 3 verifies every control, closes probe sessions before fixtures and compares clean catalogs', async () => {
   const h = batch3Harness();
   assert.equal(await h.run(), 0);
   assert.equal(h.fixtureRuns(), 1);
+  assert.equal(h.adminRuns(), 1);
   assert.equal(h.databases.size, 0);
-  for (const id of ['fixture_predicate_off', 'fixture_predicate_on', 'permitted_update', 'levels_guard_off',
+  for (const id of ['admin_fixture_suite', 'fixture_predicate_off', 'fixture_predicate_on', 'permitted_update', 'levels_guard_off',
     'levels_guard_on', 'authenticated_acl', 'anon_acl', 'audited_change_guard', 'audited_delete_guard',
     'audited_result_guard', 'fixture_suite', 'catalog_before', 'catalog_after', 'batch3_verification']) {
     assert.equal(h.records.filter((record) => record.id === id && record.status === 'pass').length, 1, id);
@@ -1155,5 +1161,95 @@ test('fixture subprocess startup, exit and signal failures use fixed labels', as
     h.child.emit('close', code, exitSignal);
     await assert.rejects(result, { message });
     assert.deepEqual(h.logs, []);
+  }
+});
+
+test('both runners and the replay refuse any server that is not local', async () => {
+  const resolve = (host) => resolveValidationDb(runnerEnv, { readFile: readApproval({ host }) });
+  for (const host of ['database.validation.example', 'db.internal', 'localhost.example']) {
+    assert.throws(() => resolve(host), /local server/);
+  }
+  const remote = async () => [{ address: '203.0.113.7', family: 4 }];
+  const loopback = async () => [{ address: '127.0.0.1', family: 4 }, { address: '::1', family: 6 }];
+  await assert.rejects(assertLocalServer('localhost', remote), /local server/);
+  await assert.doesNotReject(assertLocalServer('localhost', loopback));
+  for (const runner of ['strict', 'admin']) {
+    const h = harness();
+    assert.equal(await runValidationTests({ ...h.opts, env: runnerEnv, runner, lookup: remote }), 1);
+    assert.equal(h.events.length, 0, runner);
+  }
+  const h = harness();
+  assert.equal(await runReplay({ ...h.opts, env: credentials, lookup: remote }), 1);
+  assert.equal(h.events.length, 0);
+});
+
+test('the admin list is the reviewed set of internal tests and never holds a user isolation test', () => {
+  assert.deepEqual([...adminFixtureFiles.keys()], ['41_app_status.sql', '44_log_retention.sql',
+    '45_breaker_per_market.sql', '46_market_close_alerts.sql', '49_close_at_market_close.sql',
+    '50_breaker_self_healing.sql', '51_retention_config.sql']);
+  assert.equal(fixtureFiles.size + adminFixtureFiles.size, allFixtureFiles.size);
+  for (const file of ['11_security_rls_and_rpcs.sql', '12_defense_in_depth.sql', '16_security.sql',
+    '39_rls_isolation.sql', '42_account_deletion.sql', '43_export_my_data.sql']) {
+    assert.ok(fixtureFiles.has(file) && !adminFixtureFiles.has(file), file);
+  }
+  for (const file of adminFixtureFiles.keys()) {
+    assert.ok(discoverFixtureCases(readFixtureSource(file)).every((sql) => !actsAsAppUser(sql)), file);
+  }
+  assert.ok(discoverFixtureCases(readFixtureSource('39_rls_isolation.sql')).some(actsAsAppUser));
+  assert.ok(discoverFixtureCases(readFixtureSource('43_export_my_data.sql')).every(actsAsAppUser));
+});
+
+test('the admin runner connects as the owner login, runs only its list and refuses a fixture that acts as a user', async () => {
+  const h = harness();
+  const adminEnv = { DOON_TEST_DB_APPROVAL_FILE: credentials.DOON_TEST_DB_APPROVAL_FILE,
+    DOON_TEST_DB_MIGRATION_PASSWORD: credentials.DOON_TEST_DB_MIGRATION_PASSWORD, DOON_TEST_DB_NAME: 'doon_test' };
+  assert.equal(await runValidationTests({ ...h.opts, env: adminEnv, runner: 'admin' }), 0);
+  const adminCases = [...adminFixtureFiles.values()].reduce((sum, count) => sum + count, 0);
+  assert.deepEqual(h.coverage, [{ phase: 'fixture_coverage', discoveredFiles: adminFixtureFiles.size,
+    discoveredCases: adminCases, executedCases: adminCases, passedCases: adminCases, failedCases: 0, unexecutedCases: 0 }]);
+  assert.ok(h.events.filter(([event]) => event === 'client').every(([, , user]) => user === approval.migrationRole));
+  assert.ok(!h.statements().some((sql) => sql.includes('set local role authenticated')));
+  assert.ok(!h.statements().includes(discoverFixtureCases(readFixtureSource('39_rls_isolation.sql'))[0]));
+
+  const smuggled = harness();
+  const file = '41_app_status.sql';
+  const source = readFixtureSource(file).replace(/begin\r?\n/, 'begin\n  set local role authenticated;\n');
+  assert.notEqual(source, readFixtureSource(file));
+  assert.equal(await runValidationTests({ ...smuggled.opts, env: adminEnv, runner: 'admin',
+    readFile: (name) => name.endsWith(file) ? source : smuggled.opts.readFile(name) }), 1);
+  assert.ok(!smuggled.statements().includes('begin'));
+});
+
+test('the replay runs both runners, each child with only its own password', async () => {
+  const runs = [];
+  const h = harness();
+  assert.equal(await runReplay({ ...h.opts, env: credentials, runFixtures: async ({ runner }) => {
+    runs.push(runner);
+    return true;
+  } }), 0);
+  assert.deepEqual(runs, ['strict', 'admin']);
+  const failing = harness();
+  const seen = [];
+  assert.equal(await runReplay({ ...failing.opts, env: credentials, runFixtures: async ({ runner }) => {
+    seen.push(runner);
+    return runner === 'admin';
+  } }), 1);
+  assert.deepEqual(seen, ['strict', 'admin']);
+
+  for (const runner of ['strict', 'admin']) {
+    const child = new EventEmitter();
+    child.stderr = new PassThrough();
+    const files = runner === 'admin' ? adminFixtureFiles : fixtureFiles;
+    const total = [...files.values()].reduce((sum, count) => sum + count, 0);
+    const promise = runFixtureChild({ env: credentials, database: 'doon_test', oid: '123', runner, spawnChild: (_p, args, options) => {
+      assert.deepEqual(args.slice(-3), runner === 'admin' ? ['123', '--replay', '--admin'] : [args.at(-3), '123', '--replay']);
+      assert.deepEqual(Object.keys(options.env).sort(), ['DOON_TEST_DB_APPROVAL_FILE', 'DOON_TEST_DB_NAME',
+        runner === 'admin' ? 'DOON_TEST_DB_MIGRATION_PASSWORD' : 'DOON_TEST_DB_PASSWORD'].sort());
+      return child;
+    } });
+    child.stderr.end(JSON.stringify({ phase: 'fixture_coverage', discoveredFiles: files.size, discoveredCases: total,
+      executedCases: total, passedCases: total, failedCases: 0, unexecutedCases: 0 }) + '\n');
+    child.emit('close', 0);
+    assert.equal(await promise, true, runner);
   }
 });

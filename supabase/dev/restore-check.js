@@ -1,20 +1,15 @@
 // Proves a backup (from backup.js) can be restored: loads every public table into doon_test and compares row counts with the manifest.
 //   node supabase/dev/restore-check.js <dump folder>
-// Only ever writes to doon_test (refuses any other database name).
+// Only ever writes to doon_test on the local validation server (refuses any other database or host).
 const fs = require('fs');
 const path = require('path');
 const { Client } = require('pg');
-function env(n) {
-  if (process.env[n]) return process.env[n];
-  const f = path.join(__dirname, '..', '..', '.env.local');
-  const l = fs.readFileSync(f, 'utf8').split(/\r?\n/).find((x) => x.startsWith(n + '='));
-  return l ? l.slice(n.length + 1).trim() : undefined;
-}
+const { localScratchClient } = require('./local-scratch');
 (async () => {
   const dir = process.argv[2];
   if (!dir) throw new Error('give the dump folder');
   const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'MANIFEST.json'), 'utf8'));
-  const c = new Client({ host: env('SUPABASE_DB_HOST') || 'aws-1-eu-west-1.pooler.supabase.com', port: 5432, user: env('SUPABASE_DB_USER') || 'postgres.etiqisoxcvfiokptdfyd', password: env('SUPABASE_DB_PASSWORD'), database: 'doon_test', ssl: { rejectUnauthorized: false } });
+  const c = await localScratchClient(Client, 'doon_test');
   await c.connect();
   const who = (await c.query('select current_database() d')).rows[0].d;
   if (who !== 'doon_test') throw new Error('refusing: not doon_test');
