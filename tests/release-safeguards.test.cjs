@@ -51,7 +51,7 @@ test('PR workflow has read-only token, no secrets, no privileged trigger or pers
   assert.deepEqual(w.permissions, { contents: 'read' }); assert.ok(w.on.pull_request !== undefined || Object.hasOwn(w.on, 'pull_request'));
   assert.ok(!Object.hasOwn(w.on, 'pull_request_target')); assert.doesNotMatch(text, /secrets\.|self-hosted|continue-on-error|persist-credentials: true/);
   for (const job of Object.values(w.jobs)) for (const step of job.steps) if (step.uses) assert.match(step.uses, /@[a-f0-9]{40}$/);
-  assert.match(text, /npm test/); assert.match(text, /inventory.cjs/); assert.match(text, /postgres.cjs/); assert.match(text, /deno@2\.1\.4 check/);
+  assert.match(text, /npm test/); assert.match(text, /inventory.cjs/); assert.match(text, /postgres.cjs/); assert.match(text, /deno@2\.9\.9 check --frozen /);
 });
 test('deployment workflows require manual protected environments, explicit enablement and serialize without cancellation', () => {
   for (const target of ['staging','production']) {
