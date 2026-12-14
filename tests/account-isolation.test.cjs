@@ -31,7 +31,7 @@ test('external sign-out invalidates the journal tree; refreshing the same user p
     '@/state/auth-context': { useAuth: () => ({ account: scope.currentAccount() }) },
     '@/state/data-context': {}, '@/state/setup-context': {}, '@/lib/copy': {}, '@/theme': {},
     '@/theme/theme-context': { useColors: () => ({}), useScheme: () => 'dark' },
-    '@/components/app-status-gate': {}, '@/components/state-message': {}, '@/components/terms-gate': {},
+    '@/components/app-status-gate': {}, '@/components/state-message': {}, '@/components/terms-gate': {}, '@/components/screen': { Screen: () => null },
     '@/utils/navigation-guard': {}, '@/lib/error-report': { installErrorReporting() {} },
   });
   const root = layout.default();
