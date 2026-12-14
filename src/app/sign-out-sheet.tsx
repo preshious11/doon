@@ -9,27 +9,35 @@ export default function SignOutSheet() {
   const t = useCopy();
   const { signOut } = useAuth();
   const [failed, setFailed] = useState(false);
-  const busy = useRef(false);
+  const [busy, setBusy] = useState(false);
+  // The ref guards against a double tap landing before the busy state renders.
+  const pending = useRef(false);
   return (
-    <SheetFrame title="Sign out?" subtitle={failed ? 'Could not sign out. Check your connection and try again.' : t('signOut.subtitle')}>
+    <SheetFrame
+      title="Sign out?"
+      subtitle={failed ? 'Could not sign out. Check your connection and try again.' : t('signOut.subtitle')}
+      locked={busy}>
       <SheetButton
         label="Sign out"
         tone="destructive"
         icon={require('@/assets/icons/logout.svg')}
+        busy={busy}
         onPress={async () => {
-          if (busy.current) return;
-          busy.current = true;
+          if (pending.current) return;
+          pending.current = true;
+          setBusy(true);
+          setFailed(false);
           try {
             await signOut();
           } catch {
             setFailed(true);
-            return;
           } finally {
-            busy.current = false;
+            pending.current = false;
+            setBusy(false);
           }
         }}
       />
-      <SheetButton label="Cancel" tone="neutral" icon={require('@/assets/icons/cancel-x.svg')} onPress={() => router.back()} />
+      <SheetButton label="Cancel" tone="neutral" icon={require('@/assets/icons/cancel-x.svg')} disabled={busy} onPress={() => router.back()} />
     </SheetFrame>
   );
 }

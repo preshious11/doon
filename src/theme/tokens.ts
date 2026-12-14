@@ -40,6 +40,9 @@ export const tabBar = {
   gap: spacing.sm,
 } as const;
 
+// Material 3 disabled-content opacity, for controls that are temporarily inactive.
+export const disabledOpacity = 0.38;
+
 export const controlHeight = 36;
 
 /** Height of the running-total chart on the Stats screen. */
