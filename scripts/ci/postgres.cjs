@@ -5,7 +5,7 @@ const { randomUUID } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const { migrations, demand, safeFailure } = require('../release/contract.cjs');
 const { inventory } = require('./inventory.cjs');
-const { verifyFixtureSource, fixtureFiles } = require('../../supabase/dev/fixture-diagnostics');
+const { verifyFixtureSource, allFixtureFiles } = require('../../supabase/dev/fixture-diagnostics');
 const image = 'postgres@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a';
 const name = 'doon109-ci-' + randomUUID();
 function docker(args, input) {
@@ -43,7 +43,7 @@ async function main() {
     record('migration-replay', 'passed');
     const inv = inventory(); record('fixture-inventory', inv.status, inv); failed ||= inv.status !== 'passed';
     let passed = 0, errors = 0, unsupported = 0;
-    for (const file of fixtureFiles.keys()) {
+    for (const file of allFixtureFiles.keys()) {
       let cases;
       try { cases = verifyFixtureSource(file, fs.readFileSync('supabase/tests/' + file, 'utf8')); }
       catch { continue; } // Already a required failure in inventory, never counted as passed.

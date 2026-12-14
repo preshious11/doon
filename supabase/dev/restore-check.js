@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { Client } = require('pg');
 const { demand, hash, safeFailure } = require('../../scripts/release/contract.cjs');
-const { resolveValidationDb, verifyValidationDb, verifyFixturePrivileges, verifyMigrationOwnership } = require('./validation-db');
+const { assertLocalServer, resolveValidationDb, verifyValidationDb, verifyFixturePrivileges, verifyMigrationOwnership } = require('./validation-db');
 async function verifyRestore(client, manifest) {
   demand(manifest?.format === 1 && Array.isArray(manifest.counts) && manifest.counts.length > 0, 'backup_manifest_invalid');
   const names = new Set();
@@ -34,6 +34,8 @@ async function main(env = process.env) {
     const manifest = JSON.parse(source);
     demand(hash(fs.readFileSync(path.join(path.dirname(process.argv[2]), 'database.dump'))) === manifest.archiveSha256, 'backup_archive_mismatch');
     const config = resolveValidationDb(env);
+    demand(config.fixture.database === 'doon_test', 'restore_requires_doon_test');
+    await assertLocalServer(config.fixture.host);
     client = new Client(config.fixture); await client.connect();
     await verifyValidationDb(client, config.fixture, config);
     await verifyFixturePrivileges(client, config); await verifyMigrationOwnership(client, config);

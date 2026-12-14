@@ -36,6 +36,7 @@ async function backup(client, a, file, env, dumpArchive = dump) {
     const { rows: [snapshot] } = await client.query('select pg_export_snapshot() as snapshot');
     const { rows: tables } = await client.query(`select n.nspname as schema,c.relname as name from pg_class c join pg_namespace n on n.oid=c.relnamespace
       where n.nspname in ('public','auth','supabase_migrations') and c.relkind='r' order by 1,2`);
+    // Count rows without ordering and let pg_dump stream table data from this snapshot.
     const counts = [];
     const quote = s => '"' + s.replaceAll('"', '""') + '"';
     for (const t of tables) {

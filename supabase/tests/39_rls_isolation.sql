@@ -176,19 +176,31 @@ begin
   begin
     update push_tokens set user_id=a where user_id=b;
     assert false, 'registration writes require the ownership RPC';
-  exception when insufficient_privilege then null; end;
+  exception when insufficient_privilege then
+    assert sqlstate = '42501' and sqlerrm = 'permission denied for table push_tokens',
+      'expected the push_tokens table privilege to refuse the write';
+  end;
   begin
     delete from push_tokens where user_id=b;
     assert false, 'registration writes require the ownership RPC';
-  exception when insufficient_privilege then null; end;
+  exception when insufficient_privilege then
+    assert sqlstate = '42501' and sqlerrm = 'permission denied for table push_tokens',
+      'expected the push_tokens table privilege to refuse the write';
+  end;
   begin
     insert into push_tokens(user_id,token,device_platform) values(b,'ExponentPushToken[forged]','android');
     assert false, 'registration writes require the ownership RPC';
-  exception when insufficient_privilege then null; end;
+  exception when insufficient_privilege then
+    assert sqlstate = '42501' and sqlerrm = 'permission denied for table push_tokens',
+      'expected the push_tokens table privilege to refuse the write';
+  end;
   begin
     update push_tokens set user_id=b where user_id=a;
     assert false, 'registration writes require the ownership RPC';
-  exception when insufficient_privilege then null; end;
+  exception when insufficient_privilege then
+    assert sqlstate = '42501' and sqlerrm = 'permission denied for table push_tokens',
+      'expected the push_tokens table privilege to refuse the write';
+  end;
   reset role;
 
   assert (select to_jsonb(t) from push_tokens t where user_id = a) = before_a, 'A retains the original row';
@@ -207,12 +219,20 @@ begin
   begin
     update push_tokens set token='ExponentPushToken[changed]' where user_id=b;
     assert false, 'registration writes require the ownership RPC';
-  exception when insufficient_privilege then null; end;
+  exception when insufficient_privilege then
+    assert sqlstate = '42501' and sqlerrm = 'permission denied for table push_tokens',
+      'expected the push_tokens table privilege to refuse the write';
+  end;
   begin
     delete from push_tokens where user_id=b;
     assert false, 'registration writes require the ownership RPC';
-  exception when insufficient_privilege then null; end;
+  exception when insufficient_privilege then
+    assert sqlstate = '42501' and sqlerrm = 'permission denied for table push_tokens',
+      'expected the push_tokens table privilege to refuse the write';
+  end;
   reset role;
+  assert (select to_jsonb(t) from push_tokens t where user_id = b) = before_b, 'B''s refused writes changed nothing';
+  assert (select to_jsonb(t) from push_tokens t where user_id = a) = before_a, 'A''s row is still unchanged';
 end $$;
 
 -- test: watchlist_items: user A cannot read, change, delete or take over user B's rows

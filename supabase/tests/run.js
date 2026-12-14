@@ -1,9 +1,10 @@
 // Run SQL fixtures on an approved validation database. Each case rolls back.
 const fs = require('node:fs');
 const path = require('node:path');
-const { fixtureFiles, verifyFixtureSource, fixtureCoverage, allowsSqlstate, isSqlstate, vaultCase } = require('../dev/fixture-diagnostics');
+const { allFixtureFiles, runnerFiles, actsAsAppUser, verifyFixtureSource, fixtureCoverage, allowsSqlstate, isSqlstate,
+  vaultCase } = require('../dev/fixture-diagnostics');
 const {
-  resolveValidationDb, verifyValidationDb,
+  assertLocalServer, resolveValidationDb, verifyValidationDb,
   verifyFixturePrivileges, verifyMigrationOwnership,
   validationSession, validationCli,
 } = require('../dev/validation-db');
@@ -23,8 +24,12 @@ function reportFailure(errorLog, context, error, DatabaseError) {
   errorLog(JSON.stringify(allowsSqlstate(context.phase) && isSqlstate(sqlstate) ? { ...context, sqlstate } : context));
 }
 
+// Two runners, both on the approved local server only:
+//   strict (default): the restricted fixture role; every reviewed fixture except the admin list.
+//   admin: the migration login that owns the scratch objects; only the files in admin-fixtures.json.
 async function runValidationTests({ env, Client, signal, readFile, log = console.log,
-  errorLog = console.error, coverageLog = log, listFiles = fs.readdirSync, expectedOid, DatabaseError } = {}) {
+  errorLog = console.error, coverageLog = log, listFiles = fs.readdirSync, expectedOid, DatabaseError,
+  runner = 'strict', lookup } = {}) {
   let session;
   let closeError;
   let status = 1;
@@ -36,25 +41,31 @@ async function runValidationTests({ env, Client, signal, readFile, log = console
   const totals = { discoveredFiles: 0, discoveredCases: 0, executedCases: 0, passedCases: 0,
     failedCases: 0, unexecutedCases: 0 };
   try {
-    const config = resolveValidationDb(env, { readFile });
+    const files = runnerFiles(runner);
+    const admin = runner === 'admin';
+    const config = resolveValidationDb(env, { readFile, owner: admin });
+    const connection = admin ? config.owner : config.fixture;
+    await assertLocalServer(connection.host, lookup);
     signal?.throwIfAborted();
     setContext('connection');
-    session = validationSession(Client, config.fixture, signal, (error) => { closeError = error; });
+    session = validationSession(Client, connection, signal, (error) => { closeError = error; });
     const { client } = session;
     await client.connect();
     setContext('identity_verification');
-    await verifyValidationDb(client, config.fixture, config, expectedOid);
+    await verifyValidationDb(client, connection, config, expectedOid);
     setContext('ownership_verification');
     await verifyMigrationOwnership(client, config);
     setContext('privilege_verification');
     await verifyFixturePrivileges(client, config);
     signal?.throwIfAborted();
-    setContext('role_switching');
-    // Actual SET ROLE eligibility also covers membership SET options on PostgreSQL 16+.
-    await client.query('begin; set local role authenticated; rollback');
+    if (!admin) {
+      setContext('role_switching');
+      // Actual SET ROLE eligibility also covers membership SET options on PostgreSQL 16+.
+      await client.query('begin; set local role authenticated; rollback');
+    }
     setContext('assertion_setup');
     await client.query('set standard_conforming_strings = on; set plpgsql.check_asserts = on');
-    await runTests(client, signal, log, listFiles, readFile ?? fs.readFileSync, setContext, report, totals);
+    await runTests(client, signal, log, listFiles, readFile ?? fs.readFileSync, setContext, report, totals, files, admin);
     status = totals.passedCases === totals.discoveredCases ? 0 : 1;
   } catch (error) {
     if (!signal?.aborted) report(error);
@@ -81,22 +92,24 @@ async function runValidationTests({ env, Client, signal, readFile, log = console
   return status;
 }
 
-async function runTests(client, signal, log, listFiles, readFile, setContext, report, totals) {
+async function runTests(client, signal, log, listFiles, readFile, setContext, report, totals, runnerSet, admin) {
   setContext('fixture_discovery');
-  const files = listFiles(__dirname).filter((file) => /\.sql$/i.test(file)).sort();
+  // Every reviewed file must be present, even the ones the other runner executes.
+  const found = listFiles(__dirname).filter((file) => /\.sql$/i.test(file)).sort();
+  let incomplete = found.length !== allFixtureFiles.size || new Set(found).size !== found.length
+    || found.some((file) => !allFixtureFiles.has(file));
+  const files = found.filter((file) => runnerSet.has(file));
   totals.discoveredFiles = files.length;
-  let incomplete = files.length !== fixtureFiles.size || new Set(files).size !== files.length;
+  incomplete ||= files.length !== runnerSet.size;
   const suite = new Map();
   const bodies = new Set();
   for (const file of new Set(files)) {
-    if (!fixtureFiles.has(file)) {
-      incomplete = true;
-      continue;
-    }
     signal?.throwIfAborted();
     try {
       setContext('fixture_read', file);
       const cases = verifyFixtureSource(file, readFile(path.join(__dirname, file), 'utf8'), bodies);
+      // Tests that act as an app user check isolation and must stay under the restricted role.
+      if (admin && cases.some(({ sql }) => actsAsAppUser(sql))) throw new Error('User isolation fixture in admin list');
       suite.set(file, cases);
       totals.discoveredCases += cases.length;
     } catch (error) {
@@ -173,11 +186,15 @@ async function runTests(client, signal, log, listFiles, readFile, setContext, re
 if (require.main === module) {
   validationCli((signal) => {
     const { Client, DatabaseError } = require('pg');
-    return runValidationTests({ env: process.env, Client, DatabaseError, signal, expectedOid: process.argv[2],
-      coverageLog: process.argv[3] === '--replay' ? console.error : console.log });
+    const args = process.argv.slice(2);
+    const runner = args.includes('--admin') ? 'admin' : 'strict';
+    const replay = args.includes('--replay');
+    const expectedOid = args.find((value) => /^[1-9][0-9]*$/.test(value));
+    return runValidationTests({ env: process.env, Client, DatabaseError, signal, expectedOid, runner,
+      coverageLog: replay ? console.error : console.log });
   }).catch(() => {
     console.error(JSON.stringify({ phase: 'configuration' }));
-    if (process.argv[3] === '--replay') {
+    if (process.argv.includes('--replay')) {
       console.error(JSON.stringify(fixtureCoverage({ discoveredFiles: 0, discoveredCases: 0, executedCases: 0,
         passedCases: 0, failedCases: 0, unexecutedCases: 0 })));
     }
