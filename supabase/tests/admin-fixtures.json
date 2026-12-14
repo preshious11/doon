@@ -1,0 +1,9 @@
+{
+  "41_app_status.sql": "edits app_flags and reads the scheduler-facing status function; no user identity involved",
+  "44_log_retention.sql": "internal log clean-up run by the scheduler; the app cannot call it",
+  "45_breaker_per_market.sql": "internal circuit breaker check run by the scheduler",
+  "46_market_close_alerts.sql": "internal market-close notice job run by the scheduler; checks who is notified, not what a user can read",
+  "49_close_at_market_close.sql": "internal job that closes open signals at the market close",
+  "50_breaker_self_healing.sql": "internal breaker reasons and automatic recovery, reading the scheduler's run log",
+  "51_retention_config.sql": "internal retention and database size checks run by the scheduler"
+}

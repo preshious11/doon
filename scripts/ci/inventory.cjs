@@ -1,15 +1,15 @@
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
 const { migrations, demand, safeFailure } = require('../release/contract.cjs');
-const { fixtureFiles, verifyFixtureSource } = require('../../supabase/dev/fixture-diagnostics');
+const { allFixtureFiles, verifyFixtureSource } = require('../../supabase/dev/fixture-diagnostics');
 function inventory(root = process.cwd()) {
   const files = fs.readdirSync(root + '/supabase/tests').filter(f => f.endsWith('.sql')).sort();
   const bodies = new Set(); const failed = [];
   for (const file of files) {
-    try { demand(fixtureFiles.has(file), 'fixture_not_registered'); verifyFixtureSource(file, fs.readFileSync(root + '/supabase/tests/' + file, 'utf8'), bodies); }
+    try { demand(allFixtureFiles.has(file), 'fixture_not_registered'); verifyFixtureSource(file, fs.readFileSync(root + '/supabase/tests/' + file, 'utf8'), bodies); }
     catch { failed.push(file); }
   }
-  for (const file of fixtureFiles.keys()) if (!files.includes(file)) failed.push(file);
+  for (const file of allFixtureFiles.keys()) if (!files.includes(file)) failed.push(file);
   return { status: failed.length ? 'failed' : 'passed', discoveredFiles: files.length, invalidFiles: [...new Set(failed)] };
 }
 function checkOrder(base) {
