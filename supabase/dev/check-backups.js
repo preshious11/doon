@@ -9,7 +9,7 @@ function env(n) {
   return l ? l.slice(n.length + 1).trim() : undefined;
 }
 const ROOT = process.env.DOON_BACKUP_DIR || path.join(process.env.USERPROFILE || process.env.HOME, 'doon-backups');
-const MIN_TABLES = 70;
+const MIN_TABLES = 65; // 4 large operational tables are excluded from slim backups
 const MAX_AGE_HOURS = 36;
 function newest() {
   const dirs = fs.readdirSync(ROOT).filter((d) => d.startsWith('doon-prod-')).map((d) => ({ d, t: fs.statSync(path.join(ROOT, d)).mtimeMs })).sort((a, b) => b.t - a.t);
@@ -43,8 +43,9 @@ function newest() {
       process.exitCode = 1;
     } else {
       const rows = Object.values(info.tables).reduce((a, b) => a + b, 0);
-      await c.query('insert into backup_log (dump_name, tables, rows_total, ok) values ($1, $2, $3, true)', [dump.d, Object.keys(info.tables).length, rows]);
-      console.log(`backup ok: ${dump.d}, ${Object.keys(info.tables).length} tables, ${rows} rows`);
+      const dataBytes = typeof info.data_bytes === 'number' ? info.data_bytes : null;
+      await c.query('insert into backup_log (dump_name, tables, rows_total, data_bytes, ok) values ($1, $2, $3, $4, true)', [dump.d, Object.keys(info.tables).length, rows, dataBytes]);
+      console.log(`backup ok: ${dump.d}, ${Object.keys(info.tables).length} tables, ${rows} rows${dataBytes != null ? `, ${(dataBytes / 1048576).toFixed(1)} MB` : ''}`);
     }
   } catch (e) {
     console.error('BACKUP CHECK FAILED (could not record it):', e.message, problem || '');

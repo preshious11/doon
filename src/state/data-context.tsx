@@ -121,10 +121,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
       if (status === 'SUBSCRIBED') refresh();
     });
     // Reconcile missed updates after suspension or a dropped Realtime connection.
+    // Realtime and foreground triggers handle live changes; this is catch-up only.
     const foreground = AppState.addEventListener('change', (state) => {
       if (state === 'active') refresh();
     });
-    const reconciliation = setInterval(refresh, 60000);
+    const reconciliation = setInterval(refresh, 300000);
     // A push that arrives while the app is open also refreshes the list, so it shows up with the banner.
     const pushArrived = Platform.OS === 'web' ? null : Notifications.addNotificationReceivedListener(event => { if (event.request.content.data?.type !== 'doon.push.verify') refresh(); });
     return () => {
