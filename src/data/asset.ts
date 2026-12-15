@@ -1,5 +1,4 @@
-import { ago, assetBySymbol, getSignals, newsForAsset } from './catalogue';
-import { storedAtOf } from './live';
+import { ago, assetBySymbol, getSignals, newsForAsset, quoteOf } from './catalogue';
 import type { AssetRow } from './store';
 import { getAssetProfile, hasAssetProfile, type AssetLink, type AssetStat } from './asset-profiles';
 import { includesMarket } from './market-scope';
@@ -33,9 +32,10 @@ const TIMEFRAMES = ['15m', '1H', '4H', '1D'] as const;
 
 // Streamed prices are live. Scheduled ones say how old the stored price is, so a stale price is never passed off as live.
 function priceNote(row: AssetRow): string {
-  const stored = row.latest_prices?.fetched_at ? new Date(row.latest_prices.fetched_at).getTime() : 0;
-  const latest = Math.max(stored, storedAtOf(row.symbol) ?? 0);
-  return latest ? `Updated ${ago(new Date(latest).toISOString())}` : 'Price not yet updated';
+  const observation = quoteOf(row).observedAt;
+  const status = row.market_open === false ? 'Market closed' : row.data_unavailable ? 'Market data unavailable' : null;
+  const age = observation && row.asset_class === 'crypto' ? 'Last price observed ' + ago(observation) : null;
+  return [status, age].filter(Boolean).join(' · ') || (!observation && row.asset_class === 'crypto' ? 'Price unavailable' : '');
 }
 
 export function getAssetDetail(symbol: string): AssetDetail | null {

@@ -79,7 +79,7 @@ end $$;
 
 -- test: the collector evaluates each final candle once and writes candidates idempotently
 do $$
-declare a uuid; first_count int; second_count int; t0 timestamptz := date_trunc('hour', now()) - interval '300 hours'; i int; px numeric; rows jsonb := '[]'::jsonb;
+declare a uuid; first_count int; second_count int; t0 timestamptz := date_trunc('hour', now()) - interval '240 hours'; i int; px numeric; rows jsonb := '[]'::jsonb;
 begin
   select id into a from assets where symbol = 'ADA/USDT';
   delete from candles where asset_id = a and timeframe = '1h';
@@ -92,6 +92,8 @@ begin
     rows := rows || jsonb_build_object('t', to_char((t0 + i * interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', px, 'h', px + 0.3, 'l', px - 0.3, 'c', px, 'v', 1);
   end loop;
   perform upsert_candles(a, '1h', 'test', rows);
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   perform collect_candidates();
   select count(*) into first_count from signal_candidates where asset_id = a;
   perform collect_candidates();

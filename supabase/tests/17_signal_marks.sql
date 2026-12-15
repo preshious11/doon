@@ -10,6 +10,9 @@ begin
     (a, '1h', t + interval '2 hours', 102.25, 104, 102, 103.9, 1, 'test', false);
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, status, is_sample)
   values (a, 'sell', '1h', 100, 103, 97, 'active', false) returning id into sid;
+  update candles set validated_close_at = open_time + case timeframe when '1d' then interval '24 hours' else interval '1 hour' end,
+    response_arrived_at = now() where asset_id = a and source = 'test' and is_final and open_time + case timeframe when '1d' then interval '24 hours' else interval '1 hour' end <= now();
+
   perform refresh_signal_marks();
   assert (select price from signal_marks where signal_id = sid) = 102.25, 'the mark is the last FINAL candle close, not the open candle';
   assert has_table_privilege('authenticated', 'signal_marks', 'SELECT'), 'the app can read marks';

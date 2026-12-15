@@ -93,7 +93,9 @@ function activeDetail(signal: Signal): SignalDetail {
     (ev) => ev.signal_id === signal.id && ev.kind === 'tp1_hit' && !signal.isSample,
   );
   const headline = signal.price ?? '\u2014';
-  const subline = signal.entryExpired ? copy('signal.noLongerValid') : signal.waiting ? 'Waiting for entry' : (signal.sinceEntryLabel ?? '');
+  const resultLine = signal.entryExpired ? copy('signal.noLongerValid') : signal.waiting ? 'Waiting for entry' : (signal.sinceEntryLabel ?? '');
+  const subline = signal.marketDataPending ? 'Awaiting verified market data' :
+    [resultLine, signal.asOf ? 'Result as of ' + signal.asOf : null].filter(Boolean).join(' · ');
   const sublineTone: SignalDetailTone = signal.resultTone === 'positive' ? 'positive' : signal.resultTone === 'negative' ? 'negative' : 'muted';
   return {
     id: signal.id,
@@ -103,7 +105,7 @@ function activeDetail(signal: Signal): SignalDetail {
     side: signal.side,
     timeframe: signal.timeframe ?? '1H',
     timeframes: TIMEFRAMES,
-    metaLabel: `Posted ${signal.postedAgo}`,
+    metaLabel: ['Posted ' + signal.postedAgo, signal.priceAsOf ? 'Price as of ' + signal.priceAsOf : null].filter(Boolean).join(' · '),
     headline,
     headlineTone: 'neutral',
     subline,

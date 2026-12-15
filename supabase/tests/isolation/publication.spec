@@ -31,8 +31,8 @@ setup
   begin
     insert into assets(symbol,name,asset_class) values (symbol_name,symbol_name,'crypto') on conflict (symbol) do nothing;
     select id into strict asset from assets where symbol = symbol_name;
-    insert into candles(asset_id,timeframe,open_time,open,high,low,close,source,is_final)
-      values (asset,'1h',t,100,101,99,100,'test',true) on conflict do nothing;
+    insert into candles(asset_id,timeframe,open_time,open,high,low,close,source,is_final,validated_close_at)
+      values (asset,'1h',t,100,101,99,100,'test',true,t + interval '1 hour') on conflict do nothing;
     insert into signal_candidates(asset_id,direction,timeframe,rule,candle_open_time,entry_price,stop_loss,tp1,tp2,tp3,atr,
                                   status,reviewed_by,reviewed_at,vetted_at,source_ref)
       values (asset,'buy','1h',rule_name,t,100,97,103,106,109,2,'accepted','test',now(),now(),label);
@@ -121,10 +121,13 @@ step stock_close {
   end $$;
 }
 step stock_reopen {
-  set doon.test_session_at = '2026-12-15 14:30:00+00';
-  -- At the next open the candle is still eligible for vetting and too old to publish.
+  set doon.test_session_at = '2026-12-15 15:31:00+00';
+  -- A new validated bar can restore vetting after reopening. The deferred bar still misses its deadline.
   update signal_candidates set candle_open_time=now()-interval '18 hours 30 minutes' where source_ref='first';
-  update candles set open_time=c.candle_open_time from signal_candidates c where candles.asset_id=c.asset_id;
+  update candles set open_time=c.candle_open_time, validated_close_at=c.candle_open_time+interval '1 hour'
+    from signal_candidates c where candles.asset_id=c.asset_id;
+  insert into candles(asset_id,timeframe,open_time,open,high,low,close,source,is_final,validated_close_at)
+    select asset_id,'1h',now()-interval '1 hour',100,101,99,100,'fixture',true,now() from signal_candidates;
   insert into latest_prices(asset_id,price,change_24h_pct,fetched_at,is_sample)
     select asset_id,100,0,now(),false from signal_candidates;
   do $$ declare candidate uuid := (select id from signal_candidates); begin

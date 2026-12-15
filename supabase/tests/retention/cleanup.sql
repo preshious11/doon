@@ -77,8 +77,17 @@ end $$;
 
 -- A late response resolves a previously unknown outcome. Keep the synthetic
 -- tracker inside retention long enough to verify that the worker recorded done.
-update ingest_requests set sent_at = now() - interval '1 hour' where request_id = -103;
-insert into net._http_response(id,status_code) values (-103, 200), (-113, 304);
+update ingest_requests set sent_at = now() - interval '1 hour',
+  targets = (select jsonb_build_array(jsonb_build_object('asset_id',id,'symbol',quote_symbol))
+    from assets where is_active and quote_provider = 'binance' order by id limit 1)
+where request_id = -103;
+insert into net._http_response(id,status_code,content) values
+  (-103, 200, (select jsonb_agg(jsonb_build_array(
+    (extract(epoch from date_trunc('hour',now()) - n * interval '1 hour') * 1000)::bigint,
+    '100','101','99','100','1',
+    (extract(epoch from date_trunc('hour',now()) - (n - 1) * interval '1 hour') * 1000 - 1)::bigint)
+    order by n desc) from generate_series(1,2) n)::text),
+  (-113, 304, null);
 select store_news();
 do $$ begin
   assert not exists (select 1 from news_requests where request_id = -112);
@@ -88,7 +97,10 @@ select ingest_candles();
 do $$ begin
   assert (select paused_until > now() from provider_limits where provider = 'binance');
   assert not exists (select 1 from ingest_requests where request_id = -102 and not done);
-  assert exists (select 1 from ingest_requests where request_id = -103 and done and unknown_at is not null);
+  assert exists (select 1 from ingest_requests r join candles c on c.asset_id = (r.targets->0->>'asset_id')::uuid
+    where r.request_id = -103 and r.done and r.unknown_at is not null and r.response_arrived_at is not null
+      and c.timeframe = '1h' and c.open_time = date_trunc('hour', now()) - interval '2 hours'
+      and c.validated_close_at = date_trunc('hour', now()) - interval '1 hour');
   update ingest_requests set sent_at = now() - interval '3 days' where request_id = -103;
   assert doon_retention.prune_ingest(false) ->> 'deleted' = '1';
   assert not exists (select 1 from ingest_requests where request_id = -103);

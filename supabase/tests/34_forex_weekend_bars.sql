@@ -19,5 +19,5 @@ begin
   update candles set is_final = true where asset_id = a and timeframe = '1d';
   perform collect_candidates();
   assert not exists (select 1 from rule_runs where asset_id = a and timeframe = '1d' and candle_open_time = sat), 'the rules are not run on a Saturday bar';
-  assert exists (select 1 from rule_runs where asset_id = a and timeframe = '1d' and candle_open_time = sat - interval '1 day'), 'they run on the Friday bar before it';
+  assert not exists (select 1 from rule_runs where asset_id = a and timeframe = '1d' and candle_open_time = sat - interval '1 day'), 'a weekday daily label without a validated close is unavailable';
 end $$;

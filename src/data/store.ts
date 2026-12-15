@@ -18,8 +18,12 @@ export type AssetRow = {
   quote_delay_minutes: number;
   kind: 'spot' | 'proxy';
   proxy_of: string | null;
-  latest_prices: { price: number; change_24h_pct: number | null; is_sample: boolean; fetched_at: string | null } | null;
+  market_open?: boolean;
+  data_unavailable?: boolean;
+  latest_prices: { price: number; change_24h_pct: number | null; is_sample: boolean; fetched_at: string | null; observed_at: string | null } | null;
 };
+
+type MarketDataState = { asset_id: string; market_open: boolean; data_unavailable: boolean };
 
 export type PlatformRow = {
   id: string;
@@ -56,6 +60,7 @@ export type SignalRow = {
   result_r: number | null;
   result_pct?: number | null;
   highest_tp?: number;
+  market_data_pending_reason?: string | null;
   /** Set when price reached the entry. A signal without it is still waiting and has no result yet. */
   entry_reached_at?: string | null;
   is_sample: boolean;
@@ -72,7 +77,7 @@ export type SignalEventRow = {
 
 export type AppFlagRow = { key: string; value: string };
 
-export type SignalMarkRow = { signal_id: string; price: number; candle_open_time: string };
+export type SignalMarkRow = { signal_id: string; price: number; candle_open_time: string; observed_at: string | null };
 
 export type SignalStatRow = {
   period: '7d' | '30d' | 'all';
@@ -162,14 +167,14 @@ function check<T>(label: string, result: { data: T[] | null; error: { message: s
 
 export async function loadCatalogue(account: AccountScope, allowed: () => boolean = () => true): Promise<void> {
   if (!account.userId || !isCurrent(account) || !allowed()) return;
-  const [assets, platforms, openSignals, closedSignals, signalEvents, marks, flags, stats, news, alerts, lessons, levels, ruleLessons] = await Promise.all([
-    supabase.from('assets').select('*, latest_prices(price, change_24h_pct, is_sample, fetched_at)').eq('is_active', true).order('symbol'),
+  const [assets, platforms, openSignals, closedSignals, signalEvents, marks, flags, stats, news, alerts, lessons, levels, ruleLessons, marketState] = await Promise.all([
+    supabase.from('assets').select('*, latest_prices(price, change_24h_pct, is_sample, fetched_at, observed_at)').eq('is_active', true).order('symbol'),
     supabase.from('platforms').select('id, name, slug, logo_url, url, app_url, markets').eq('is_active', true).order('sort_order').order('name'),
     // Open signals are always all loaded; closed ones are the latest thousand. (A single latest-200 list left older closed signals out of Statistics and made them "not found".)
-    supabase.from('signals').select('id,asset_id,direction,timeframe,entry_price,stop_loss,tp1,tp2,tp3,status,reason,reason_beginner,close_text,close_text_status,facts,rule,explanation_status,explanation_text,published_at,closed_at,result_r,result_pct,highest_tp,entry_reached_at,is_sample').in('status', ['active', 'tp1_hit', 'tp2_hit']).order('published_at', { ascending: false }),
-    supabase.from('signals').select('id,asset_id,direction,timeframe,entry_price,stop_loss,tp1,tp2,tp3,status,reason,reason_beginner,close_text,close_text_status,facts,rule,explanation_status,explanation_text,published_at,closed_at,result_r,result_pct,highest_tp,entry_reached_at,is_sample').not('status', 'in', '(active,tp1_hit,tp2_hit)').order('published_at', { ascending: false }).limit(1000),
+    supabase.from('signals').select('id,asset_id,direction,timeframe,entry_price,stop_loss,tp1,tp2,tp3,status,reason,reason_beginner,close_text,close_text_status,facts,rule,explanation_status,explanation_text,published_at,closed_at,result_r,result_pct,highest_tp,entry_reached_at,is_sample,market_data_pending_reason').in('status', ['active', 'tp1_hit', 'tp2_hit']).order('published_at', { ascending: false }),
+    supabase.from('signals').select('id,asset_id,direction,timeframe,entry_price,stop_loss,tp1,tp2,tp3,status,reason,reason_beginner,close_text,close_text_status,facts,rule,explanation_status,explanation_text,published_at,closed_at,result_r,result_pct,highest_tp,entry_reached_at,is_sample,market_data_pending_reason').not('status', 'in', '(active,tp1_hit,tp2_hit)').order('published_at', { ascending: false }).limit(1000),
     supabase.from('signal_events').select('id,signal_id,kind,price,occurred_at,note').order('occurred_at', { ascending: false }).limit(100),
-    supabase.from('signal_marks').select('signal_id, price, candle_open_time'),
+    supabase.from('signal_marks').select('signal_id, price, candle_open_time, observed_at'),
     supabase.from('app_flags').select('key, value'),
     supabase.from('signal_stats').select('period,asset_class,symbol,closed_count,wins,losses,expired_count,win_rate,net_r,avg_r'),
     supabase.from('news_articles').select('id,title,summary,url,category,source_name,paragraphs,image_url,published_at,is_sample,news_article_assets(asset_id)').order('published_at', { ascending: false }).limit(80),
@@ -177,10 +182,17 @@ export async function loadCatalogue(account: AccountScope, allowed: () => boolea
     supabase.from('lessons').select('id, title, level, reading_minutes, body, url, source_name, sections, cover_url, sort_order').order('sort_order'),
     supabase.from('experience_levels').select('id, label').order('sort_order'),
     supabase.from('rule_lessons_current').select('rule, title, body, reading_minutes'),
+    supabase.rpc('market_data_state'),
   ]);
   if (!account.userId || !isCurrent(account) || !allowed()) return;
+  const marketByAsset = new Map<string, MarketDataState>(((marketState.error ? [] : marketState.data ?? []) as MarketDataState[]).map(
+    (item) => [item.asset_id, item],
+  ));
   cache = {
-    assets: check('assets', assets) as unknown as AssetRow[],
+    assets: (check('assets', assets) as unknown as AssetRow[]).map((asset) => {
+      const state = marketByAsset.get(asset.id);
+      return { ...asset, market_open: state?.market_open, data_unavailable: state?.data_unavailable };
+    }),
     platforms: check('platforms', platforms) as unknown as PlatformRow[],
     signals: [...check('signals', openSignals), ...check('signals', closedSignals)].sort((a, b) => String(b.published_at).localeCompare(String(a.published_at))) as unknown as SignalRow[],
     signalEvents: check('signal_events', signalEvents) as unknown as SignalEventRow[],
@@ -193,4 +205,3 @@ export async function loadCatalogue(account: AccountScope, allowed: () => boolea
     levels: check('levels', levels),
   };
 }
-
