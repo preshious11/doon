@@ -38,5 +38,5 @@ test('the Signal alerts switch changes both its settings in one save (two separa
   assert.ok(/setNotifications\(\{ signals: value, updates: value \}\)/.test(sheet), 'the sheet must save signals and updates together');
   assert.ok(!/setNotification\('signals'[^)]*\);\s*setNotification\('updates'/.test(sheet), 'two back-to-back saves must not come back');
   const context = read('src/state/setup-context.tsx');
-  assert.ok(/latest\.current = \{ \.\.\.latest\.current, notifications: next \}/.test(context), 'the latest value must be kept at once');
+  assert.ok(context.includes('save({ notifications })'), 'send only the requested notification patch through the serialized save');
 });

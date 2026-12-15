@@ -16,7 +16,8 @@ const options: readonly { id: MarketId; label: string; icon: number }[] = [
 
 export default function MarketsSheet() {
   const t = useCopy();
-  const { markets, setMarkets } = useSetup();
+  const { markets, setMarkets, revision } = useSetup();
+  const [draftRevision, setDraftRevision] = useState(revision);
   const [draft, setDraft] = useState<MarketId[]>(markets);
 
   const toggle = (id: MarketId) =>
@@ -30,8 +31,13 @@ export default function MarketsSheet() {
         <SheetButton
           label="Save"
           tone="primary"
-          onPress={() => {
-            setMarkets(draft);
+          onPress={async () => {
+            const result = await setMarkets(draft, draftRevision);
+            if (result.status === 'conflict' && result.snapshot) {
+              setDraft(result.snapshot.markets);
+              setDraftRevision(result.snapshot.revision);
+            }
+            if (result.status !== 'success') return;
             router.back();
           }}
         />

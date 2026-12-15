@@ -25,8 +25,8 @@ export default function TradingLevelSheet() {
             icon={option.icon}
             selected={experience === option.id}
             selector="check"
-            onPress={() => {
-              setExperience(option.id);
+            onPress={async () => {
+              if ((await setExperience(option.id)).status !== 'success') return;
               router.back();
             }}
           />
