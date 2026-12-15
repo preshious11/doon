@@ -8,6 +8,7 @@ select set_config('request.jwt.claim.sub',md5('terms-a')::uuid::text,true);
 set local role authenticated;
 do $$ declare t text; n int; begin
  assert not public.terms_eligible(); assert public.terms_status()->>'status'='required';
+ assert not exists (select from public.market_data_state()), 'unaccepted callers cannot read market observations';
  foreach t in array array['latest_prices','signals','signal_events','news_articles','news_article_assets','market_alerts','lessons','signal_marks','rule_lessons','market_context','journal_entries',
  'signal_stats','results_scope','results_equity_curve','results_summary','signal_history','journal_view','journal_summary','rule_lessons_current','results_strict','live_record'] loop
    execute format('select count(*) from public.%I',t) into n; assert n=0,t||' exposed rows';
@@ -29,6 +30,7 @@ do $$ declare t text; n int; begin
  perform public.accept_terms((select value from app_flags where key='terms_version'));
  assert public.terms_eligible();
  assert public.terms_status()->>'status'='accepted';
+ assert exists (select from public.market_data_state()), 'accepted callers can read market status';
  assert exists(select from signals where id=md5('terms-signal')::uuid);
  insert into journal_entries(signal_id,note) values(md5('terms-signal')::uuid,'synthetic own note');
  update journal_entries set note='updated' where signal_id=md5('terms-signal')::uuid;

@@ -2,6 +2,8 @@
 const { report } = require('./operator-connection');
 report(async c => {
   const s = (await c.query('select * from operator_status')).rows[0];
+  const outcomes = (await c.query('select * from operator_outcome_status')).rows[0];
+  Object.assign(s, outcomes);
   console.log('STATUS');
   for (const [k, v] of Object.entries(s)) console.log(`  ${k.padEnd(28)} ${typeof v === 'object' && v !== null && !(v instanceof Date) ? JSON.stringify(v) : v}`);
   console.log('\nWEEKLY SUMMARY (since the quality checks, held to the final exit)');

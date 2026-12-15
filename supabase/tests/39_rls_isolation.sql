@@ -400,7 +400,7 @@ begin
       'public.new_push_installation()'::regprocedure, 'public.begin_push_enrollment(uuid,text,uuid,text,text)'::regprocedure,
       'public.complete_push_enrollment(uuid,text,uuid,uuid,text,text)'::regprocedure,
       'public.account_preferences(jsonb,bigint)'::regprocedure, 'public.terms_eligible()'::regprocedure,
-      'public.terms_status()'::regprocedure))
+      'public.terms_status()'::regprocedure, 'public.market_data_state()'::regprocedure))
     and p.oid not in ('public.push_binding_ack(uuid,text,uuid,text)'::regprocedure, 'public.revoke_push_binding(uuid,text,uuid)'::regprocedure);
   assert extra is null, 'unexpected security definer functions open to app roles: ' || coalesce(extra, '');
   assert not has_function_privilege('anon', 'public.delete_my_account()'::regprocedure, 'execute'), 'anon must not delete accounts';

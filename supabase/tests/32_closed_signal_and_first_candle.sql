@@ -98,6 +98,8 @@ begin
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(
     jsonb_build_object('t', to_char(t0 at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1),
     jsonb_build_object('t', to_char((t0 + interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 100.5, 'l', 96, 'c', 97.5, 'v', 1)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   perform track_outcomes();
   assert (select status from signals where id = sid) = 'stopped', 'the stop hit in the first candle after the signal candle is recorded, got ' || (select status::text from signals where id = sid);
 end $$;

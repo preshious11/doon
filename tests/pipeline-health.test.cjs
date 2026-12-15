@@ -8,27 +8,41 @@ const environment = values => ({ env: { get: key => values[key] } });
 
 for (const [outcome, expected] of [
   ['timeout', 'failed'], ['429', 'rate_limited'], ['malformed', 'failed'],
-  ['write_error', 'failed'], ['stored', 'stored'], ['fresh', 'skipped'],
+  ['write_error', 'failed'], ['stored', 'stored'], ['recent_poll', 'skipped'],
+  ['older_observation', 'skipped'], ['future', 'failed'],
 ]) {
   test('external quote counters for ' + outcome, async () => {
     const db = {
-      from: () => ({ select: () => ({ eq: async () => ({ data: [{id:'asset', symbol:'BTC/USD', asset_class:'crypto'}] }) }) }),
-      rpc: async name => name === 'upsert_external_quote_and_candidate'
-        ? { error: outcome === 'write_error' ? { message: 'synthetic-private@example.invalid' } : null }
-        : { data: name === 'asset_needs_refresh' ? outcome !== 'fresh' : true },
+      from: () => ({ select: () => ({ eq: async () => ({ data: [
+        { id: 'listed', symbol: 'AAPL', quote_symbol: 'AAPL', asset_class: 'stock' },
+        { id: 'crypto', symbol: 'BTC/USD', asset_class: 'crypto' },
+        { id: 'etf', symbol: 'USO', quote_symbol: 'WTI', asset_class: 'commodity', kind: 'proxy' },
+      ] }) }) }),
+      rpc: async (name, args) => {
+        if (name === 'store_finnhub_stock_quote') {
+          assert.equal(args.p_symbol, 'AAPL');
+          return { data: outcome !== 'older_observation',
+            error: outcome === 'write_error' ? { message: 'synthetic-private@example.invalid' } : null };
+        }
+        return { data: name === 'asset_needs_refresh' ? outcome !== 'recent_poll' : true };
+      },
     };
     const { ingestExternalProviders } = load(root+'providers.ts', {}, {
-      Deno: environment({ FREECRYPTO_API_KEY: 'synthetic-key' }),
-      fetch: async () => {
+      Deno: environment({ FINNHUB_API_KEY: 'synthetic-key' }),
+      fetch: async url => {
+        assert.equal(new URL(url).searchParams.get('symbol'), 'AAPL');
         if (outcome === 'timeout') throw new DOMException('CANARY','TimeoutError');
         if (outcome === 'malformed') return new Response('synthetic-private@example.invalid');
-        return Response.json({ price: 12 }, { status: outcome === '429' ? 429 : 200 });
+        return Response.json({ c: 12, t: Math.floor(Date.now() / 1000) + (outcome === 'future' ? 60 : -10) },
+          { status: outcome === '429' ? 429 : 200 });
       },
     });
     const counts = await ingestExternalProviders(db);
-    const crypto = counts.providers.freecryptoapi;
-    assert.equal(crypto[expected], 1);
-    assert.equal(crypto.attempted, outcome === 'fresh' ? 0 : 1);
+    const finnhub = counts.providers.finnhub;
+    assert.equal(finnhub[expected], expected === 'skipped' ? 2 : 1);
+    assert.equal(finnhub.attempted, outcome === 'recent_poll' ? 0 : 1);
+    assert.equal(counts.providers.freecryptoapi.attempted, 0);
+    assert.equal(counts.providers.alphavantage.attempted, 0);
     assert.equal(counts.stored, outcome === 'stored' ? 1 : 0);
     assert.doesNotMatch(JSON.stringify(counts), /CANARY|synthetic/);
   });

@@ -70,7 +70,7 @@ async function main() {
       'isolation/push-ownership.spec': 'doon_103', 'isolation/release.spec': 'doon_109',
       'isolation/pipeline-health.spec': 'doon_105', 'isolation/preferences.spec': 'doon_107',
       'isolation/terms.spec': 'doon_108', 'isolation/terms-push.spec': 'doon_108_push',
-      'retention/cleanup.spec': 'doon110' };
+      'retention/cleanup.spec': 'doon110', 'isolation/market-data.spec': 'doon_111' };
     const actual = ['isolation', 'retention'].flatMap(dir => fs.readdirSync('supabase/tests/' + dir)
       .filter(f => f.endsWith('.spec')).map(f => dir + '/' + f));
     demand(actual.length === Object.keys(specs).length && actual.every(f => Object.hasOwn(specs, f)), 'concurrency_inventory_changed');

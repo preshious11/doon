@@ -155,6 +155,8 @@ begin
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(
     jsonb_build_object('t', to_char(t0 at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 101, 'h', 102, 'l', 99.5, 'c', 101),
     jsonb_build_object('t', to_char((t0 + interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 101, 'h', 103.5, 'l', 100.5, 'c', 103)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   perform track_outcomes();
   assert (select status from signals where id = sid) = 'tp1_hit', 'the outcome worker still moves the status';
   assert (select entry_price from signals where id = sid) = 100, 'and leaves the levels alone';

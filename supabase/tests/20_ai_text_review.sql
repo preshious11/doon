@@ -36,6 +36,8 @@ begin
   delete from signal_candidates where asset_id = a;
   update signals set status = 'stopped', closed_at = now(), published_at = now() - interval '2 days' where not is_sample;
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char(t at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   insert into signal_candidates (asset_id, direction, entry_price, stop_loss, tp1, tp2, tp3, timeframe, rule, candle_open_time, atr, source_ref, rationale, ai_status)
   values (a, 'buy', 100, 97, 103, 106, 109, '1h', 'ema_cross', t, 2, 'p1', 'plain rule text', 'pending') returning id into c;
   perform vet_pending();
@@ -68,6 +70,8 @@ begin
   delete from signal_candidates where asset_id = a;
   update signals set status = 'stopped', closed_at = now(), published_at = now() - interval '2 days' where not is_sample;
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char(t at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   insert into signal_candidates (asset_id, direction, entry_price, stop_loss, tp1, tp2, tp3, timeframe, rule, candle_open_time, atr, source_ref, rationale, ai_status, ai_text, ai_version, ai_attempts)
   values (a, 'buy', 100, 97, 103, 106, 109, '1h', 'breakout', t, 2, 'r1', 'plain', 'done', 'Ready before publishing.', 2, 1) returning id into c;
   perform vet_pending();
@@ -87,6 +91,8 @@ begin
   delete from signal_candidates where asset_id = a;
   update signals set status = 'stopped', closed_at = now(), published_at = now() - interval '2 days' where not is_sample;
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char(t at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   insert into signal_candidates (asset_id, direction, entry_price, stop_loss, tp1, tp2, tp3, timeframe, rule, candle_open_time, atr, source_ref, rationale, ai_status)
   values (a, 'buy', 100, 97, 103, 106, 109, '1h', 'ema_cross', t, 2, 'g1', 'plain', 'pending') returning id into c;
   perform vet_pending();

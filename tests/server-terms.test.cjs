@@ -66,7 +66,7 @@ test('acceptance transport pins credential and scope and sanitizes service failu
 test('catalogue refuses requests before eligibility and discards delayed results after revocation',async()=>{
  const scope=load('src/state/account-scope.ts'),account=scope.switchAccount('A'),d=deferred();let calls=0,allowed=false;
  const query=new Proxy({}, {get:(_,k)=>k==='then'?d.promise.then.bind(d.promise):()=>query});
- const mod=load('src/data/store.ts',{'@/state/account-scope':scope,'@/lib/rule-lessons':{ruleLessonRows:()=>[]},'@/lib/supabase':{supabase:{from:()=>{calls++;return query}}}});
+ const mod=load('src/data/store.ts',{'@/state/account-scope':scope,'@/lib/rule-lessons':{ruleLessonRows:()=>[]},'@/lib/supabase':{supabase:{from:()=>{calls++;return query},rpc:()=>{calls++;return query}}}});
  await mod.loadCatalogue(account,()=>allowed);assert.equal(calls,0);allowed=true;const p=mod.loadCatalogue(account,()=>allowed);allowed=false;
  d.resolve({data:[{id:'synthetic-product'}],error:null});await p;assert.equal(mod.store.get().signals.length,0);
 });

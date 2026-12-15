@@ -5,7 +5,7 @@ import * as Notifications from 'expo-notifications';
 import { addNetworkStateListener } from 'expo-network';
 import { AppState, Platform } from 'react-native';
 
-import { applyStored, startLive, stopLive, touch } from '@/data/live';
+import { applyStored, quoteSnapshot, startLive, stopLive, touch } from '@/data/live';
 import {
   ensureNotificationChannels,
   getPermissionDetails,
@@ -53,10 +53,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (!signedIn) return;
     let cancelled = false;
     const allowed = authorize();
+    const requestedAt = quoteSnapshot();
     loadCatalogue(account, allowed)
       .then(() => {
         if (cancelled || !allowed()) return;
-        startLive(store.get().assets);
+        startLive(store.get().assets, requestedAt);
         setStatus('ready');
       })
       .catch(() => !cancelled && isCurrent(account) && setStatus('error'));
@@ -102,9 +103,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
       if (disposed || !allowed()) return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
+        const requestedAt = quoteSnapshot();
         void loadCatalogue(account, allowed).then(() => {
           if (disposed || !allowed()) return;
-          startLive(store.get().assets);
+          startLive(store.get().assets, requestedAt);
           setRefreshVersion(current => current + 1);
         }).catch(() => undefined);
       }, 500);
@@ -116,18 +118,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
     // Cached prices stored by backend jobs arrive via Supabase Realtime for all asset classes.
     channel.on('postgres_changes', { event: '*', schema: 'public', table: 'latest_prices' }, (payload) => {
       if (disposed || !allowed()) return;
-      const row = payload.new as { asset_id?: string; price?: number; change_24h_pct?: number | null; fetched_at?: string; is_sample?: boolean };
+      if (payload.eventType === 'DELETE') { refresh(); return; }
+      const row = payload.new as { asset_id?: string; price?: number; change_24h_pct?: number | null; observed_at?: string; is_sample?: boolean };
       if (!row?.asset_id || row.price === undefined) return;
       const asset = store.get().assets.find((entry) => entry.id === row.asset_id);
-      if (asset) {
-        asset.latest_prices = {
-          price: Number(row.price),
-          change_24h_pct: row.change_24h_pct == null ? asset.latest_prices?.change_24h_pct ?? null : Number(row.change_24h_pct),
-          fetched_at: row.fetched_at ?? asset.latest_prices?.fetched_at ?? null,
-          is_sample: row.is_sample ?? false,
-        };
-        applyStored(asset.symbol, Number(row.price), asset.latest_prices.change_24h_pct, asset.latest_prices.fetched_at);
-      }
+      if (asset && row.is_sample === false) applyStored(asset.symbol, Number(row.price), row.change_24h_pct ?? null, row.observed_at);
     });
     channel.subscribe((status) => {
       if (status === 'SUBSCRIBED') refresh();
@@ -160,9 +155,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     if (!signedIn || !isCurrent(account)) return;
     const allowed = authorize();
+    const requestedAt = quoteSnapshot();
     await loadCatalogue(account, allowed);
     if (!allowed()) return;
-    startLive(store.get().assets);
+    startLive(store.get().assets, requestedAt);
     touch();
     setRefreshVersion((current) => current + 1);
   }, [signedIn, account, authorize]);
