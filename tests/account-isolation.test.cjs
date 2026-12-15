@@ -29,7 +29,8 @@ test('external sign-out invalidates the journal tree; refreshing the same user p
     'expo-font': { useFonts: () => [true] }, 'expo-splash-screen': { preventAutoHideAsync() {} },
     'expo-router': { Stack, DarkTheme: { colors: {} } }, 'expo-status-bar': {},
     '@/state/auth-context': { useAuth: () => ({ account: scope.currentAccount() }) },
-    '@/state/data-context': {}, '@/state/setup-context': {}, '@/lib/copy': {}, '@/theme': {},
+    '@/state/data-context': {}, '@/state/setup-context': {}, '@/state/terms-context': { TermsProvider: () => null },
+    '@/lib/copy': {}, '@/theme': {},
     '@/theme/theme-context': { useColors: () => ({}), useScheme: () => 'dark' },
     '@/components/app-status-gate': {}, '@/components/state-message': {}, '@/components/terms-gate': {}, '@/components/screen': { Screen: () => null },
     '@/utils/navigation-guard': {}, '@/lib/error-report': { installErrorReporting() {} },
@@ -173,6 +174,28 @@ test('late notification hydration and taps from A cannot change B read state', a
   assert.equal(read.isNotificationUnread('A-read', 1), true);
   assert.equal(read.isNotificationUnread('B-read', 1), false);
   assert.deepEqual(JSON.parse(storage.values.get('doon:account:B:notifications-read')).readIds, ['B-read']);
+});
+
+test('a notification response from an obsolete terms version cannot open content', () => {
+  const scope = boundary(), account = scope.switchAccount('A');
+  let allowed = true, tap;
+  const routes = [];
+  const api = load('src/lib/notifications.ts', {
+    '@/state/account-scope': scope, 'expo-constants': {},
+    'expo-router': { router: { push: route => routes.push(route) } },
+    'react-native': { Platform: { OS: 'ios' } }, '@react-native-async-storage/async-storage': {},
+    '@/lib/notification-permission': {}, '@/lib/push-binding': {},
+    'expo-notifications': { setNotificationHandler() {}, addNotificationResponseReceivedListener: callback => {
+      tap = callback; return { remove() {} };
+    } },
+  });
+  api.listenNotificationTaps(account, () => allowed);
+  const response = { notification: { request: { content: { data: { pathname: '/signal/[id]', params: { id: 'synthetic' } } } } } };
+  tap(response);
+  assert.equal(routes.length, 1);
+  allowed = false;
+  tap(response);
+  assert.equal(routes.length, 1);
 });
 
 test('auth events win over stale bootstrap; failed logout keeps the session and exposes failure', async () => {

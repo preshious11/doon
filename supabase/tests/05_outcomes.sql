@@ -237,6 +237,8 @@ begin
   assert not has_table_privilege('anon', 'public.signal_stats', 'SELECT'), 'anonymous callers cannot read the view';
   set local role authenticated;
   perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
+  assert not exists (select from public.signal_stats), 'unaccepted callers see no statistics';
+  perform public.accept_terms((select value from public.app_flags where key='terms_version'));
   select * into st from public.signal_stats where period = 'all' and asset_class = 'all' and symbol = 'all';
   assert st.closed_count = 1 and st.wins = 1 and st.net_r = 1.00, 'crypto account sees only the eligible crypto signal';
   assert not exists (select 1 from public.signal_stats where asset_class = 'forex'), 'crypto account does not see forex statistics';
@@ -244,11 +246,13 @@ begin
   assert not exists (select 1 from public.user_markets where user_id = u_forex), 'crypto account cannot read the other markets';
 
   perform set_config('request.jwt.claims', json_build_object('sub', u_forex, 'role', 'authenticated')::text, true);
+  perform public.accept_terms((select value from public.app_flags where key='terms_version'));
   select * into st from public.signal_stats where period = 'all' and asset_class = 'all' and symbol = 'all';
   assert st.closed_count = 1 and st.losses = 1 and st.net_r = -1.00, 'forex account sees only the eligible forex signal';
   assert not exists (select 1 from public.signal_stats where asset_class = 'crypto'), 'forex account does not see crypto statistics';
 
   perform set_config('request.jwt.claims', json_build_object('sub', u_new, 'role', 'authenticated')::text, true);
+  perform public.accept_terms((select value from public.app_flags where key='terms_version'));
   select count(*) into n from signal_stats;
   assert n = 0, 'a brand new user has no statistics, found ' || n || ' rows';
 

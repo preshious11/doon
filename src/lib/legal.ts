@@ -17,7 +17,8 @@ export async function loadCurrentLegal(): Promise<LegalReady | null> {
   try {
     const { data, error } = await supabase.rpc('current_legal');
     const rows = (data ?? []) as Row[];
-    if (!error && rows.length > 0) {
+    if (!error && rows.length === 2 && rows.some(r => r.kind === 'terms') && rows.some(r => r.kind === 'privacy')
+      && typeof rows[0].version === 'string' && rows[0].version.trim() && rows.every(r => r.version === rows[0].version)) {
       const order: Record<string, number> = { terms: 0, privacy: 1 };
       return {
         status: 'ready',

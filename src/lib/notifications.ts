@@ -197,10 +197,10 @@ async function removeDeviceToken(account: AccountScope, signal: AbortSignal) {
 // A push can only open these screens, and only with plain string parameters. Anything else goes to the notifications list.
 const PUSH_ROUTES = new Set(['/signal/[id]', '/news/[id]', '/asset/[symbol]', '/notifications']);
 
-export function listenNotificationTaps(account: AccountScope): () => void {
+export function listenNotificationTaps(account: AccountScope, allowed = () => true): () => void {
   if (Platform.OS === 'web') return () => undefined;
   const sub = Notifications.addNotificationResponseReceivedListener((response) => {
-    if (!isCurrent(account)) return;
+    if (!isCurrent(account) || !allowed()) return;
     const data = response.notification.request.content.data as
       | { pathname?: unknown; params?: unknown }
       | undefined;

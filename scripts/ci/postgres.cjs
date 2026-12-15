@@ -67,7 +67,8 @@ async function main() {
     record('stand-in-sql-summary', errors || inv.status !== 'passed' ? 'failed' : 'complete', { passed, failed: errors, deferred });
     failed ||= errors > 0 || deferred !== 1;
     const specs = { 'publication.spec': 'doon_104', 'push-delivery.spec': 'doon_102', 'push-ownership.spec': 'doon_103',
-      'release.spec': 'doon_109', 'pipeline-health.spec': 'doon_105', 'preferences.spec': 'doon_107' };
+      'release.spec': 'doon_109', 'pipeline-health.spec': 'doon_105', 'preferences.spec': 'doon_107',
+      'terms.spec': 'doon_108', 'terms-push.spec': 'doon_108_push' };
     const actual = fs.readdirSync('supabase/tests/isolation').filter(f => f.endsWith('.spec'));
     demand(actual.length === Object.keys(specs).length && actual.every(f => Object.hasOwn(specs, f)), 'concurrency_inventory_changed');
     let permutations = 0;
@@ -100,6 +101,12 @@ async function main() {
     sql('postgres', 'create database doon_107_preferences template doon_109_seed');
     sql('doon_107_preferences', fs.readFileSync('supabase/tests/isolation/preferences.sql', 'utf8'));
     record('preferences-sql', 'passed');
+    for (const [i, file] of ['terms.sql', 'terms-preferences.sql', 'terms-push.sql'].entries()) {
+      const db = 'doon_108_sql_' + i;
+      sql('postgres', 'create database ' + db + ' template doon_109_seed');
+      sql(db, fs.readFileSync('supabase/tests/isolation/' + file, 'utf8'));
+      record('terms-sql', 'passed', { file });
+    }
     record('real-supabase-integration', 'unsupported', { requiredBeforeDeployment: true });
   } catch (e) { failed = true; record('postgres', 'failed', { code: safeFailure(e) }); }
   finally {

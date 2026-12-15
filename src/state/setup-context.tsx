@@ -104,7 +104,8 @@ function AccountSetup({ children, account, theme, setTheme, hapticsOn, setHaptic
   const [pending, setPending] = useState(0);
   const [saveStatus, setSaveStatus] = useState<SaveStatus | 'idle' | 'pending'>('idle');
   useEffect(() => {
-    if (!userId || status !== 'ready') return;
+    // Own-account preferences can load while terms block the product catalogue.
+    if (!userId || (status !== 'ready' && status !== 'idle')) return;
     void coordinator.refresh().catch(() => {
       if (isCurrent(account)) setState(s => ({ ...s, loadFailed: true }));
     });
