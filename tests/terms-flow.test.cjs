@@ -51,7 +51,7 @@ test('sign-up and sign-in carry the line with links to read-only documents', () 
 test('the gate: new provider accounts see the agreement as a sign-up, existing people see it once, both store the version through accept_terms', () => {
   const gate = read('src/components/terms-gate.tsx');
   assert.ok(gate.includes("mode === 'new' ? 'signUp' : 'returning'"));
-  assert.ok(gate.includes("supabase.rpc('accept_terms', { p_version: version })"));
+  assert.ok(read('src/lib/terms-session.ts').includes("supabase.rpc('accept_terms', { p_version: version })"));
   assert.ok(gate.includes('declineAction(mode)'));
 });
 

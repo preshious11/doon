@@ -16,6 +16,7 @@ import { Screen } from '@/components/screen';
 import { AppStatusGate } from '@/components/app-status-gate';
 import { StateMessage } from '@/components/state-message';
 import { TermsGate } from '@/components/terms-gate';
+import { TermsProvider } from '@/state/terms-context';
 import { AuthProvider, useAuth } from '@/state/auth-context';
 import { DataProvider, useData } from '@/state/data-context';
 import { SetupProvider, useSetup } from '@/state/setup-context';
@@ -121,8 +122,8 @@ function DataGate({ children }: { children: ReactNode }) {
   const { loadFailed } = useSetup();
   const route = useSegments().join('/');
   if (!ready) return null;
-  const authRoute = ['forgot-password', 'reset-password', 'auth/callback'].includes(route);
-  if (!session || authRoute || (status === 'ready' && !loadFailed)) return <TermsGate authRoute={authRoute}>{children}</TermsGate>;
+  const authRoute = ['forgot-password', 'reset-password', 'auth/callback', 'terms', 'privacy', 'notifications-sheet', 'notification-settings-sheet'].includes(route);
+  if (!session || authRoute || (status === 'ready' && !loadFailed)) return <>{children}</>;
   return (
     <Screen>
       <View style={{ flex: 1, justifyContent: 'center' }}>
@@ -140,6 +141,11 @@ function DataGate({ children }: { children: ReactNode }) {
       </View>
     </Screen>
   );
+}
+
+function LegalGate({ children }: { children: ReactNode }) {
+  const route = useSegments().join('/');
+  return <TermsGate authRoute={['forgot-password', 'reset-password', 'auth/callback', 'terms', 'privacy', 'notifications-sheet', 'notification-settings-sheet'].includes(route)}>{children}</TermsGate>;
 }
 
 export default function RootLayout() {
@@ -168,17 +174,19 @@ export default function RootLayout() {
 
   return (
     <AuthProvider>
+      <TermsProvider>
       <DataProvider>
         <SetupProvider>
           <AppThemeProvider>
             <AppStatusGate>
-              <DataGate>
+              <LegalGate><DataGate>
                 <ThemedStack />
-              </DataGate>
+              </DataGate></LegalGate>
           </AppStatusGate>
           </AppThemeProvider>
         </SetupProvider>
       </DataProvider>
+          </TermsProvider>
     </AuthProvider>
   );
 }
