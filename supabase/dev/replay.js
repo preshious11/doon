@@ -44,6 +44,7 @@ grant usage on schema auth to anon, authenticated, service_role;
 
 create schema net;
 create sequence net.req_seq;
+create table net.http_request_queue (id bigint primary key, url text);
 create table net._http_response (
   id bigint primary key, status_code int, content_type text, headers jsonb, content text,
   timed_out boolean, error_msg text, created timestamptz not null default now()
@@ -277,6 +278,7 @@ async function grantFixtures(client, config) {
       news_articles, notification_log, notification_settings, operator_alerts, profiles, provider_calls,
       push_tokens, rule_runs, self_check_results, signal_candidates, signal_events, signals, user_markets,
       user_platforms, watchlist_items to ${fixture};
+    grant insert (id,verifier) on push_installations to ${fixture};
     grant select on alert_settings to ${fixture};
     grant usage on sequence cron.job_run_details_runid_seq to ${fixture};
   `);

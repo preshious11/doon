@@ -15,10 +15,37 @@ function env(n) {
   if (!file) throw new Error('give the migration file');
   const base = path.basename(file, '.sql');
   const [version, ...rest] = base.split('_');
+  // The backup and the update keep the database busy, so scheduled jobs may fail to start for a minute. Until the time set here they do not
+  // trip the circuit breaker. If this script stops early, the window simply runs out after an hour.
+  await maintenance(60);
+  try {
+    await apply(file, version, rest);
+  } finally {
+    await maintenance(5);
+  }
+})().catch((e) => { console.error(e.message); process.exit(1); });
+
+function client() {
+  return new Client({ host: env('SUPABASE_DB_HOST') || 'aws-1-eu-west-1.pooler.supabase.com', port: 5432, user: env('SUPABASE_DB_USER') || 'postgres.etiqisoxcvfiokptdfyd', password: env('SUPABASE_DB_PASSWORD'), database: 'postgres', ssl: { rejectUnauthorized: false } });
+}
+
+async function maintenance(minutes) {
+  const c = client();
+  try {
+    await c.connect();
+    await c.query("update app_flags set value = $1 where key = 'maintenance_until'", [new Date(Date.now() + minutes * 60 * 1000).toISOString()]);
+  } catch (e) {
+    console.error('could not set the maintenance window:', e.message);
+  } finally {
+    await c.end().catch(() => undefined);
+  }
+}
+
+async function apply(file, version, rest) {
   const backup = spawnSync(process.execPath, [path.join(__dirname, 'backup.js'), '--label', `before-migration-${version}`], { stdio: 'inherit' });
   if (backup.status !== 0) throw new Error('backup failed; nothing was applied');
   const sql = fs.readFileSync(file, 'utf8');
-  const c = new Client({ host: env('SUPABASE_DB_HOST') || 'aws-1-eu-west-1.pooler.supabase.com', port: 5432, user: env('SUPABASE_DB_USER') || 'postgres.etiqisoxcvfiokptdfyd', password: env('SUPABASE_DB_PASSWORD'), database: 'postgres', ssl: { rejectUnauthorized: false } });
+  const c = client();
   await c.connect();
   if ((await c.query('select 1 from supabase_migrations.schema_migrations where version=$1', [version])).rowCount) { console.log('already applied', version); await c.end(); return; }
   await c.query('begin');
@@ -30,4 +57,4 @@ function env(n) {
     console.log('applied', version, rest.join('_'));
   } catch (e) { await c.query('rollback'); console.error('FAILED, rolled back:', e.message); process.exitCode = 1; }
   await c.end();
-})().catch((e) => { console.error(e.message); process.exit(1); });
+}

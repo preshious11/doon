@@ -1,3 +1,4 @@
+import { enrollPushEndpoint, relinquishPushBinding } from '@/lib/push-binding';
 import { isCurrent, type AccountScope } from '@/state/account-scope';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
@@ -7,16 +8,20 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Linking, Platform } from 'react-native';
 
 import { openingStep, type OsPermission } from '@/lib/notification-permission';
-import { supabase } from '@/lib/supabase';
+
 
 if (Platform.OS !== 'web') {
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: true,
-      shouldShowList: true,
-      shouldPlaySound: true,
-      shouldSetBadge: false,
-    }),
+    handleNotification: async notification => {
+      const data = notification.request.content.data;
+      const challenge = data?.type === 'doon.push.verify';
+      return {
+        shouldShowBanner: !challenge,
+        shouldShowList: !challenge,
+        shouldPlaySound: !challenge,
+        shouldSetBadge: false,
+      };
+    },
   });
 }
 
@@ -56,7 +61,7 @@ export type PermissionState ='granted' | 'denied' | 'undetermined';
 const leaving = new Set<AccountScope>();
 const registrations = new Map<AccountScope, Set<PromiseLike<unknown>>>();
 
-export async function registerPushToken(account: AccountScope): Promise<{ ok: boolean; reason?: string }> {
+export async function registerPushToken(account: AccountScope, devicePushToken?: Notifications.DevicePushToken): Promise<{ ok: boolean; reason?: string }> {
   if (Platform.OS === 'web') return { ok: false, reason: 'Push notifications are not supported on web.' };
   if (Constants.appOwnership === 'expo' && Platform.OS === 'android') {
     return {
@@ -68,33 +73,22 @@ export async function registerPushToken(account: AccountScope): Promise<{ ok: bo
     const { status } = await Notifications.getPermissionsAsync();
     if (status !== 'granted') return { ok: false, reason: 'Notification permission not granted.' };
     const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
-    const tokenRes = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
+    const tokenRes = await Notifications.getExpoPushTokenAsync({ projectId, devicePushToken });
     const token = tokenRes.data;
     if (!token) return { ok: false, reason: 'Unable to retrieve Expo push token.' };
-    const device_platform = Platform.OS === 'ios' ? 'ios' : 'android';
+
     if (!account.userId || !isCurrent(account) || leaving.has(account)) return { ok: false };
-    const request = Promise.resolve(supabase
-      .from('push_tokens')
-      .upsert(
-        { user_id: account.userId, token, device_platform, last_seen_at: new Date().toISOString() },
-        { onConflict: 'user_id,token' },
-      ).abortSignal(account.signal));
+    const request = enrollPushEndpoint(account, token);
     const pending = registrations.get(account) ?? new Set<PromiseLike<unknown>>();
     registrations.set(account, pending);
     pending.add(request);
-    const { error } = await request.finally(() => {
+    const verified = await request.finally(() => {
       pending.delete(request);
       if (!pending.size) registrations.delete(account);
     });
-    if (error) {
-      if (__DEV__) console.warn('[push_tokens upsert error]:', error.message);
-      return { ok: false, reason: error.message };
-    }
-    return { ok: isCurrent(account) };
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : 'Push registration failed.';
-    if (__DEV__) console.warn('[registerPushToken error]:', msg);
-    return { ok: false, reason: msg };
+    return { ok: verified && isCurrent(account) };
+  } catch {
+    return { ok: false, reason: 'Push verification unavailable.' };
   }
 }
 
@@ -170,8 +164,7 @@ export async function maybeShowPermissionSheet(account: AccountScope): Promise<v
   }
 }
 
-// DOON-103: a disconnected device or an already-submitted request can leave a server
-// token behind. Server-side token ownership and revocation must cover that case.
+// Authentication has a bounded cleanup budget. Unacknowledged revocation is retried on reconnect.
 export async function signOutAfterPushCleanup(account: AccountScope, signOut: () => Promise<void>, timeoutMs = 3000): Promise<void> {
   if (!account.userId || !isCurrent(account) || leaving.has(account)) throw new Error('Account changed');
   leaving.add(account);
@@ -198,18 +191,7 @@ export async function signOutAfterPushCleanup(account: AccountScope, signOut: ()
 
 async function removeDeviceToken(account: AccountScope, signal: AbortSignal) {
   if (Platform.OS === 'web' || (Platform.OS === 'android' && Constants.appOwnership === 'expo')) return;
-  const { status } = await Notifications.getPermissionsAsync();
-  if (status !== 'granted' || signal.aborted) return;
-  const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
-  const { data: token } = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
-  if (!token) return;
-  // A failed delete would leave the old account's alerts coming to this phone, so it is tried twice before giving up.
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    if (!account.userId || !isCurrent(account) || signal.aborted) return;
-    const { error } = await supabase.from('push_tokens').delete().eq('user_id', account.userId).eq('token', token).abortSignal(signal);
-    if (!error) return;
-  }
-  throw new Error('Could not unregister device');
+  await relinquishPushBinding(account, signal);
 }
 
 // A push can only open these screens, and only with plain string parameters. Anything else goes to the notifications list.
