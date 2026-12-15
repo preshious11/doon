@@ -1,6 +1,7 @@
 import { isCurrent, type AccountScope } from '@/state/account-scope';
 import type { ExperienceId, MarketId } from '@/content/setup-options';
 import { supabase } from '@/lib/supabase';
+import type { Json } from '@/lib/database.generated';
 
 export type NotificationPrefsRow = { signals: boolean; updates: boolean; alerts: boolean; news: boolean };
 export type UserState = {
@@ -14,20 +15,46 @@ export type SaveStatus = 'success' | 'conflict' | 'failed' | 'invalid' | 'obsole
 export type SaveResult = { status: SaveStatus; snapshot?: UserState };
 type Reply = { status: string; snapshot?: UserState };
 const classes: Record<string,string> = { stocks: 'stock', indices: 'index', commodities: 'commodity' };
-const markets: Record<string,string> = { stock: 'stocks', index: 'indices', commodity: 'commodities' };
+const markets = new Map<string, MarketId>([['stock','stocks'], ['index','indices'], ['commodity','commodities'],
+  ['crypto','crypto'], ['forex','forex']]);
+const experiences = new Set<ExperienceId>(['starting','consistent','experienced','expert']);
+const jsonObject = (value: Json | undefined) => value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+const stringList = (value: Json | undefined): value is string[] => Array.isArray(value) && value.every(item => typeof item === 'string');
+
+function decodePreferences(value: Json): Reply {
+  const reply = jsonObject(value);
+  const status = reply?.status;
+  if (status === 'invalid' || status === 'failed' || status === 'unauthorized' || status === 'unavailable') return { status };
+  if (status !== 'success' && status !== 'conflict') throw new Error('preferences_unavailable');
+  const snapshot = jsonObject(reply?.snapshot);
+  const notifications = jsonObject(snapshot?.notifications);
+  if (!snapshot || !notifications) throw new Error('preferences_unavailable');
+  const { revision, experience, markets: classes, platforms, watchlist, onboardingDone, displayName } = snapshot;
+  const { signals, updates, alerts, news } = notifications;
+  if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 0
+      || (experience !== null && (typeof experience !== 'string' || !experiences.has(experience as ExperienceId)))
+      || !stringList(classes) || !stringList(platforms) || !stringList(watchlist)
+      || typeof onboardingDone !== 'boolean' || typeof displayName !== 'string'
+      || typeof signals !== 'boolean' || typeof updates !== 'boolean' || typeof alerts !== 'boolean' || typeof news !== 'boolean') {
+    throw new Error('preferences_unavailable');
+  }
+  const selected = classes.map(value => markets.get(value));
+  if (selected.some(value => value === undefined)) throw new Error('preferences_unavailable');
+  return { status, snapshot: { revision, experience: experience as ExperienceId | null,
+    markets: selected.filter((value): value is MarketId => value !== undefined), platforms, watchlist, onboardingDone, displayName,
+    notifications: { signals, updates, alerts, news } } };
+}
 
 export async function requestPreferences(scope: AccountScope, patch?: PreferencePatch, revision?: number): Promise<Reply> {
   if (!scope.userId || !isCurrent(scope)) return { status: 'obsolete' };
   const { data: auth, error: authError } = await supabase.auth.getSession();
   if (authError || !isCurrent(scope) || auth.session?.user.id !== scope.userId) return { status: 'obsolete' };
   const encoded = patch ? { ...patch, ...(patch.markets ? { markets: patch.markets.map(m => classes[m] ?? m) } : {}) } : null;
-  const { data, error } = await supabase.rpc('account_preferences', { p_patch: encoded, p_expected: revision ?? null })
+  const { data, error } = await supabase.rpc('account_preferences', { p_patch: encoded, p_expected: revision })
     .setHeader('Authorization', 'Bearer ' + auth.session.access_token).abortSignal(scope.signal);
   if (!isCurrent(scope)) return { status: 'obsolete' };
   if (error || !data) throw new Error('preferences_unavailable');
-  const reply = data as Reply;
-  if (reply.snapshot) reply.snapshot.markets = reply.snapshot.markets.map(m => (markets[m] ?? m) as MarketId);
-  return reply;
+  return decodePreferences(data);
 }
 
 // One coordinator per account generation. All server replies pass through this boundary.

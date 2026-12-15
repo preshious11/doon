@@ -6,6 +6,7 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { useCopy } from '@/lib/copy';
 import { supabase } from '@/lib/supabase';
+import { formatAccountExport } from '@/lib/account-export';
 import { declineAction, termsGateMode } from '@/lib/terms';
 import { isCurrent } from '@/state/account-scope';
 import { useAuth } from '@/state/auth-context';
@@ -54,8 +55,8 @@ function GateScreen() {
     if (authError || !isCurrent(account) || data.session?.user.id !== account.userId) return;
     const response = await supabase.rpc('export_my_data').setHeader('Authorization', 'Bearer ' + data.session.access_token).abortSignal(account.signal);
     if (!isCurrent(account)) return;
-    if (response.error) throw new Error('export_unavailable');
-    await Share.share({ message: JSON.stringify(response.data, null, 2) });
+    if (response.error || !account.userId) throw new Error('export_unavailable');
+    await Share.share({ message: formatAccountExport(response.data, account.userId) });
   });
   return <View style={styles.root}>
     {state.status === 'required' ? <TermsAgreement key={state.version} mode={mode === 'new' ? 'signUp' : 'returning'}

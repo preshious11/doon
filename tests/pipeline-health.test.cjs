@@ -52,9 +52,10 @@ test('simultaneous Edge handlers isolate diagnostics and return fixed responses'
   let handle;
   const logs = new Map();
   const stageReports = [];
+  let finishState = 'partial_failure';
   const dbFor = id => ({id, rpc: async (name, args) => {
     if (name === 'pipeline_finish') stageReports.push(args.p_optional);
-    return { data: name === 'pipeline_finish' ? 'partial_failure' : true };
+    return { data: name === 'pipeline_finish' ? finishState : true };
   }});
   const ids = [randomUUID(),randomUUID()];
   load(root+'index.ts', {
@@ -80,6 +81,14 @@ test('simultaneous Edge handlers isolate diagnostics and return fixed responses'
   for (const report of stageReports) assert.equal(report.ai_explanations.state,'failed');
   assert.deepEqual(replies,ids.map(run_id => ({run_id,state:'partial_failure'})));
   assert.doesNotMatch(JSON.stringify(stageReports),/synthetic/);
+  const send = body => handle(new Request('https://unused.invalid', {
+    method: 'POST', headers: { authorization: 'Bearer synthetic-secret' }, body,
+  }));
+  assert.equal((await send('{')).status, 400);
+  finishState = 'unexpected-private-response';
+  const invalid = await send(JSON.stringify({ run_id: randomUUID() }));
+  assert.equal(invalid.status, 503);
+  assert.doesNotMatch(await invalid.text(), /unexpected-private-response/);
 });
 
 test('operator TLS requires a named host, a verified chain and matching certificate', () => {

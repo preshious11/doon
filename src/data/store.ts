@@ -1,6 +1,7 @@
 import { isCurrent, type AccountScope } from '@/state/account-scope';
-import { ruleLessonRows, type RuleLessonRow } from '@/lib/rule-lessons';
+import { ruleLessonRows } from '@/lib/rule-lessons';
 import { supabase } from '@/lib/supabase';
+import type { Enums, Json } from '@/lib/database.generated';
 
 export type AssetRow = {
   id: string;
@@ -13,10 +14,10 @@ export type AssetRow = {
   currency_symbol: string | null;
   tv_symbol: string | null;
   featured_rank: number | null;
-  quote_provider: 'binance' | 'twelvedata' | 'gate' | null;
+  quote_provider: string | null;
   quote_symbol: string | null;
   quote_delay_minutes: number;
-  kind: 'spot' | 'proxy';
+  kind: string;
   proxy_of: string | null;
   market_open?: boolean;
   data_unavailable?: boolean;
@@ -69,7 +70,7 @@ export type SignalRow = {
 export type SignalEventRow = {
   id: string;
   signal_id: string;
-  kind: 'published' | 'entry_reached' | 'tp1_hit' | 'tp2_hit' | 'tp3_hit' | 'stopped' | 'expired' | 'cancelled' | 'manual_closed';
+  kind: Enums<'signal_event_kind'>;
   price: number | null;
   occurred_at: string;
   note: string | null;
@@ -161,14 +162,26 @@ export const store = {
 };
 
 function check<T>(label: string, result: { data: T[] | null; error: { message: string } | null }): T[] {
-  if (result.error) throw new Error(`${label}: ${result.error.message}`);
+  if (result.error) throw new Error(label + '_unavailable');
   return result.data ?? [];
+}
+
+function explanationStatus(value: string): SignalRow['explanation_status'] {
+  return value === 'none' || value === 'pending' || value === 'ready' || value === 'gave_up' ? value : null;
+}
+
+function lessonSections(value: Json): LessonRow['sections'] {
+  return Array.isArray(value) ? value.flatMap(section => {
+    if (!section || typeof section !== 'object' || Array.isArray(section)) return [];
+    const { heading, body } = section;
+    return typeof heading === 'string' && typeof body === 'string' ? [{ heading, body }] : [];
+  }) : [];
 }
 
 export async function loadCatalogue(account: AccountScope, allowed: () => boolean = () => true): Promise<void> {
   if (!account.userId || !isCurrent(account) || !allowed()) return;
   const [assets, platforms, openSignals, closedSignals, signalEvents, marks, flags, stats, news, alerts, lessons, levels, ruleLessons, marketState] = await Promise.all([
-    supabase.from('assets').select('*, latest_prices(price, change_24h_pct, is_sample, fetched_at, observed_at)').eq('is_active', true).order('symbol'),
+    supabase.from('assets').select('id,symbol,name,asset_class,icon_url,price_decimals,shows_currency_symbol,currency_symbol,tv_symbol,featured_rank,quote_provider,quote_symbol,quote_delay_minutes,kind,proxy_of,latest_prices(price, change_24h_pct, is_sample, fetched_at, observed_at)').eq('is_active', true).order('symbol'),
     supabase.from('platforms').select('id, name, slug, logo_url, url, app_url, markets').eq('is_active', true).order('sort_order').order('name'),
     // Open signals are always all loaded; closed ones are the latest thousand. (A single latest-200 list left older closed signals out of Statistics and made them "not found".)
     supabase.from('signals').select('id,asset_id,direction,timeframe,entry_price,stop_loss,tp1,tp2,tp3,status,reason,reason_beginner,close_text,close_text_status,facts,rule,explanation_status,explanation_text,published_at,closed_at,result_r,result_pct,highest_tp,entry_reached_at,is_sample,market_data_pending_reason').in('status', ['active', 'tp1_hit', 'tp2_hit']).order('published_at', { ascending: false }),
@@ -185,23 +198,36 @@ export async function loadCatalogue(account: AccountScope, allowed: () => boolea
     supabase.rpc('market_data_state'),
   ]);
   if (!account.userId || !isCurrent(account) || !allowed()) return;
-  const marketByAsset = new Map<string, MarketDataState>(((marketState.error ? [] : marketState.data ?? []) as MarketDataState[]).map(
-    (item) => [item.asset_id, item],
-  ));
+  const marketByAsset = new Map<string, MarketDataState>();
+  for (const item of !marketState.error && Array.isArray(marketState.data) ? marketState.data : []) {
+    if (item && typeof item.asset_id === 'string' && typeof item.market_open === 'boolean'
+        && typeof item.data_unavailable === 'boolean') marketByAsset.set(item.asset_id, item);
+  }
   cache = {
-    assets: (check('assets', assets) as unknown as AssetRow[]).map((asset) => {
+    assets: (check('assets', assets)).map((asset) => {
       const state = marketByAsset.get(asset.id);
       return { ...asset, market_open: state?.market_open, data_unavailable: state?.data_unavailable };
     }),
-    platforms: check('platforms', platforms) as unknown as PlatformRow[],
-    signals: [...check('signals', openSignals), ...check('signals', closedSignals)].sort((a, b) => String(b.published_at).localeCompare(String(a.published_at))) as unknown as SignalRow[],
-    signalEvents: check('signal_events', signalEvents) as unknown as SignalEventRow[],
-    marks: check('signal_marks', marks) as unknown as SignalMarkRow[],
-    flags: check('app_flags', flags) as unknown as AppFlagRow[],
-    stats: check('signal_stats', stats) as unknown as SignalStatRow[],
-    news: check('news', news) as unknown as NewsRow[],
-    alerts: check('alerts', alerts) as unknown as AlertRow[],
-    lessons: [...(check('lessons', lessons) as unknown as LessonRow[]), ...ruleLessonRows(check('rule_lessons', ruleLessons) as unknown as RuleLessonRow[])],
+    platforms: check('platforms', platforms),
+    signals: [...check('signals', openSignals), ...check('signals', closedSignals)]
+      .sort((a, b) => b.published_at.localeCompare(a.published_at))
+      .map(signal => ({ ...signal, explanation_status: explanationStatus(signal.explanation_status) })),
+    signalEvents: check('signal_events', signalEvents),
+    marks: check('signal_marks', marks),
+    flags: check('app_flags', flags),
+    stats: check('signal_stats', stats).flatMap(row => {
+      const { period, asset_class, symbol, closed_count, wins, losses, expired_count, net_r } = row;
+      if ((period !== '7d' && period !== '30d' && period !== 'all') || asset_class === null || symbol === null
+          || closed_count === null || wins === null || losses === null || expired_count === null || net_r === null) return [];
+      return [{ ...row, period, asset_class, symbol, closed_count, wins, losses, expired_count, net_r }];
+    }),
+    news: check('news', news),
+    alerts: check('alerts', alerts),
+    lessons: [
+      ...check('lessons', lessons).map(lesson => ({ ...lesson, sections: lessonSections(lesson.sections) })),
+      ...ruleLessonRows(check('rule_lessons', ruleLessons).flatMap(({ rule, title, body, reading_minutes }) =>
+        rule === null || title === null || body === null || reading_minutes === null ? [] : [{ rule, title, body, reading_minutes }])),
+    ],
     levels: check('levels', levels),
   };
 }

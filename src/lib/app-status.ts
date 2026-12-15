@@ -10,9 +10,10 @@ export const appVersion = (): string => Constants.expoConfig?.version ?? '0.0.0'
 export async function loadAppStatus(): Promise<AppStatus | null> {
   try {
     const { data, error } = await supabase.rpc('app_status');
-    if (error || !data || typeof data !== 'object') return null;
-    const d = data as { maintenance?: unknown; min_version?: unknown };
-    return { maintenance: d.maintenance === true, minVersion: typeof d.min_version === 'string' ? d.min_version : '0.0.0' };
+    if (error || !data || typeof data !== 'object' || Array.isArray(data)
+        || typeof data.maintenance !== 'boolean' || typeof data.min_version !== 'string'
+        || !/^\d+\.\d+\.\d+$/.test(data.min_version)) return null;
+    return { maintenance: data.maintenance, minVersion: data.min_version };
   } catch {
     return null;
   }

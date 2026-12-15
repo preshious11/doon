@@ -118,12 +118,14 @@ test('a delayed catalogue response cannot replace B statistics or refill the sig
       return chain;
     } } },
   });
+  const stats = symbol => ({ period: 'all', asset_class: 'crypto', symbol, closed_count: 1,
+    wins: 1, losses: 0, expired_count: 0, win_rate: 100, net_r: 1, avg_r: 1 });
   const old = loadCatalogue(scope.switchAccount('A'));
-  response = Promise.resolve({ data: ['B'] });
+  response = Promise.resolve({ data: [stats('B'), { ...stats('ignored'), period: null }] });
   await loadCatalogue(scope.switchAccount('B'));
-  pending.resolve({ data: ['A'] });
+  pending.resolve({ data: [stats('A')] });
   await old;
-  assert.equal(store.get().stats[0], 'B');
+  assert.deepEqual(Array.from(store.get().stats, row => row.symbol), ['B']);
   const b = scope.currentAccount();
   scope.switchAccount(null);
   store.clear();
@@ -182,7 +184,7 @@ test('a notification response from an obsolete terms version cannot open content
   const routes = [];
   const api = load('src/lib/notifications.ts', {
     '@/state/account-scope': scope, 'expo-constants': {},
-    'expo-router': { router: { push: route => routes.push(route) } },
+    'expo-router': { router: { push: route => routes.push(route), navigate: route => routes.push(route) } },
     'react-native': { Platform: { OS: 'ios' } }, '@react-native-async-storage/async-storage': {},
     '@/lib/notification-permission': {}, '@/lib/push-binding': {},
     'expo-notifications': { setNotificationHandler() {}, addNotificationResponseReceivedListener: callback => {
@@ -193,9 +195,12 @@ test('a notification response from an obsolete terms version cannot open content
   const response = { notification: { request: { content: { data: { pathname: '/signal/[id]', params: { id: 'synthetic' } } } } } };
   tap(response);
   assert.equal(routes.length, 1);
+  response.notification.request.content.data.params.id = { unsafe: true };
+  tap(response);
+  assert.equal(routes[1], '/notifications');
   allowed = false;
   tap(response);
-  assert.equal(routes.length, 1);
+  assert.equal(routes.length, 2);
 });
 
 test('auth events win over stale bootstrap; failed logout keeps the session and exposes failure', async () => {

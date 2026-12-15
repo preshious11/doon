@@ -50,6 +50,16 @@ function storeQuote(symbol: string, price: number, change: number | null, observ
   return true;
 }
 
+export function decodeRealtimeQuote(value: unknown) {
+  if (typeof value !== 'object' || !value || Array.isArray(value)) return null;
+  const { asset_id, price, change_24h_pct, observed_at, is_sample } = value as Record<string, unknown>;
+  if (typeof asset_id !== 'string' || !asset_id || is_sample !== false ||
+      typeof price !== 'number' || !Number.isFinite(price) || price <= 0 ||
+      typeof observed_at !== 'string' || !Number.isFinite(Date.parse(observed_at)) ||
+      (change_24h_pct !== null && (typeof change_24h_pct !== 'number' || !Number.isFinite(change_24h_pct)))) return null;
+  return { assetId: asset_id, price, change: change_24h_pct, observedAt: observed_at };
+}
+
 export function applyStored(symbol: string, price: number, change: number | null, observedAt?: string | null) {
   if (storeQuote(symbol, price, change, observedAt)) notify();
 }

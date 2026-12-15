@@ -47,6 +47,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: docker pull postgres@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
       - run: docker pull ghcr.io/supabase/postgres@sha256:1fe65f6411963e7aee04b9bbf4dbec784879cf179e447ca54b040454bb01e6a7
+      - run: docker pull supabase/postgres-meta@sha256:fb86956e979d155e44db9ab3a410177de84030472f71ef9119969c2cd50cc025
       - run: node scripts/ci/postgres.cjs
       - name: Remove PostgreSQL lab containers
         if: ${{ always() }}

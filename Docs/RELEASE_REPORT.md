@@ -1,4 +1,15 @@
-# Release report, 4 Dec 2026 (branch release/production-ready)
+# Release evidence
+
+The integrated candidate is local. Record its exact revision, local evidence, remote required run IDs, operator approvals and recovery evidence independently. See [launch gates](LAUNCH_GATES.md). Local Docker replay includes real Vault; it does not verify hosted Supabase, device push, Realtime or restore rehearsal on an approved target. Both deployment workflows and the direct hosted deployment CLI remain disabled.
+
+### Contract-changing PR checklist
+
+- Identify affected schema and RPC contracts, then regenerate and review the committed database types.
+- Update boundary validation and test malformed input, permissions and failure paths.
+- Update environment ownership, operator procedures and rollout notes when their contracts change.
+- Record local verification and exact remote CI evidence separately.
+
+## Historical snapshot, 4 December 2026
 
 ## Numbers
 - Strict entry rule: a signal whose price never touched the entry is "never entered". Two signals changed: PRIME/USDT (tp3_hit to cancelled, 3R removed) and BCH (to waiting). A full replay of all 293 real signals against candles now differs on 3 signals (the old replay's 28 were a faulty script).

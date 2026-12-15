@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import type { Database } from '../../../src/lib/database.generated.ts';
 
 import { generateExplanations, generateCloseTexts, flushRequestLog, type RequestLog } from './ai-text.ts';
 import { ingestExternalProviders } from './providers.ts';
@@ -66,16 +67,19 @@ serve(async (req: Request) => {
       });
     }
 
-    const { run_id: run } = await req.json();
-    if (typeof run !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(run)) {
+    let body: unknown;
+    try { body = await req.json(); } catch { return new Response(null, { status: 400 }); }
+    const candidate = body && typeof body === 'object' && 'run_id' in body ? body.run_id : null;
+    if (typeof candidate !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(candidate)) {
       return new Response(null, { status: 400 });
     }
-    const supabase = createClient(supabaseUrl, supabaseServiceKey, {
+    const run = candidate;
+    const supabase = createClient<Database>(supabaseUrl, supabaseServiceKey, {
       auth: { persistSession: false },
       global: { headers: { 'x-doon-run': run } },
     });
     const started = await supabase.rpc('pipeline_start', { p_run: run });
-    if (started.error) throw new Error('start_failed');
+    if (started.error || typeof started.data !== 'boolean') throw new Error('start_failed');
     if (!started.data) return Response.json({ run_id: run, state: 'not_acquired' }, { status: 409 });
 
     const diagnostics: RequestLog = [];
@@ -84,7 +88,7 @@ serve(async (req: Request) => {
 
     async function runRpc(name: string) {
       const { data, error } = await supabase.rpc('pipeline_stage', { p_run: run, p_stage: name });
-      if (error || !data) throw new Error('stage_unavailable');
+      if (error || data !== true) throw new Error('stage_unavailable');
     }
 
     async function measure(name: string, operation: () => Promise<Counts>) {
@@ -141,8 +145,10 @@ serve(async (req: Request) => {
         failed: Number(['failed', 'bad_answer'].includes(result.status)), skipped: Number(result.status === 'fresh') };
     });
     const completed = await supabase.rpc('pipeline_finish', { p_run: run, p_optional: optional });
-    if (completed.error) throw new Error('finish_failed');
     const state = completed.data;
+    if (completed.error || state === null || !['success', 'zero_work', 'partial_failure', 'required_failure', 'lease_lost'].includes(state)) {
+      throw new Error('finish_failed');
+    }
     const status = state === 'required_failure' ? 503 : state === 'lease_lost' ? 409 : 200;
     return Response.json({ run_id: run, state }, { status });
   } catch {

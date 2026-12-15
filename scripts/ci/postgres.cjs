@@ -7,6 +7,7 @@ const { migrations, demand, safeFailure } = require('../release/contract.cjs');
 const { inventory } = require('./inventory.cjs');
 const { verifyFixtureSource, allFixtureFiles, vaultCase } = require('../../supabase/dev/fixture-diagnostics');
 const { ciContainerLabels, trackInterruption, verifyVault } = require('./postgres-vault.cjs');
+const { verifyDatabaseTypes } = require('./database-types.cjs');
 const image = 'postgres@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a';
 const name = 'doon109-ci-' + randomUUID();
 function docker(args, input) {
@@ -18,11 +19,13 @@ const sql = (db, input) => docker(['exec', '-i', name, 'psql', '-Xq', '-v', 'ON_
 const record = (check, status, rest = {}) => console.log(JSON.stringify({ check, status, ...rest }));
 async function main() {
   const interruption = trackInterruption();
+  const typesOnly = process.argv[2] === '--write-types';
   let started = false; let failed = false;
   let passed = 0, errors = 0, deferred = 0;
   try {
     docker(['run', '--detach', '--name', name, '--network', 'none', '--memory', '1g', '--cpus', '2', ...ciContainerLabels(),
-      '--tmpfs', '/var/lib/postgresql/data:rw,noexec,nosuid,size=768m', '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', image,
+      '--tmpfs', '/var/lib/postgresql/data:rw,noexec,nosuid,size=768m', '--volume', '/var/run/postgresql',
+      '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', image,
       '-c', 'listen_addresses=', '-c', 'max_connections=30']);
     started = true;
     let ready = false;
@@ -52,6 +55,9 @@ async function main() {
       select id,1,0,now(),false from assets on conflict(asset_id) do nothing;`);
     sql('doon_109_seed', 'create schema doon_fixture_helpers');
     record('migration-replay', 'passed');
+    verifyDatabaseTypes(docker, name, typesOnly);
+    record('database-types', 'passed');
+    if (typesOnly) return;
     const inv = inventory(); record('fixture-inventory', inv.status, inv); failed ||= inv.status !== 'passed';
     for (const file of allFixtureFiles.keys()) {
       let cases;
@@ -119,8 +125,13 @@ async function main() {
     record('real-supabase-integration', 'unsupported', { requiredBeforeDeployment: true });
   } catch (e) { failed = true; record('postgres', 'failed', { code: safeFailure(e) }); }
   finally {
-    if (started) { try { docker(['rm', '--force', name]); } catch { failed = true; record('cleanup', 'failed'); } }
+    if (started) { try { docker(['rm', '--force', '--volumes', name]); } catch { failed = true; record('cleanup', 'failed'); } }
+    if (typesOnly) {
+      if (failed || interruption.interrupted) process.exitCode = 1;
+      interruption.close();
+    }
   }
+  if (typesOnly) { interruption.close(); if (failed) process.exitCode = 1; return; }
   let vaultPassed = false;
   try {
     await interruption.checkpoint();

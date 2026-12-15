@@ -5,7 +5,7 @@ import * as Notifications from 'expo-notifications';
 import { addNetworkStateListener } from 'expo-network';
 import { AppState, Platform } from 'react-native';
 
-import { applyStored, quoteSnapshot, startLive, stopLive, touch } from '@/data/live';
+import { applyStored, decodeRealtimeQuote, quoteSnapshot, startLive, stopLive, touch } from '@/data/live';
 import {
   ensureNotificationChannels,
   getPermissionDetails,
@@ -119,10 +119,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
     channel.on('postgres_changes', { event: '*', schema: 'public', table: 'latest_prices' }, (payload) => {
       if (disposed || !allowed()) return;
       if (payload.eventType === 'DELETE') { refresh(); return; }
-      const row = payload.new as { asset_id?: string; price?: number; change_24h_pct?: number | null; observed_at?: string; is_sample?: boolean };
-      if (!row?.asset_id || row.price === undefined) return;
-      const asset = store.get().assets.find((entry) => entry.id === row.asset_id);
-      if (asset && row.is_sample === false) applyStored(asset.symbol, Number(row.price), row.change_24h_pct ?? null, row.observed_at);
+      const row = decodeRealtimeQuote(payload.new);
+      if (!row) return;
+      const asset = store.get().assets.find((entry) => entry.id === row.assetId);
+      if (asset) applyStored(asset.symbol, row.price, row.change, row.observedAt);
     });
     channel.subscribe((status) => {
       if (status === 'SUBSCRIBED') refresh();
