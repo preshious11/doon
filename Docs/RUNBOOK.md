@@ -30,7 +30,7 @@ The watchdog allows 20 minutes after installation before checking missing, inact
 
 ## Circuit breaker
 
-Apply migration 20261210000200 in one transaction during a coordinated maintenance window. Pause the Edge invocation cron and drain existing Edge requests before applying it, then deploy the matching Edge function and resume the job. Use a bounded lock timeout and retry the whole transaction if locks cannot be acquired. Trigger creation takes table locks, and historical redaction updates candidates and signals and can fire their existing mirror triggers. Size the window using an isolated restore. Retain an access-restricted backup under the existing expiry policy. This redaction has no data-restoring down migration. Rollback requires a coordinated compatible database and Edge release.
+If deployment is separately authorized, apply migration 20261215000600 in one transaction during a coordinated maintenance window. Pause the Edge invocation cron and drain existing Edge requests before applying it. Deploy the matching Edge function and resume the job through reviewed release controls. Use a bounded lock timeout and retry the whole transaction when locks are unavailable. Trigger creation takes table locks, and historical redaction can fire existing candidate and signal mirror triggers. Size the window using an isolated restore. Retain an access-restricted backup under the existing expiry policy. Recovery requires a coordinated compatible database and Edge release.
 
 An optional write that has acquired the run-row share lock completes before lease takeover can commit. Takeover waits for that transaction, and subsequent writes from the expired run fail the lease check. Required stages hold the run-row update lock through their operation and outcome recording.
 
@@ -77,6 +77,31 @@ Select an immutable known-compatible release and promote its reviewed recovery p
 ## Daily routine (5 minutes)
 `node supabase/dev/status.js`, read any alert, and check the backup line. Weekly: read the weekly summary and decide on any pause recommendation.
 
+## DOON-110 retention and cleanup
+
+The existing `prune-logs` pg_cron job keeps its 03:25 schedule and runs one top-level `CALL doon_retention.run_nightly()`. Submit that call on its own, outside any explicit transaction. The procedure commits after each table batch and moves between tables in turn. Each batch deletes at most 1,000 rows. Challenge batches delete at most 200 under the Expo send lock, which releases at each commit. The nightly caps are 80,000 provider ledger rows, 25,000 completed cron runs, 45,000 push challenges, 500 rule markers, and 250 completed ingestion trackers. The procedure stops starting batches after 90 seconds and leaves remaining work for later runs. Every cutoff uses database time.
+
+| Records | Existing policy used by the migration |
+| --- | --- |
+| `provider_calls`, completed `cron.job_run_details` | 14 days. The unscheduled legacy quote worker keeps its existing three-day provider ledger cutoff if invoked. |
+| `rule_runs` | Seven days in the collector and 14 days in scheduled cleanup. Preserve the marker for the latest eligible candle in each series. |
+| `ingest_requests` | Two days in the ingestion worker and 14 days in scheduled fallback. Only requests with recorded completion are eligible for deletion. |
+| `news_requests` | One hour before an unresolved request can enter missing-response observation. A reconciled news response still consumes its tracker in the response transaction. |
+| `pipeline_requests`, `pipeline_runs` | The existing 30-day completed-history windows apply. The latest breaker sample stays available. Missing responses and active executions retain their evidence for reconciliation. |
+| `push_challenges` | Five minutes to prove ownership and one day before physical cleanup. Endpoint, account and installation budgets still count one hour of reservations, and the global budget still counts one minute. The scheduled job takes the Expo send lock before touching challenge rows. |
+
+For ingestion and news, a tracker past its existing cutoff can record a missing response. A second probe can mark its outcome unknown if at least 15 seconds have elapsed since the first recorded observation and neither a queue entry nor a response is visible. The observation uses the database clock at the probe. An unknown outcome remains eligible for reconciliation, including when a response arrives asynchronously after the second observation. Only consuming a response establishes completion. Cleanup leaves shared pg_net storage under the extension's control. Unresolved legacy quote trackers also stay available for reconciliation. Foreground workers keep observation evidence on their own request rows and never update scheduled status while holding provider locks.
+
+Authorized database operators can read `doon_retention.health` and `doon_retention.scheduled_run`. The singleton run record tracks committed deletes, skips, saturation, and the longest measured batch and challenge send-lock durations through commit. The lock measurement starts immediately before the nonblocking acquisition attempt and ends immediately after commit. `zero_work` is a completed run. `partial` means some work was skipped or the time budget ran out. `saturated` means a table hit its per-run cap. A failed batch rolls back independently, preserves prior progress, records its SQLSTATE, and reports a sanitized failure to pg_cron. An interrupted run with an expired deadline also appears failed. The operator check alerts on missing, disabled, failed, overdue, partial or saturated cleanup. Detecting a stopped scheduler still requires checking operator status independently.
+
+The pipeline reconciler updates execution and transport observations independently. It keeps missing-response records eligible for late replies, consumes only responses it has recorded, and skips rows held by workers. A late reply can update the transport outcome while the execution outcome remains authoritative. Each reconciliation or pruning step handles at most 500 rows. Scheduled cleanup health runs through the same `circuit_check()` path used by operator checks.
+
+New app crash reports send a fixed fatal or uncaught code plus an enumerated platform. Older clients can use the existing RPC signature; unknown messages are stored only as `legacy_error`. Stacks, screen names, version text and other caller-supplied strings are discarded by the intake function. Historical `app_errors` need an owner decision on access, sanitization, retention and disposal, including backup copies.
+
+Notification history, delivery batches and receipts, installations and tokens, operator alerts and attempts, journals and preferences, terms and audit evidence, and published signals and provenance have no new deletion policy. Existing candle trimming rules remain in effect. An owner decision is required before expanding housekeeping to those records or changing how unresolved provider outcomes are retained.
+
+Before deployment, verify extension permissions, scheduler timezone and health from an isolated staging rehearsal. Measure index-build locks during the migration and review the synthetic cleanup SQL and isolation checks. Recover through a reviewed forward migration. Already deleted rows can only be recovered from an approved backup.
+
 ## Maintenance mode and minimum version
 Both are rows in `app_flags`, read by the app before sign-in (`app_status()`); if the check cannot be reached the app opens normally.
 - Maintenance on: `update app_flags set value = 'true' where key = 'maintenance_mode';` The app shows a "Doon is being updated" screen. Off: set it back to `'false'`.
@@ -98,11 +123,11 @@ Both deployment jobs have a literal `if: ${{ false }}` condition, and the releas
 
 ### Validation and honest coverage
 
-`validate.yml` runs on PRs and main pushes with only `contents: read`, no deployment secrets, no persistent checkout credentials and no self-hosted runner. Fork code is untrusted; never move it into `pull_request_target` or a privileged job. Actions are pinned to commits, Node to 22.14.0, Deno to 2.1.4 and the PostgreSQL image to a digest. Dependency changes still need review; pinning does not make untrusted packages safe.
+`validate.yml` runs on PRs and main pushes with only `contents: read`, no deployment secrets, no persistent checkout credentials and no self-hosted runner. Keep fork code outside `pull_request_target` and privileged jobs. Actions are pinned to commits, Node to 22.14.0, Deno to 2.9.9 with frozen lockfile validation, and both PostgreSQL images to digests. Dependency changes still need review.
 
-Required jobs run offline Node tests, TypeScript, ESLint, migration naming/uniqueness/forward-order/immutability checks, SQL fixture inventory, native Edge checks and a network-none socket-only PostgreSQL lab. All failed required steps fail the job. The disposable lab mounts no host files and uses no hosted credentials; it complements rather than replaces DOON-106's independently approved TLS runner. Its superuser fixture setup is confined to synthetic data in that disposable container. It runs registered SQL cases and every reviewed concurrency permutation, labels real Vault unsupported, reports invalid inventory and returns nonzero for incomplete coverage. New concurrency specs require explicit inventory review. Supabase extensions, Realtime and devices remain separate acceptance tests.
+Required jobs run offline Node tests, TypeScript, ESLint, migration order and immutability checks, SQL inventory, native Edge checks and a socket-only PostgreSQL lab with no network access. The lab uses synthetic data and complements DOON-106's independently approved TLS runner. PostgreSQL 16 runs the stand-in fixtures and registered isolation specifications. The dedicated Supabase PostgreSQL 17.12 lane must verify genuine Vault before its deferred SQL case counts as passed. Invalid inventory and incomplete coverage fail the job. Hosted Supabase integration, Realtime and device behavior require independent acceptance.
 
-At the verified main baseline there are 266 passing offline tests and 10 failures. Files `15_quality_gates.sql` and `38_protection.sql` differ from reviewed fingerprints; files 40â€“50 are absent from the manifest. Do not regenerate hashes, add exclusions, use `continue-on-error`, or accept a successful subset as release approval. CI remains red and promotion blocked until independently reviewed remediation and required integration evidence exist.
+Any required check failure blocks promotion. Update fixture fingerprints only for reviewed SQL changes. Approve the exact candidate revision and complete job evidence before any future deployment.
 
 ### Independent environment provisioning
 

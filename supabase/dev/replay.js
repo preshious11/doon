@@ -261,13 +261,16 @@ async function grantFixtures(client, config) {
     grant execute on function public.build_candidate_facts(public.signal_candidates) to ${fixture};
     grant execute on function public.timeframe_label(public.timeframe) to ${fixture};
     grant execute on function public.signal_override_open() to ${fixture};
+    -- Terms-protected invoker views need their dependencies during fixture hydration.
+    grant execute on function public.terms_eligible() to ${fixture};
+    grant select on public.rule_lessons to ${fixture};
     grant select on ai_prompts, ai_requests_per_day, app_copy, app_errors, app_flags, app_secrets,
       assets, auth.users, candles, data_sources, economic_events, feed_health, ingest_requests,
       journal_entries, journal_summary, journal_view, latest_prices, lessons, live_record, market_alerts,
       news_article_assets, news_articles, notification_log, notification_settings, operator_alerts,
       operator_settings, operator_status, pipeline_requests, pipeline_timeout_report, platforms, profiles,
       provider_alerts, provider_calls, provider_limits, push_deliveries, push_delivery_report, push_tokens,
-      results_equity_curve, results_strict, results_summary, rule_explainers, rule_lessons_current,
+      results_equity_curve, results_scope, results_strict, results_summary, rule_explainers, rule_lessons_current,
       rule_runs, self_check_results, signal_audit, signal_candidates, signal_events, signal_gate_reports,
       signal_history, signal_marks, signal_performance, signal_stats, signal_stats_global, signals,
       sources, user_markets, user_platforms, vetting_settings, watchlist_items, weekly_summary to ${fixture};

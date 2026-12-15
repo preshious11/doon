@@ -66,14 +66,17 @@ async function main() {
     }
     record('stand-in-sql-summary', errors || inv.status !== 'passed' ? 'failed' : 'complete', { passed, failed: errors, deferred });
     failed ||= errors > 0 || deferred !== 1;
-    const specs = { 'publication.spec': 'doon_104', 'push-delivery.spec': 'doon_102', 'push-ownership.spec': 'doon_103',
-      'release.spec': 'doon_109', 'pipeline-health.spec': 'doon_105', 'preferences.spec': 'doon_107',
-      'terms.spec': 'doon_108', 'terms-push.spec': 'doon_108_push' };
-    const actual = fs.readdirSync('supabase/tests/isolation').filter(f => f.endsWith('.spec'));
+    const specs = { 'isolation/publication.spec': 'doon_104', 'isolation/push-delivery.spec': 'doon_102',
+      'isolation/push-ownership.spec': 'doon_103', 'isolation/release.spec': 'doon_109',
+      'isolation/pipeline-health.spec': 'doon_105', 'isolation/preferences.spec': 'doon_107',
+      'isolation/terms.spec': 'doon_108', 'isolation/terms-push.spec': 'doon_108_push',
+      'retention/cleanup.spec': 'doon110' };
+    const actual = ['isolation', 'retention'].flatMap(dir => fs.readdirSync('supabase/tests/' + dir)
+      .filter(f => f.endsWith('.spec')).map(f => dir + '/' + f));
     demand(actual.length === Object.keys(specs).length && actual.every(f => Object.hasOwn(specs, f)), 'concurrency_inventory_changed');
     let permutations = 0;
     for (const [file, prefix] of Object.entries(specs)) {
-      const body = fs.readFileSync('supabase/tests/isolation/' + file, 'utf8');
+      const body = fs.readFileSync('supabase/tests/' + file, 'utf8');
       const cases = body.split(/\r?\n/).filter(l => l.startsWith('permutation '));
       demand(cases.length > 0, 'concurrency_permutations_missing');
       for (const permutation of cases) {
@@ -106,6 +109,12 @@ async function main() {
       sql('postgres', 'create database ' + db + ' template doon_109_seed');
       sql(db, fs.readFileSync('supabase/tests/isolation/' + file, 'utf8'));
       record('terms-sql', 'passed', { file });
+    }
+    for (const [i, file] of ['cleanup.sql', 'plans.sql'].entries()) {
+      const db = 'doon110_sql_' + i;
+      sql('postgres', 'create database ' + db + ' template doon_109_seed');
+      sql(db, fs.readFileSync('supabase/tests/retention/' + file, 'utf8'));
+      record('retention-sql', 'passed', { file });
     }
     record('real-supabase-integration', 'unsupported', { requiredBeforeDeployment: true });
   } catch (e) { failed = true; record('postgres', 'failed', { code: safeFailure(e) }); }

@@ -15,9 +15,13 @@ begin
  assert (select count(*) from profiles)=1, 'caller reads only own row';
  assert not exists(select from profiles where id=b);
  begin update profiles set display_name='synthetic' where id=a; assert false,'direct update allowed';
- exception when insufficient_privilege then null; end;
+ exception when insufficient_privilege then
+   assert sqlstate = '42501' and sqlerrm = 'permission denied for table profiles';
+ end;
  begin delete from profiles where id=b; assert false,'direct delete allowed';
- exception when insufficient_privilege then null; end;
+ exception when insufficient_privilege then
+   assert sqlstate = '42501' and sqlerrm = 'permission denied for table profiles';
+ end;
  assert not has_any_column_privilege(current_user,'profiles','INSERT,UPDATE');
  assert account_preferences(jsonb_build_object('displayName','A name'),0)->>'status'='success';
  reset role;
@@ -202,9 +206,13 @@ begin
  assert (select count(*) from watchlist_items)=1, 'caller reads only own row';
  assert not exists(select from watchlist_items where user_id=b);
  begin update watchlist_items set asset_id=(select id from assets limit 1) where user_id=a; assert false,'direct update allowed';
- exception when insufficient_privilege then null; end;
+ exception when insufficient_privilege then
+   assert sqlstate = '42501' and sqlerrm = 'permission denied for table watchlist_items';
+ end;
  begin delete from watchlist_items where user_id=b; assert false,'direct delete allowed';
- exception when insufficient_privilege then null; end;
+ exception when insufficient_privilege then
+   assert sqlstate = '42501' and sqlerrm = 'permission denied for table watchlist_items';
+ end;
  assert not has_any_column_privilege(current_user,'watchlist_items','INSERT,UPDATE');
  assert account_preferences(jsonb_build_object('displayName','A name'),0)->>'status'='success';
  reset role;
@@ -228,9 +236,13 @@ begin
  assert (select count(*) from user_markets)=1, 'caller reads only own row';
  assert not exists(select from user_markets where user_id=b);
  begin update user_markets set asset_class='crypto' where user_id=a; assert false,'direct update allowed';
- exception when insufficient_privilege then null; end;
+ exception when insufficient_privilege then
+   assert sqlstate = '42501' and sqlerrm = 'permission denied for table user_markets';
+ end;
  begin delete from user_markets where user_id=b; assert false,'direct delete allowed';
- exception when insufficient_privilege then null; end;
+ exception when insufficient_privilege then
+   assert sqlstate = '42501' and sqlerrm = 'permission denied for table user_markets';
+ end;
  assert not has_any_column_privilege(current_user,'user_markets','INSERT,UPDATE');
  assert account_preferences(jsonb_build_object('displayName','A name'),0)->>'status'='success';
  reset role;
@@ -254,9 +266,13 @@ begin
  assert (select count(*) from user_platforms)=1, 'caller reads only own row';
  assert not exists(select from user_platforms where user_id=b);
  begin update user_platforms set platform_id=(select id from platforms limit 1) where user_id=a; assert false,'direct update allowed';
- exception when insufficient_privilege then null; end;
+ exception when insufficient_privilege then
+   assert sqlstate = '42501' and sqlerrm = 'permission denied for table user_platforms';
+ end;
  begin delete from user_platforms where user_id=b; assert false,'direct delete allowed';
- exception when insufficient_privilege then null; end;
+ exception when insufficient_privilege then
+   assert sqlstate = '42501' and sqlerrm = 'permission denied for table user_platforms';
+ end;
  assert not has_any_column_privilege(current_user,'user_platforms','INSERT,UPDATE');
  assert account_preferences(jsonb_build_object('displayName','A name'),0)->>'status'='success';
  reset role;
@@ -280,9 +296,13 @@ begin
  assert (select count(*) from notification_settings)=1, 'caller reads only own row';
  assert not exists(select from notification_settings where user_id=b);
  begin update notification_settings set news=true where user_id=a; assert false,'direct update allowed';
- exception when insufficient_privilege then null; end;
+ exception when insufficient_privilege then
+   assert sqlstate = '42501' and sqlerrm = 'permission denied for table notification_settings';
+ end;
  begin delete from notification_settings where user_id=b; assert false,'direct delete allowed';
- exception when insufficient_privilege then null; end;
+ exception when insufficient_privilege then
+   assert sqlstate = '42501' and sqlerrm = 'permission denied for table notification_settings';
+ end;
  assert not has_any_column_privilege(current_user,'notification_settings','INSERT,UPDATE');
  assert account_preferences(jsonb_build_object('displayName','A name'),0)->>'status'='success';
  reset role;
