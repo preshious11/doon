@@ -31,7 +31,7 @@ export function SetupStep({
   onSkip,
   children,
 }: SetupStepProps) {
-  const { loaded, onboardingDone } = useSetup();
+  const { loaded, onboardingDone, pending } = useSetup();
   // A person who has finished setup never sees these steps again, even by pressing Back.
   if (loaded && onboardingDone) return <Redirect href="/home" />;
   return (
@@ -39,7 +39,7 @@ export function SetupStep({
       glow="top"
       scroll
       topOffset={spacing.xxxl * 2}
-      footer={<Button label={nextLabel} onPress={onNext} disabled={nextDisabled} />}>
+      footer={<Button label={nextLabel} onPress={onNext} disabled={nextDisabled || pending} />}>
       <View style={styles.progressRow}>
         <StepIndicator current={step} />
         {onSkip ? (

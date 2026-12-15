@@ -94,7 +94,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       if (disposed || !isCurrent(account)) return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
-        loadCatalogue(account).then(() => { if (!disposed && isCurrent(account)) startLive(store.get().assets); }).catch(() => undefined);
+        loadCatalogue(account).then(() => { if (!disposed && isCurrent(account)) { startLive(store.get().assets); setRefreshVersion(current => current + 1); } }).catch(() => undefined);
       }, 500);
     };
     const channel = supabase.channel('catalogue-' + account.generation);
@@ -125,6 +125,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     const foreground = AppState.addEventListener('change', (state) => {
       if (state === 'active') refresh();
     });
+    const reconnect = addNetworkStateListener(state => { if (state.isConnected) refresh(); });
     const reconciliation = setInterval(refresh, 300000);
     // A push that arrives while the app is open also refreshes the list, so it shows up with the banner.
     const pushArrived = Platform.OS === 'web' ? null : Notifications.addNotificationReceivedListener(event => { if (event.request.content.data?.type !== 'doon.push.verify') refresh(); });
@@ -134,6 +135,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       if (timer) clearTimeout(timer);
       clearInterval(reconciliation);
       foreground.remove();
+      reconnect.remove();
       supabase.removeChannel(channel);
     };
   }, [ready, account]);
