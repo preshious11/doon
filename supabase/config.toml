@@ -1,0 +1,6 @@
+# Local development only. Deployments always supply an independently approved project ref.
+project_id = "doon-local"
+[functions.run-pipeline]
+verify_jwt = true
+[functions.push-challenge]
+verify_jwt = true
