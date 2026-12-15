@@ -1,6 +1,7 @@
 # Runbook
 
 Operational SQL requires separately approved administrator access. DOON-109 release utilities do not read `.env.local`; deployment uses the reviewed release workflows and explicit environment-scoped credentials described below. Do not use legacy operator scripts as CI deployment steps.
+Operator reporting uses the dedicated read-only login described below.
 
 ## Pause and resume publishing
 - Pause everything now: `update app_flags set value = 'true' where key = 'publishing_paused';`
@@ -8,18 +9,48 @@ Operational SQL requires separately approved administrator access. DOON-109 rele
 - Open signals keep being tracked while paused. A candidate that arrives while paused is rejected with "publishing is paused by the owner".
 - Pause one rule: `update vetting_settings set value = 'false' where key = 'rule_enabled:breakout';` (or `ema_cross`). Pause one timeframe: `key = 'timeframe_enabled:1h'` (also `4h`, `1d`). Breakout is already off.
 
-## The circuit breaker
-It stops publishing by itself and sets `circuit_breaker_tripped` to `true`. It never resumes by itself. Read why: `select * from circuit_events order by at desc limit 3;`. Fix the cause, then resume: `update app_flags set value = 'false' where key = 'circuit_breaker_tripped';`.
-Triggers: a market's newest candle too old while open (crypto 180 min, others 300); six pipeline failures in a row; more than 8 signals in an hour (history: at most 4); five or more assets jumping over 20% in one candle; five scheduled jobs failing in 15 minutes. Limits live in `vetting_settings` (keys starting `breaker_`).
+## Pipeline health
 
-## The status view
-`node supabase/dev/status.js` prints: last candle per market, last pipeline call and success, timeouts today, signals today, text queue, push delivery rate, Gemini requests today, last backup, breaker and pause state, waiting alerts, last self-check, database size, the weekly summary and the latest alerts. `node supabase/dev/report-gemini.js` prints Gemini requests and pipeline timeouts per day and says when the limit is reached.
+Each cron invocation creates a UUID in `pipeline_runs`. Set the restricted `operator_settings.pipeline_endpoint` value (the `value` for key `pipeline_endpoint`) to the project's HTTPS run-pipeline function URL. Provision a private, gateway-valid bearer credential in Vault as `pipeline_cron_secret` and the matching Edge secret as `CRON_SECRET`. Use a credential issued for the scheduler. The public anonymous key is unsuitable. Missing configuration records a failed attempt without sending a request. Manual invocations should use `invoke_run_pipeline()` so the database allocates the identity.
+
+| Required Edge stage | Responsibility |
+|---|---|
+| ingest_candles | Schedule eligible candle requests under the existing feed quotas |
+| collect_candidates, vet_pending, publish_approved | Generate, vet and publish candidates through the existing publication gate and locking |
+| track_outcomes | Update open signal outcomes |
+| detect_alerts, dispatch_pushes | Run the existing detector and initiate pending user delivery through its existing queue |
+
+Optional stages refresh external quotes, generate explanations and close text, and refresh sentiment. Their failures leave the required-stage result visible. Quote counters use one operation per asset/provider refresh, including Finnhub's paired lookup. `stored` requires a successful quote write. Quota refusal before fetching increments `rate_limited` without an HTTP attempt. Fresh data and missing optional keys count as skips. AI counters count work items.
+
+The database records each required operation and its result in one transaction. The two-minute Edge lease fences writes by run UUID. Independent pg_cron jobs still call their own functions. `pipeline_requests` tracks transport and `pipeline_runs` tracks execution. The request ID joins them. A missing response becomes terminal after two minutes at the next reconciliation. Finished timestamps come from the execution. Unanswered requests and expired leases never advance last success.
+
+`operator_status.last_pipeline_success` is the last completion of **all required stages**. A `partial_failure` completed those stages but lost optional work. A `zero_work` completed all stages with no stored or required work. Required failures, unstarted attempts and expired leases count toward consecutive failures. An overlap skips the new invocation. The status row includes per-stage results, duration, provider counts, existing candle timestamps, cron health and alert attempt totals. The operator CLI also lists the latest attempt for each recent alert channel.
+
+The watchdog allows 20 minutes after installation before checking missing, inactive or overdue jobs. **An in-database watchdog cannot independently detect a complete database or scheduler outage.** Its observations resume when the database and scheduler run again.
+
+## Circuit breaker
+
+Apply migration 20261210000200 in one transaction during a coordinated maintenance window. Pause the Edge invocation cron and drain existing Edge requests before applying it, then deploy the matching Edge function and resume the job. Use a bounded lock timeout and retry the whole transaction if locks cannot be acquired. Trigger creation takes table locks, and historical redaction updates candidates and signals and can fire their existing mirror triggers. Size the window using an isolated restore. Retain an access-restricted backup under the existing expiry policy. This redaction has no data-restoring down migration. Rollback requires a coordinated compatible database and Edge release.
+
+An optional write that has acquired the run-row share lock completes before lease takeover can commit. Takeover waits for that transaction, and subsequent writes from the expired run fail the lease check. Required stages hold the run-row update lock through their operation and outcome recording.
+
+Six consecutive failed pipeline attempts trip the breaker at the default setting. The existing market-hours checks isolate stale candles by market. The existing cooldown and daily automatic recovery limit apply. A pipeline trip requires a subsequent recent execution that completed all required stages before automatic recovery. An owner can inspect `circuit_events` and manually resume with `update app_flags set value='false' where key='circuit_breaker_tripped'`. The separate publishing pause remains under owner control.
+
+## Read-only operator reports
+
+Run `node supabase/dev/status.js` for health and `node supabase/dev/report-gemini.js` for daily request and timeout totals. Set `DOON_MONITOR_HOST` (certificate DNS name), `DOON_MONITOR_PORT`, `DOON_MONITOR_DATABASE` and `DOON_MONITOR_PASSWORD`. Supply `DOON_MONITOR_CA_FILE` for a private CA. The CLI uses verified TLS and the fixed login `doon_monitor`. DOON-106 validation settings have a separate purpose and credential boundary.
+
+Provision the dedicated PostgreSQL login without memberships, ownership, database CREATE/TEMP, schema CREATE, table writes, or access to application schemas. Grant CONNECT to the reporting database, USAGE on `doon_reporting`, and SELECT on its views. If the role already exists, the migration supplies the last two grants. Provision the password via your secret manager. Check effective privileges inherited through PUBLIC. Where PUBLIC grants TEMP or application-schema USAGE, inventory existing consumers and grant their required access explicitly before removing the shared grants. The CLI rejects an overprivileged login.
+
+Operator alert history records channel, attempt, request ID and outcome. A successful Expo ticket or email submission acknowledgement means `provider_accepted`. A timeout, ambiguous answer or missing response means `unknown` and ends automatic retry. Confirmed HTTP 429 and local enqueue failures can retry twice with backoff. A mixed terminal result appears as `partial`. Historical `sent` rows become `unknown`; their former enqueue times cannot establish provider acceptance.
+
+The migration redacts historical signal/candidate failure histories, model labels, provider alert and pause messages, and pipeline request errors in place. The pg_net queue temporarily contains credentials and destinations required for transmission. Application roles cannot read the spool. Reconciliation discards matched raw responses after extracting codes and counts. For retained pre-migration backups or platform logs, restrict access and apply the owner's expiry policy. Apply the redaction migration to an isolated restore before granting application access. No live data inspection or export is needed.
 
 ## Alerts and what they mean
 | Alert | Meaning | What to do |
 |---|---|---|
 | circuit_breaker | Publishing was stopped automatically | Read circuit_events, fix, resume |
-| pipeline_stalled | No successful pipeline answer for 20 minutes | Check the Supabase status page and Edge Function logs; redeploy if needed |
+| pipeline_stalled | No successful required-stage execution for 20 minutes | Check the Supabase status page and Edge Function logs; redeploy if needed |
 | self_check | The daily check found a problem | `select details from self_check_results order by at desc limit 1;` |
 | push_failures | More than 30% of pushes failed in a day | `select * from push_delivery_report order by sent_at desc limit 20;` |
 | gemini_quota | Text provider near or at its daily limit | Nothing breaks: signals show measured facts. Upgrade the plan for more written texts |

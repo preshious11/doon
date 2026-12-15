@@ -27,10 +27,17 @@ async function main() {
     started = true;
     let ready = false;
     for (let i = 0; i < 40; i++) {
-      try { sql('postgres', 'select 1'); ready = true; break; } catch { await new Promise(resolve => setTimeout(resolve, 250)); }
+      try {
+        // The image also briefly starts a socket-only server during initdb.
+        docker(['exec', name, 'sh', '-c', 'test "$(cat /proc/1/comm)" = postgres']);
+        sql('postgres', 'select 1');
+        ready = true;
+        break;
+      } catch { await new Promise(resolve => setTimeout(resolve, 250)); }
     }
     demand(ready, 'isolated_postgres_unavailable');
     sql('postgres', `create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
+      create role doon_monitor nologin;
       create database doon_109_seed;`);
     const source = fs.readFileSync('supabase/dev/replay.js', 'utf8');
     const standins = source.match(/const STANDINS = `([\s\S]*?)`;/)?.[1];
@@ -59,7 +66,8 @@ async function main() {
     }
     record('stand-in-sql-summary', errors || inv.status !== 'passed' ? 'failed' : 'complete', { passed, failed: errors, deferred });
     failed ||= errors > 0 || deferred !== 1;
-    const specs = { 'publication.spec': 'doon_104', 'push-delivery.spec': 'doon_102', 'push-ownership.spec': 'doon_103', 'release.spec': 'doon_109' };
+    const specs = { 'publication.spec': 'doon_104', 'push-delivery.spec': 'doon_102', 'push-ownership.spec': 'doon_103',
+      'release.spec': 'doon_109', 'pipeline-health.spec': 'doon_105' };
     const actual = fs.readdirSync('supabase/tests/isolation').filter(f => f.endsWith('.spec'));
     demand(actual.length === Object.keys(specs).length && actual.every(f => Object.hasOwn(specs, f)), 'concurrency_inventory_changed');
     let permutations = 0;
@@ -86,6 +94,9 @@ async function main() {
     sql('postgres', 'create database doon_egress_acl template doon_109_seed');
     sql('doon_egress_acl', fs.readFileSync('supabase/tests/isolation/egress-privileges.sql', 'utf8'));
     record('egress-authorization', 'passed');
+    sql('postgres', 'create database doon_105_case_0 template doon_109_seed');
+    sql('doon_105_case_0', fs.readFileSync('supabase/tests/isolation/pipeline-health.sql', 'utf8'));
+    record('pipeline-health-sql', 'passed');
     record('real-supabase-integration', 'unsupported', { requiredBeforeDeployment: true });
   } catch (e) { failed = true; record('postgres', 'failed', { code: safeFailure(e) }); }
   finally {
