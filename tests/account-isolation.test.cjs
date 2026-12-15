@@ -105,7 +105,7 @@ test('a delayed catalogue response cannot replace B statistics or refill the sig
   let response = pending.promise;
   const { loadCatalogue, store } = load('src/data/store.ts', {
     '@/state/account-scope': scope, '@/lib/rule-lessons': { ruleLessonRows: () => [] },
-    '@/lib/supabase': { supabase: { from: table => {
+    '@/lib/supabase': { supabase: { rpc: async () => ({ data: [] }), from: table => {
       const value = table === 'signal_stats' ? response : Promise.resolve({ data: [] });
       const chain = new Proxy({}, { get: (_, key) => key === 'then' ? value.then.bind(value) : () => chain });
       return chain;

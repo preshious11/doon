@@ -7,6 +7,8 @@ begin
   update vetting_settings set value = '0.99' where key = 'max_publish_delay_fraction';
   delete from latest_prices where asset_id = a; delete from candles where asset_id = a and timeframe = '1h'; delete from signal_candidates where asset_id = a;
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char(t at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   insert into signal_candidates (asset_id, direction, entry_price, stop_loss, tp1, tp2, tp3, timeframe, rule, candle_open_time, atr, source_ref, status, reviewed_by, reviewed_at, vetted_at)
   values (a, 'buy', 100, 97, 103, 106, 109, '1h', 'ema_cross', t, 2, 'x', 'accepted', 'test', now(), now()) returning id into c;
   assert publish_gate(c) is null, 'passes when nothing is switched off: ' || coalesce(publish_gate(c), '');
@@ -26,6 +28,8 @@ begin
   delete from candles where timeframe = '1h';
   select id into a from assets where symbol = 'DOGE/USDT';
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char((date_trunc('hour', now()) - interval '6 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   r := circuit_check();
   assert r is null, 'a stale candle does not trip the breaker: ' || coalesce(r, 'null');
   assert (select value from app_flags where key = 'circuit_breaker_tripped') = 'false', 'the flag stays off';
@@ -40,6 +44,8 @@ begin
   select id into a from assets where symbol = 'DOGE/USDT';
   delete from candles where timeframe = '1h';
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char((date_trunc('hour', now()) - interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   assert circuit_check() is null, 'quiet when all is well';
   for i in 1..6 loop insert into pipeline_requests (request_id, requested_at, timed_out, status_code, answered_at) values (900000 + i, now() - make_interval(mins => 10 - i), true, null, now()); end loop;
   r := circuit_check();
@@ -54,6 +60,8 @@ begin
   select id into a from assets where symbol = 'DOGE/USDT';
   delete from candles where timeframe = '1h';
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char((date_trunc('hour', now()) - interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   update signals set status = 'cancelled', closed_at = now() where status in ('active', 'tp1_hit', 'tp2_hit');
   for i in 1..9 loop
     insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, tp2, tp3, status, is_sample, published_at, closed_at)
@@ -73,6 +81,8 @@ begin
     perform upsert_candles(x.id, '1h', 'test', jsonb_build_array(
       jsonb_build_object('t', to_char((h - interval '2 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1),
       jsonb_build_object('t', to_char((h - interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 135, 'l', 99, 'c', 130, 'v', 1)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = x.id and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   end loop;
   r := circuit_check();
   assert r like '% assets jumped more than 20 percent in one candle', 'tripped by jumps on several assets: ' || coalesce(r, 'null');
@@ -86,6 +96,8 @@ begin
   select id into a from assets where symbol = 'DOGE/USDT';
   delete from candles where timeframe = '1h';
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char((date_trunc('hour', now()) - interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   for i in 1..5 loop insert into cron.job_run_details (jobid, status, start_time, return_message) values (1, 'failed', now(), 'error'); end loop;
   r := circuit_check();
   assert r like '5 scheduled database jobs failed in 15 minutes', 'tripped by database errors: ' || coalesce(r, 'null');
@@ -102,6 +114,8 @@ begin
   update vetting_settings set value = '0.99' where key = 'max_publish_delay_fraction';
   delete from latest_prices where asset_id = a; delete from candles where asset_id = a and timeframe = '1h'; delete from signal_candidates where asset_id = a;
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char(t at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   insert into signal_candidates (asset_id, direction, entry_price, stop_loss, tp1, tp2, tp3, timeframe, rule, candle_open_time, atr, source_ref, status, reviewed_by, reviewed_at, vetted_at)
   values (a, 'buy', 100, 97, 103, 106, 109, '1h', 'ema_cross', t, 2, 'x', 'accepted', 'test', now(), now()) returning id into c;
   update app_flags set value = 'true' where key = 'circuit_breaker_tripped';

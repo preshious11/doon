@@ -104,18 +104,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
     // Cached prices stored by backend jobs arrive via Supabase Realtime for all asset classes.
     channel.on('postgres_changes', { event: '*', schema: 'public', table: 'latest_prices' }, (payload) => {
       if (disposed || !isCurrent(account)) return;
-      const row = payload.new as { asset_id?: string; price?: number; change_24h_pct?: number | null; fetched_at?: string; is_sample?: boolean };
+      const row = payload.new as { asset_id?: string; price?: number; change_24h_pct?: number | null; observed_at?: string; is_sample?: boolean };
       if (!row?.asset_id || row.price === undefined) return;
       const asset = store.get().assets.find((entry) => entry.id === row.asset_id);
-      if (asset) {
-        asset.latest_prices = {
-          price: Number(row.price),
-          change_24h_pct: row.change_24h_pct == null ? asset.latest_prices?.change_24h_pct ?? null : Number(row.change_24h_pct),
-          fetched_at: row.fetched_at ?? asset.latest_prices?.fetched_at ?? null,
-          is_sample: row.is_sample ?? false,
-        };
-        applyStored(asset.symbol, Number(row.price), asset.latest_prices.change_24h_pct, asset.latest_prices.fetched_at);
-      }
+      if (asset && row.is_sample === false) applyStored(asset.symbol, Number(row.price), row.change_24h_pct ?? null, row.observed_at);
     });
     channel.subscribe((status) => {
       if (status === 'SUBSCRIBED') refresh();

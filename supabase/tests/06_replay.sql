@@ -30,6 +30,8 @@ begin
     );
   end loop;
   perform upsert_candles(a, '1h', 'replay', rows);
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'replay' and is_final and open_time + interval '1 hour' <= now();
 
   -- 2. Collector
   perform collect_candidates();
@@ -52,7 +54,7 @@ begin
   -- the tracker starts at the candle that opens when the signal candle closes: signal candle 3h ago, entry candle 2h ago, target candle 1h ago
   update signal_candidates set candle_open_time = date_trunc('hour', now()) - interval '3 hours' where id = c_id;
   update signals set published_at = date_trunc('hour', now()) - interval '175 minutes' where id = s_id;
-  delete from candles where asset_id = a and timeframe = '1h' and open_time >= date_trunc('hour', now()) - interval '3 hours';
+  delete from candles where asset_id = a and timeframe = '1h' and open_time >= date_trunc('hour', now()) - interval '2 hours';
   select * into sig from signals where id = s_id;
   perform upsert_candles(a, '1h', 'replay', jsonb_build_array(
     jsonb_build_object('t', to_char((date_trunc('hour', now()) - interval '2 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
@@ -60,6 +62,8 @@ begin
     jsonb_build_object('t', to_char((date_trunc('hour', now()) - interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
       'o', sig.entry_price, 'h', sig.tp3 + 0.5, 'l', sig.entry_price, 'c', sig.tp3, 'v', 10)
   ));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'replay' and is_final and open_time + interval '1 hour' <= now();
 
   -- 6. Outcome worker
   perform track_outcomes();

@@ -41,6 +41,8 @@ export type Signal = {
   postedAgo: string;
   isCrypto?: boolean;
   price?: string;
+  priceAsOf?: string;
+  marketDataPending?: boolean;
   statusLabel?: string;
   /** True while price has not reached the entry: no profit, loss or progress is shown until it does. */
   waiting?: boolean;

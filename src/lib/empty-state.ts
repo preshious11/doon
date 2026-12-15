@@ -1,6 +1,5 @@
 // Which empty state the Signals and Home screens show, so the words match the reason there is nothing to show.
 import type { MarketKind } from '@/data/types';
-import { allMarketsClosed, marketIsClosed } from '@/lib/market-hours';
 
 export type EmptyReason =
   | { kind: 'closed'; market: Exclude<MarketKind, 'crypto'> | 'several' }
@@ -13,12 +12,12 @@ export type EmptyReason =
  * - A chosen market that is open but has no signals says there are no signals for that market.
  * - With "all", if every followed market is closed, it says the markets are closed; otherwise the normal empty state.
  */
-export function emptyReason(selected: MarketKind | 'all', followed: readonly MarketKind[], now: Date): EmptyReason {
+export function emptyReason(selected: MarketKind | 'all', followed: readonly MarketKind[], marketOpen: (kind: MarketKind) => boolean | undefined): EmptyReason {
   if (selected !== 'all') {
-    if (selected !== 'crypto' && marketIsClosed(selected, now)) return { kind: 'closed', market: selected };
+    if (selected !== 'crypto' && marketOpen(selected) === false) return { kind: 'closed', market: selected };
     return { kind: 'market', market: selected };
   }
-  if (allMarketsClosed(followed, now)) {
+  if (followed.length > 0 && followed.every((kind) => marketOpen(kind) === false)) {
     const closed = followed.filter((kind) => kind !== 'crypto');
     return { kind: 'closed', market: closed.length === 1 ? closed[0] : 'several' };
   }

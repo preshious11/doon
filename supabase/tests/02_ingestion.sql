@@ -53,8 +53,8 @@ begin
   select id into g from assets where symbol = 'GBP/USD';
   delete from ingest_requests;
   insert into net._http_response (id, status_code, content, created) values (fake, 200, '{
-    "EUR/USD": {"status":"ok","values":[{"datetime":"2026-11-23 10:00:00","open":"1.09","high":"1.10","low":"1.08","close":"1.095"},{"datetime":"2026-11-23 11:00:00","open":"1.095","high":"1.11","low":"1.09","close":"1.10"}]},
-    "GBP/USD": {"status":"ok","values":[{"datetime":"2026-11-23 10:00:00","open":"1.27","high":"1.28","low":"1.26","close":"1.275"}]}}'::text, now());
+    "EUR/USD": {"status":"ok","meta":{"symbol":"EUR/USD","interval":"1h"},"values":[{"datetime":"2026-11-23 10:00:00","open":"1.09","high":"1.10","low":"1.08","close":"1.095"},{"datetime":"2026-11-23 11:00:00","open":"1.095","high":"1.11","low":"1.09","close":"1.10"},{"datetime":"2026-11-23 12:00:00","open":"1.10","high":"1.11","low":"1.09","close":"1.10"}]},
+    "GBP/USD": {"status":"ok","meta":{"symbol":"GBP/USD","interval":"1h"},"values":[{"datetime":"2026-11-23 10:00:00","open":"1.27","high":"1.28","low":"1.26","close":"1.275"},{"datetime":"2026-11-23 11:00:00","open":"1.275","high":"1.28","low":"1.27","close":"1.275"}]}}'::text, now());
   insert into ingest_requests (request_id, provider, timeframe, targets) values (fake, 'twelvedata', '1h',
     jsonb_build_array(jsonb_build_object('asset_id', e, 'symbol', 'EUR/USD'), jsonb_build_object('asset_id', g, 'symbol', 'GBP/USD')));
   perform ingest_candles();

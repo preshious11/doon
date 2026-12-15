@@ -61,20 +61,20 @@ begin
   select id into a from assets where symbol = 'DOGE/USDT';
   update signals set status = 'cancelled', closed_at = now() where asset_id = a and not is_sample and status in ('active', 'tp1_hit', 'tp2_hit');
   -- risk 3 so 1 ATR is 2 and the zone is 0.25 x 2 = 0.5
-  insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, status, is_sample)
-  values (a, 'buy', '1h', 100, 97, 103, 'active', false) returning id into s_in;
-  update latest_prices set price = 99.8, fetched_at = now(), is_sample = false where asset_id = a;
+  insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, status, is_sample, published_at)
+  values (a, 'buy', '1h', 100, 97, 103, 'active', false, now() - interval '1 minute') returning id into s_in;
+  update latest_prices set price = 99.8, fetched_at = now(), observed_at = now(), observation_source = 'fixture', is_sample = false where asset_id = a;
   select check_live_entries() into n;
   assert (select entry_reached_at is not null from signals where id = s_in), 'price at or through a buy entry marks the entry reached';
   assert (select count(*) from signal_events where signal_id = s_in and kind = 'entry_reached' and note = 'live price') = 1, 'a live entry event is written';
   update signals set status = 'cancelled', closed_at = now() where id = s_in;
 
-  insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, status, is_sample)
-  values (a, 'buy', '1h', 100, 97, 103, 'active', false) returning id into s_out;
-  update latest_prices set price = 101.5, fetched_at = now() where asset_id = a;
+  insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, status, is_sample, published_at)
+  values (a, 'buy', '1h', 100, 97, 103, 'active', false, now() - interval '1 minute') returning id into s_out;
+  update latest_prices set price = 101.5, fetched_at = now(), observed_at = now(), observation_source = 'fixture' where asset_id = a;
   perform check_live_entries();
   assert (select entry_reached_at is null from signals where id = s_out), 'price outside the zone does not mark the entry';
-  update latest_prices set price = 100, fetched_at = now() - interval '1 hour' where asset_id = a;
+  update latest_prices set price = 100, fetched_at = now(), observed_at = now() - interval '1 hour' where asset_id = a;
   perform check_live_entries();
   assert (select entry_reached_at is null from signals where id = s_out), 'a stale price is ignored';
 end $$;
@@ -127,7 +127,11 @@ begin
   delete from signal_candidates where asset_id in (a1, a2);
   delete from candles where asset_id in (a1, a2) and timeframe = '1h';
   perform upsert_candles(a1, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char(t at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a1 and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   perform upsert_candles(a2, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char(t at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a2 and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   select count(*) into today_n from signals s join assets a on a.id = s.asset_id
   where a.asset_class = 'crypto' and not s.is_sample and s.published_at >= date_trunc('day', now() at time zone 'UTC') at time zone 'UTC';
   update vetting_settings set value = (today_n + 1)::text where key = 'max_published_per_class_day' and asset_class = 'crypto';
