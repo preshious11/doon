@@ -26,6 +26,8 @@ begin
   rows := rows || jsonb_build_object('t', to_char((t_now - interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
     'o', 100, 'h', 101.2, 'l', 99.8, 'c', 101.0, 'v', 10);
   perform upsert_candles(c_id, '1h', 'test', rows);
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = c_id and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   assert detect_move_alerts(t_now) = 0, 'below threshold must not alert';
 
   -- Above threshold: -5.0 (-5% >= 4%, and 5 ATR >= 3 ATR major)
@@ -33,6 +35,8 @@ begin
   perform upsert_candles(c_id, '1h', 'test', jsonb_build_array(
     jsonb_build_object('t', to_char((t_now - interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
       'o', 100, 'h', 100, 'l', 94.5, 'c', 95.0, 'v', 20)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = c_id and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   assert detect_move_alerts(t_now) = 1, 'crypto major move must alert';
   select * into al from market_alerts where asset_id = c_id;
   assert al.severity = 'major' and al.headline ~ '5\.0%' and al.body like '%No signal yet%',
@@ -50,6 +54,8 @@ begin
   rows := rows || jsonb_build_object('t', to_char((t_now - interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
     'o', 1.000, 'h', 1.000, 'l', 0.989, 'c', 0.990, 'v', 10);
   perform upsert_candles(f_id, '1h', 'test', rows);
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = f_id and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   assert detect_move_alerts(t_now) = 1, 'forex major move must alert';
   select * into al from market_alerts where asset_id = f_id;
   assert al.headline !~ '[0-9]' and al.body !~ '[0-9]',
@@ -81,6 +87,8 @@ begin
   rows := rows || jsonb_build_object('t', to_char((t_open - interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
     'o', 100, 'h', 100, 'l', 95, 'c', 95, 'v', 10);
   perform upsert_candles(s_id, '1h', 'test', rows);
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = s_id and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   assert detect_move_alerts(t_open) = 0, 'stale asset must not alert';
 
   -- Market closed on Saturday skips stock even when not stale
@@ -100,6 +108,8 @@ begin
     rows := rows || jsonb_build_object('t', to_char((t_open - interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
       'o', 100, 'h', 100, 'l', 95, 'c', 95, 'v', 10);
     perform upsert_candles(s_id, '1h', 'test', rows);
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = s_id and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   end loop;
   assert detect_move_alerts(t_open) = 1, '3 crypto drops must group into 1 broad alert';
   assert (select kind = 'broad_move' and headline like 'Broad crypto sell-off%' from market_alerts limit 1), 'grouped headline check';
@@ -112,6 +122,8 @@ begin
   perform upsert_candles(c1, '1h', 'test', jsonb_build_array(
     jsonb_build_object('t', to_char((t_open) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
       'o', 95, 'h', 100, 'l', 95, 'c', 99.5, 'v', 10)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = c1 and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   assert detect_move_alerts(t_open + interval '1 hour') = 0, 'cooldown must block repeat alert within 6h';
 end $$;
 
@@ -141,6 +153,8 @@ begin
   rows := rows || jsonb_build_object('t', to_char((t_now - interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
     'o', 100, 'h', 106, 'l', 100, 'c', 105.5, 'v', 10);
   perform upsert_candles(c_id, '1h', 'test', rows);
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = c_id and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   assert detect_move_alerts(t_now) = 1, 'alert expected';
   select * into al from market_alerts where asset_id = c_id;
   assert al.article_id = a2 and al.body like 'Reported around the same time: Fresh DOGE story.%',
@@ -200,6 +214,8 @@ begin
   rows := rows || jsonb_build_object('t', to_char((t_now - interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
     'o', 1.0, 'h', 1.0, 'l', 0.90, 'c', 0.91, 'v', 500);
   perform upsert_candles(c_id, '1h', 'replay', rows);
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = c_id and timeframe = '1h' and source = 'replay' and is_final and open_time + interval '1 hour' <= now();
 
   assert run_alert_detector(t_now) >= 1, 'replay detector must produce at least 1 alert';
   if u_id is not null then

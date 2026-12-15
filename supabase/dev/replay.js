@@ -262,10 +262,10 @@ async function grantFixtures(client, config) {
     grant execute on function public.timeframe_label(public.timeframe) to ${fixture};
     grant execute on function public.signal_override_open() to ${fixture};
     grant select on ai_prompts, ai_requests_per_day, app_copy, app_errors, app_flags, app_secrets,
-      assets, auth.users, candles, data_sources, economic_events, feed_health, ingest_requests,
+      assets, auth.users, candle_final_conflicts, candles, data_sources, economic_events, feed_health, ingest_requests,
       journal_entries, journal_summary, journal_view, latest_prices, lessons, live_record, market_alerts,
       news_article_assets, news_articles, notification_log, notification_settings, operator_alerts,
-      operator_settings, operator_status, pipeline_requests, pipeline_timeout_report, platforms, profiles,
+      operator_settings, operator_status, operator_outcome_status, pipeline_requests, pipeline_timeout_report, platforms, profiles,
       provider_alerts, provider_calls, provider_limits, push_deliveries, push_delivery_report, push_tokens,
       results_equity_curve, results_strict, results_summary, rule_explainers, rule_lessons_current,
       rule_runs, self_check_results, signal_audit, signal_candidates, signal_events, signal_gate_reports,
@@ -287,18 +287,18 @@ async function grantFixtures(client, config) {
     grant select on alert_settings to ${fixture};
     grant usage on sequence cron.job_run_details_runid_seq to ${fixture};
   `);
-  const routines = `accept_terms approve_candidate assert_credit_budget asset_cache_ttl asset_needs_refresh
+  const routines = `accept_candle_response accept_terms approve_candidate assert_credit_budget asset_cache_ttl asset_data_unavailable asset_needs_refresh
     atr_last audited_signal_change audited_signal_delete audited_signal_result_change backfill_market_order
     build_derived_4h build_levels candle_outcome check_live_entries circuit_check
     close_out_explanations close_signal close_signal_manual collect_candidates current_legal daily_self_check
     delete_my_account detect_event_alerts detect_move_alerts dispatch_operator_alerts dispatch_pending_pushes
     edit_explanation ema_series gate_check gate_replay_report get_secret ingest_candles invoke_run_pipeline
-    is_weekend_forex_bar lesson_word_count market_open_at parse_binance parse_bybit parse_gate parse_twelvedata
-    passes_confirmation pause_provider process_feed_response publish_approved publish_gate quiet_market_summary
+    is_weekend_forex_bar lesson_word_count market_bar_close market_open_at next_observed_bar parse_binance parse_bybit parse_gate parse_twelvedata
+    passes_confirmation pause_provider process_feed_response publish_approved publish_gate publish_gate_at quiet_market_summary
     r_multiple raise_operator_alert reading_minutes_for reconcile_pipeline_requests reconcile_push_deliveries
     record_provider_call refresh_asset_quote refresh_signal_marks refresh_staleness regenerate_explanation
     reject_candidate report_app_error reserve_credits results_metrics rule_breakout rule_ema_cross run_alert_detector
-    store_news track_outcomes trim_old_candles upsert_candles upsert_external_quote_and_candidate vet_candidate
+    store_finnhub_stock_quote store_news tf_interval track_outcomes trim_old_candles upsert_candles upsert_external_quote_and_candidate vet_candidate write_market_quote
     vet_pending weekly_review`.split(/\s+/);
   const { rows } = await client.query(`
     select pg_catalog.format('grant execute on function %s to %I', p.oid::regprocedure, $2::text) as statement

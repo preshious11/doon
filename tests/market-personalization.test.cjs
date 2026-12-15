@@ -12,7 +12,7 @@ function load(file, dependencies = {}) {
   return exports;
 }
 const scope = load('src/data/market-scope.ts');
-const assets = ['crypto', 'forex', 'stock'].map((asset_class, i) => ({ id: String(i), symbol: ['BTC/USDT','EUR/USD','AAPL'][i], name: asset_class, asset_class, featured_rank: i, price_decimals: 2, latest_prices: { price: 100, change_24h_pct: 0 } }));
+const assets = ['crypto', 'forex', 'stock'].map((asset_class, i) => ({ id: String(i), symbol: ['BTC/USDT','EUR/USD','AAPL'][i], name: asset_class, asset_class, featured_rank: i, price_decimals: 2, latest_prices: { price: 100, change_24h_pct: 0, observed_at: new Date().toISOString() } }));
 const cache = {
   assets, marks: [], signalEvents: [], flags: [], stats: [],
   signals: assets.map((a) => ({ id: a.id, asset_id: a.id, status: 'active', published_at: new Date().toISOString(), entry_price: 100, stop_loss: 90, tp1: 110, tp2: 120, tp3: 130, direction: 'buy', is_sample: false })),
@@ -37,6 +37,18 @@ assert.equal(catalogue.getTopMarkets(['crypto'])[0].price, '100.00', 'crypto mar
 assert.equal(catalogue.getSignals(undefined, ['forex'])[0].price, undefined, 'a forex signal shows no current price');
 assets[0].latest_prices.price = '1.2345';
 assert.equal(catalogue.getTopMarkets(['crypto'])[0].price, '1.23', 'numeric quote strings are formatted safely');
+assets[0].latest_prices.observed_at = null;
+assets[0].latest_prices.fetched_at = new Date().toISOString();
+assert.equal(catalogue.getTopMarkets(['crypto'])[0].price, '\u2014', 'cache receipt cannot make an unverified price visible');
 assets[0].latest_prices = null;
 assert.equal(catalogue.getTopMarkets(['crypto'])[0].price, '\u2014', 'missing quotes are not invented');
+assets[0].latest_prices = { price: 103, observed_at: new Date(Date.now() - 2 * 60_000).toISOString() };
+cache.signals[0].entry_reached_at = new Date(Date.now() - 60 * 60_000).toISOString();
+cache.marks = [{ signal_id: '0', price: 98, observed_at: new Date(Date.now() - 45 * 60_000).toISOString() }];
+const marked = catalogue.getSignals(undefined, ['crypto'])[0];
+assert.equal(marked.price, '103.00');
+assert.equal(marked.resultTone, 'negative', 'the result uses the historical mark rather than the current quote');
+assert.notEqual(marked.asOf, marked.priceAsOf, 'the displayed quote and result keep distinct observation times');
+assert.equal(marked.asOf, catalogue.observationLabel(cache.marks[0].observed_at));
+assert.equal(marked.priceAsOf, catalogue.observationLabel(assets[0].latest_prices.observed_at));
 console.log('Market personalization checks passed');

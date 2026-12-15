@@ -54,6 +54,8 @@ begin
     jsonb_build_object('t', to_char((t0 + interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 101, 'h', 103.5, 'l', 100.5, 'c', 103),
     jsonb_build_object('t', to_char((t0 + interval '2 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 103, 'h', 106.5, 'l', 102, 'c', 106),
     jsonb_build_object('t', to_char((t0 + interval '3 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 106, 'h', 110, 'l', 105, 'c', 109)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   perform track_outcomes();
   perform track_outcomes();
   select * into r from signals where id = sid;
@@ -75,6 +77,8 @@ begin
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(
     jsonb_build_object('t', to_char((t0) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 101, 'h', 102, 'l', 99.5, 'c', 101),
     jsonb_build_object('t', to_char((t0 + interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 101, 'h', 104, 'l', 96, 'c', 100)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   perform track_outcomes();
   select * into r from signals where id = sid;
   assert r.status = 'stopped' and r.result_r = -1.00, 'stopped at -1R: ' || r.status || ' ' || coalesce(r.result_r::text, 'null');
@@ -90,10 +94,12 @@ begin
   update signals set status = 'cancelled', closed_at = now() where asset_id = a and not is_sample and status in ('active', 'tp1_hit', 'tp2_hit');
   delete from candles where asset_id = a and timeframe = '1h';
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, tp2, tp3, status, is_sample, published_at, expires_at)
-  values (a, 'buy', '1h', 100, 97, 103, 106, 109, 'active', false, t0, now() - interval '1 minute') returning id into sid;
+  values (a, 'buy', '1h', 100, 97, 103, 106, 109, 'active', false, t0, t0 + interval '1 hour') returning id into sid;
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(
     jsonb_build_object('t', to_char((t0 - interval '2 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 110, 'l', 90, 'c', 100),
-    jsonb_build_object('t', to_char((t0 + interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 98, 'h', 99, 'l', 98, 'c', 98.5)));
+    jsonb_build_object('t', to_char(t0 at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 98, 'h', 99, 'l', 98, 'c', 98.5)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   perform track_outcomes();
   select * into r from signals where id = sid;
   assert r.status = 'cancelled' and r.result_r is null, 'never entered is cancelled with no result: ' || r.status;
@@ -107,10 +113,12 @@ begin
   update signals set status = 'cancelled', closed_at = now() where asset_id = a and not is_sample and status in ('active', 'tp1_hit', 'tp2_hit');
   delete from candles where asset_id = a and timeframe = '1h';
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, tp2, tp3, status, is_sample, published_at, expires_at)
-  values (a, 'buy', '1h', 100, 97, 103, 106, 109, 'active', false, t0, now() - interval '1 minute') returning id into sid;
+  values (a, 'buy', '1h', 100, 97, 103, 106, 109, 'active', false, t0, t0 + interval '2 hours') returning id into sid;
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(
     jsonb_build_object('t', to_char((t0) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100.5, 'h', 101, 'l', 99.5, 'c', 100.5),
     jsonb_build_object('t', to_char((t0 + interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100.5, 'h', 101.5, 'l', 100, 'c', 101.5)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   perform track_outcomes();
   select * into r from signals where id = sid;
   assert r.status = 'expired' and r.result_r = 0.00, 'expired at 0R: ' || r.status || ' ' || coalesce(r.result_r::text, 'null');
@@ -131,6 +139,8 @@ begin
     jsonb_build_object('t', to_char((t0) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 101, 'h', 102, 'l', 99.5, 'c', 101),
     jsonb_build_object('t', to_char((t0 + interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 101, 'h', 103.5, 'l', 100.5, 'c', 103),
     jsonb_build_object('t', to_char((t0 + interval '2 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 103, 'h', 103.2, 'l', 96.5, 'c', 97)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   perform track_outcomes();
   select * into r1 from signals where id = s1;
   assert r1.status = 'stopped' and r1.highest_tp = 1 and r1.result_r = 1.00,
@@ -140,11 +150,13 @@ begin
   delete from candles where asset_id = a and timeframe = '4h';
   update signals set status = 'stopped' where id = s1;
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, tp2, tp3, status, is_sample, published_at, expires_at)
-  values (a, 'sell', '4h', 100, 103, 97, 94, 91, 'active', false, t0 - interval '10 hours', now() + interval '1 day') returning id into s2;
+  values (a, 'sell', '4h', 100, 103, 97, 94, 91, 'active', false, date_trunc('day', t0) - interval '12 hours', now() + interval '1 day') returning id into s2;
   perform upsert_candles(a, '4h', 'test', jsonb_build_array(
-    jsonb_build_object('t', to_char((t0 - interval '10 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 99, 'h', 100.5, 'l', 98.5, 'c', 99),
-    jsonb_build_object('t', to_char((t0 - interval '6 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 99, 'h', 99.5, 'l', 93.5, 'c', 94),
-    jsonb_build_object('t', to_char((t0 - interval '2 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 94, 'h', 103.5, 'l', 94, 'c', 103)));
+    jsonb_build_object('t', to_char((date_trunc('day', t0) - interval '12 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 99, 'h', 100.5, 'l', 98.5, 'c', 99),
+    jsonb_build_object('t', to_char((date_trunc('day', t0) - interval '8 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 99, 'h', 99.5, 'l', 93.5, 'c', 94),
+    jsonb_build_object('t', to_char((date_trunc('day', t0) - interval '4 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 94, 'h', 103.5, 'l', 94, 'c', 103)));
+  update candles set validated_close_at = open_time + interval '4 hours', response_arrived_at = now()
+    where asset_id = a and timeframe = '4h' and source = 'test' and is_final and open_time + interval '4 hours' <= now();
   perform track_outcomes();
   select * into r2 from signals where id = s2;
   assert r2.status = 'stopped' and r2.highest_tp = 2 and r2.result_r = 2.00,

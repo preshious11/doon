@@ -10,7 +10,7 @@ import { QuietSummary } from '@/components/quiet-summary';
 import { Screen } from '@/components/screen';
 import { SignalCard } from '@/components/signal-card';
 import { StateMessage } from '@/components/state-message';
-import { getMarketAlert, getSignals } from '@/data/catalogue';
+import { getMarketAlert, getSignals, marketSession } from '@/data/catalogue';
 import { sortSignals } from '@/data/sort-signals';
 import { setSignalsFilters, useSignalsFilters, useSignalsMarket, useSignalsSort } from '@/data/sort-store';
 import { marketPills } from '@/data/market-pills';
@@ -42,7 +42,7 @@ export default function SignalsScreen() {
   const signals = sortSignals(applyFilters(getSignals(selectedFilter === 'all' ? undefined : selectedFilter, userMarkets), filters), sort);
   const noneAtAll = signals.length === 0 && selectedFilter === 'all';
   const filtered = filtersActive(filters);
-  const wording = signals.length === 0 && !filtered ? emptyWording(emptyReason(selectedFilter, userMarkets, new Date()), t) : null;
+  const wording = signals.length === 0 && !filtered ? emptyWording(emptyReason(selectedFilter, userMarkets, marketSession), t) : null;
 
   return (
     <Screen scroll tabBarClearance topOffset={spacing.sm} refreshControl={refreshControl}
