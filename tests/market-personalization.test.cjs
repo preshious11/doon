@@ -28,6 +28,16 @@ test('a missed price deletion reconciles without discarding an observation recei
   live.startLive([{ symbol, latest_prices: null }], live.quoteSnapshot());
   assert.equal(live.liveQuote(symbol), undefined);
 });
+test('malformed Realtime observations cannot replace verified quotes', () => {
+  const live = load('src/data/live.ts', { react: {} });
+  const good = { asset_id: 'test', price: 100, change_24h_pct: null, observed_at: '2026-12-16T02:00:00Z', is_sample: false };
+  assert.equal(live.decodeRealtimeQuote(good)?.price, 100);
+  for (const bad of [null, { ...good, price: '100' }, { ...good, price: 0 },
+    { ...good, change_24h_pct: Infinity }, { ...good, observed_at: 'bad date' }, { ...good, is_sample: true }]) {
+    assert.equal(live.decodeRealtimeQuote(bad), null);
+  }
+});
+
 const assets = ['crypto', 'forex', 'stock'].map((asset_class, i) => ({ id: String(i), symbol: ['BTC/USDT','EUR/USD','AAPL'][i], name: asset_class, asset_class, featured_rank: i, price_decimals: 2, latest_prices: { price: 100, change_24h_pct: 0, observed_at: new Date().toISOString() } }));
 const cache = {
   assets, marks: [], signalEvents: [], flags: [], stats: [],

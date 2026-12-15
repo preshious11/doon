@@ -50,7 +50,7 @@ The migration redacts historical signal/candidate failure histories, model label
 | Alert | Meaning | What to do |
 |---|---|---|
 | circuit_breaker | Publishing was stopped automatically | Read circuit_events, fix, resume |
-| pipeline_stalled | No successful required-stage execution for 20 minutes | Check the Supabase status page and Edge Function logs; redeploy if needed |
+| pipeline_stalled | No successful required-stage execution for 20 minutes | Check the Supabase status page and Edge Function logs; escalate through the reviewed incident recovery path |
 | self_check | The daily check found a problem | `select details from self_check_results order by at desc limit 1;` |
 | push_failures | More than 30% of pushes failed in a day | `select * from push_delivery_report order by sent_at desc limit 20;` |
 | gemini_quota | Text provider near or at its daily limit | Nothing breaks: signals show measured facts. Upgrade the plan for more written texts |
@@ -69,7 +69,7 @@ Offline verification compares the archive's table and table-data inventory with 
 An owner must perform the actual restore in an isolated, access-restricted rehearsal environment, then restore the DOON-106 role/identity contract before running `node supabase/dev/restore-check.js <manifest.json>`. Supply the independently recorded manifest SHA-256 through `DOON_RESTORE_MANIFEST_SHA256` and the ordinary DOON-106 approval/fixture credentials. The command verifies archive integrity, complete table inventory and row counts using read-only transactions. It no longer truncates tables, disables triggers, imports private data or anonymizes implicitly. Schema, permissions and application acceptance tests remain necessary; row counts are not proof of full recovery. Do not put production data into the PR validation lab. Schedule retention and secure disposal independently.
 
 ## Roll back a migration
-Rollback coverage is incomplete: the DOON-109 base has 136 migrations and 65 matching down files. Never automatically execute down files or delete migration-history rows. Prefer a reviewed forward correction. If restore is necessary, use rehearsed recovery evidence and a compatible database, Edge and application release. Security and diagnostic-redaction migrations may be intentionally irreversible.
+Rollback coverage is incomplete. Never automatically execute down files or delete migration-history rows. Prefer a reviewed forward correction. If restore is necessary, use rehearsed recovery evidence and a compatible database, Edge and application release. Security and diagnostic-redaction migrations may be intentionally irreversible.
 
 ## Roll back the edge function
 Select an immutable known-compatible release and promote its reviewed recovery plan. Standalone `deploy-function.js` and single-file `apply-migration.js` now fail closed. Both Edge Functions must remain compatible with the deployed schema; copying an earlier function into a dirty checkout is not a release.
@@ -123,7 +123,7 @@ Both deployment jobs have a literal `if: ${{ false }}` condition, and the releas
 
 ### Validation and honest coverage
 
-`validate.yml` runs on PRs and main pushes with only `contents: read`, no deployment secrets, no persistent checkout credentials and no self-hosted runner. Keep fork code outside `pull_request_target` and privileged jobs. Actions are pinned to commits, Node to 22.14.0, Deno to 2.9.9 with frozen lockfile validation, and both PostgreSQL images to digests. Dependency changes still need review.
+`validate.yml` runs on PRs and main pushes with only `contents: read`, no deployment secrets, no persistent checkout credentials and no self-hosted runner. Keep fork code outside `pull_request_target` and privileged jobs. Actions are pinned to commits, Node to 22.14.0, Deno to 2.9.9 with frozen lockfile validation, and the PostgreSQL and postgres-meta images to digests. Dependency changes still need review.
 
 Required jobs run offline Node tests, TypeScript, ESLint, migration order and immutability checks, SQL inventory, native Edge checks and a socket-only PostgreSQL lab with no network access. The lab uses synthetic data and complements DOON-106's independently approved TLS runner. PostgreSQL 16 runs the stand-in fixtures and registered isolation specifications. The dedicated Supabase PostgreSQL 17.12 lane must verify genuine Vault before its deferred SQL case counts as passed. Invalid inventory and incomplete coverage fail the job. Hosted Supabase integration, Realtime and device behavior require independent acceptance.
 
@@ -170,17 +170,11 @@ Success records sanitized source/manifest hashes, workflow run IDs, function ver
 
 On migration, Edge or verification failure, stop promotion and retain containment. Earlier committed migrations may remain, and one function may already have deployed. Inspect sanitized evidence and deploy a reviewed forward correction or a rehearsed compatible recovery release. Never automatically drop schemas, execute arbitrary down files, repair history or replay ambiguous external sends. Archive private recovery material separately from sanitized Actions artifacts.
 
-### Application and pending-ticket integration
+### Integrated candidate operations
 
-EAS `preview` explicitly selects the preview environment and staging app/backend; production selects the production environment. Provision nonsecret `DOON_STAGING_PROJECT_REF` and `DOON_PRODUCTION_PROJECT_REF` plus the correct public URL/anon-or-publishable key. Staging uses `com.preshious11.doon.staging` and `doon-staging`, preventing shared application storage/session identity. Provision matching Firebase configuration and Auth redirect allowlists. Existing development configuration and production identity remain unchanged; missing release backend configuration now fails the build. No builds or OTA publications run in these workflows.
+Use restricted pipeline execution and provider stage outcomes to distinguish a successful HTTP exchange from stored, validated observations. Check circuit state by market before considering a manual override. Automatic recovery is bounded and keeps its existing transient-failure rules. Unresolved signals retain risk allocation until verified evidence covers the original cutoff. Inspect their restricted missing-interval diagnostics before escalating. Do not infer a price or reopen a terminal signal. Use delivery and receipt evidence to resolve push failures before replaying anything.
 
-DOON-105 requires coordinated database/Edge rollout, draining old invocations, explicit endpoint/bearer provisioning, reporting roles and historical redaction review. DOON-107 requires atomic preference RPC compatibility, older-client upgrades and schema-cache verification. DOON-108 requires terms-aware clients, legal/account recovery compatibility, content suppression checks and real Realtime acceptance (including existing subscriptions and DELETE events). Encode these requirements in the release compatibility review after merges; do not cherry-pick migrations without their application/functions or silently broaden grants. Main's hardcoded scheduler endpoint is a deployment blocker until corrected or safely superseded. DOON-109 does not deploy any of these unmerged branches.
-
-### Local implementation verification
-
-Against main `7940c610f8697a9ad81ff9aaa683c8c8d79bad3a`, the final offline suite has 288 passes and the same 10 failures (baseline: 266 passes, 10 failures). All 22 focused safeguards tests pass, including actual loopback TLS chain/hostname failures and mocked deployment failures. TypeScript, changed-file ESLint, workflow YAML parsing and whitespace checks pass. Repository-wide ESLint remains a required failure: main has 37 errors/5 warnings; the draft has 31 errors/4 warnings after hardening the four utilities. No unrelated lint failures were repaired.
-
-The disposable network-none database replays all 136 migrations. Registered SQL coverage is 143 passed, two existing failures (`12_defense_in_depth.sql` case 1 and `25_signal_immutability.sql` case 3), and one unsupported real-Vault case. Inventory failures block a full pass. All 33 concurrency permutations pass (13 publication, 15 delivery, three ownership, two release/snapshot); the ownership SQL fixture passes. This is not the full DOON-106 restricted-runner or real Supabase extension acceptance. Native Deno is unavailable locally; its pinned CI check is not claimed as locally verified. Hosted GitHub API/approval behavior, Supabase CLI contract, independent infrastructure isolation, private archive restore rehearsal and EAS/device acceptance must be verified before enabling deployment. No hosted deployment or live provider call occurred.
+See the [egress review](EGRESS_AUDIT.md) for scheduler authorization and alert evidence. See the [database validation guide](../supabase/dev/database-validation.md) for the isolated replay with genuine Vault and the [release report](RELEASE_REPORT.md) for the boundaries between local evidence and hosted acceptance. Both deployment workflows and the direct hosted deployment CLI remain disabled.
 
 ## DOON-107 transactional preferences
 

@@ -83,6 +83,9 @@ test('DataProvider starts no protected loading or subscriptions before terms acc
 test('legal loader rejects a partial or mixed-version document pair',async()=>{
  let data=[{kind:'terms',version:'v1'}];const m=load('src/lib/legal.ts',{react:{},'@/data/legal':{},'@/lib/supabase':{supabase:{rpc:async()=>({data})}}});
  assert.equal(await m.loadCurrentLegal(),null);data=[{kind:'terms',version:'v1'},{kind:'privacy',version:'v2'}];assert.equal(await m.loadCurrentLegal(),null);
+ const document = {version:'v1', title:'Document', updated_label:'today', sections:[{heading:'Heading',body:'Body'}]};
+ data = [{...document,kind:'terms'}, {...document,kind:'privacy',sections:[null]}]; assert.equal(await m.loadCurrentLegal(),null);
+ data[1] = {...document,kind:'privacy'}; assert.equal((await m.loadCurrentLegal()).version,'v1');
 });
 test('boot order and recovery routes do not require protected catalogue success',()=>{
  const layout=fs.readFileSync('src/app/_layout.tsx','utf8'),gate=fs.readFileSync('src/components/terms-gate.tsx','utf8');

@@ -8,6 +8,9 @@ import { Screen } from '@/components/screen';
 import { SettingsRow, SettingsSection } from '@/components/settings-list';
 import { copy, useCopy } from '@/lib/copy';
 import { supabase } from '@/lib/supabase';
+import { formatAccountExport } from '@/lib/account-export';
+import { useAuth } from '@/state/auth-context';
+import { isCurrent, type AccountScope } from '@/state/account-scope';
 import { useSetup } from '@/state/setup-context';
 import { iconSize, radius, spacing } from '@/theme';
 import { createStyles } from '@/theme/theme-context';
@@ -19,6 +22,7 @@ export default function ProfileDetailsScreen() {
   const styles = useStyles();
   const t = useCopy();
   const { email, displayName } = useSetup();
+  const { account } = useAuth();
   return (
     <Screen scroll topOffset={spacing.lg}
       header={
@@ -47,7 +51,7 @@ export default function ProfileDetailsScreen() {
         </SettingsSection>
         <SettingsSection title="Security">
           <SettingsRow label="Password" icon={require('@/assets/icons/lock.svg')} value="Change" onPress={noop} />
-          <SettingsRow label={t('export.row')} icon={require('@/assets/icons/mail.svg')} chevron={false} onPress={exportData} />
+          <SettingsRow label={t('export.row')} icon={require('@/assets/icons/mail.svg')} chevron={false} onPress={() => void exportData(account)} />
         </SettingsSection>
       </View>
     </Screen>
@@ -56,13 +60,20 @@ export default function ProfileDetailsScreen() {
 
 function noop() {}
 
-async function exportData() {
-  const { data, error } = await supabase.rpc('export_my_data');
-  if (error || !data) {
-    Alert.alert(copy('export.failed'));
-    return;
+async function exportData(account: AccountScope) {
+  if (!account.userId || !isCurrent(account)) return;
+  try {
+    const { data: session, error: authError } = await supabase.auth.getSession();
+    if (!isCurrent(account)) return;
+    if (authError || session.session?.user.id !== account.userId) throw new Error('export_unavailable');
+    const { data, error } = await supabase.rpc('export_my_data')
+      .setHeader('Authorization', 'Bearer ' + session.session.access_token).abortSignal(account.signal);
+    if (!isCurrent(account)) return;
+    if (error) throw new Error('export_unavailable');
+    await Share.share({ message: formatAccountExport(data, account.userId) });
+  } catch {
+    if (isCurrent(account)) Alert.alert(copy('export.failed'));
   }
-  await Share.share({ message: JSON.stringify(data, null, 2) }).catch(() => undefined);
 }
 
 const useStyles = createStyles((colors) => ({

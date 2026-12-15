@@ -1,4 +1,5 @@
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import type { Database } from '../../../src/lib/database.generated.ts';
 
 type AssetMeta = {
   id: string;
@@ -21,14 +22,15 @@ async function fetchTimed(url: string, init: RequestInit = {}, timeoutMs = 8000)
   }
 }
 
-async function needsRefresh(supabase: SupabaseClient, assetId: string): Promise<boolean> {
+async function needsRefresh(supabase: SupabaseClient<Database>, assetId: string): Promise<boolean> {
   const { data, error } = await supabase.rpc('asset_needs_refresh', { p_asset_id: assetId });
   if (error) throw new Error('provider_rpc_failed');
-  return Boolean(data);
+  if (typeof data !== 'boolean') throw new Error('provider_rpc_failed');
+  return data;
 }
 
 async function reserveOrWarn(
-  supabase: SupabaseClient,
+  supabase: SupabaseClient<Database>,
   provider: string,
   credits: number,
   alertMsg?: string,
@@ -36,14 +38,15 @@ async function reserveOrWarn(
   const { data, error } = await supabase.rpc('record_provider_call', {
     p_provider: provider,
     p_credits: credits,
-    p_alert_msg: alertMsg ?? null,
+    p_alert_msg: alertMsg,
   });
   if (error) throw new Error('provider_rpc_failed');
-  return Boolean(data);
+  if (typeof data !== 'boolean') throw new Error('provider_rpc_failed');
+  return data;
 }
 
 // Finnhub's stock quote can provide an instrument-specific UNIX observation time.
-async function runFinnhub(supabase: SupabaseClient, assets: AssetMeta[], result: Counts): Promise<void> {
+async function runFinnhub(supabase: SupabaseClient<Database>, assets: AssetMeta[], result: Counts): Promise<void> {
   const targets = assets.filter(a => (a.asset_class === 'stock' || a.kind === 'proxy') && a.quote_symbol === a.symbol).slice(0, 12);
   const key = Deno.env.get('FINNHUB_API_KEY') ?? '';
   if (!key) {
@@ -94,7 +97,7 @@ async function runFinnhub(supabase: SupabaseClient, assets: AssetMeta[], result:
   }
 }
 
-export async function ingestExternalProviders(supabase: SupabaseClient): Promise<Counts & { providers: Record<string, Counts> }> {
+export async function ingestExternalProviders(supabase: SupabaseClient<Database>): Promise<Counts & { providers: Record<string, Counts> }> {
   const { data: assets, error: assetsError } = await supabase
     .from('assets')
     .select('id, symbol, asset_class, quote_symbol, kind')

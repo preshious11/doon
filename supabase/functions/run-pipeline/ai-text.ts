@@ -5,11 +5,12 @@
 //   * generateCloseTexts: the "how it closed" note, written after the close, with the same checks and schedule.
 // The Gemini key is an Edge Function secret. It is never sent to the app.
 import { checkGeneratedText } from './ai-safety.ts';
+import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import type { Database, Json } from '../../../src/lib/database.generated.ts';
 import { buildCloseFacts, withDerivedFacts } from './ai-facts.ts';
 import { budgetFor, newestFirst, nextRetryAt, shouldGiveUp, CLOSE_PER_RUN, CLOSE_TEXT_HOURS, PROVIDER_PREFIX, isProviderProblem, providerBackoffMinutes, trailingProviderProblems } from './ai-schedule.ts';
 
-// deno-lint-ignore no-explicit-any
-type Db = any;
+type Db = SupabaseClient<Database>;
 
 // One call to the provider may take at most this long. Together with the pipeline's own 60 second wait this keeps a run well inside its limit.
 const CALL_LIMIT_MS = 5000;
@@ -110,7 +111,15 @@ async function activePrompt(db: Db, key: string): Promise<{ version: number; tex
   return { version: data[0].version, text: data[0].text };
 }
 
-type Failure = { at: string; reason: string; text?: string };
+type Failure = { at?: string; reason: string };
+const factsObject = (value: Json | undefined) => value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+function failureHistory(value: Json): Failure[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap(item => {
+    const entry = factsObject(item);
+    return typeof entry?.reason === 'string' ? [{ reason: entry.reason }] : [];
+  });
+}
 const keepLast = (failures: Failure[], add: Failure): Failure[] => [...failures, add].slice(-5);
 const checkFailures = (failures: Failure[]): Failure[] => failures.filter((f) => !isProviderProblem(f.reason));
 
@@ -137,6 +146,9 @@ type Candidate = {
   ai_until: string | null;
   created_at: string;
 };
+function decodeCandidate(row: Omit<Candidate, 'ai_facts' | 'ai_failures'> & { ai_facts: Json; ai_failures: Json }): Candidate {
+  return { ...row, ai_facts: factsObject(row.ai_facts), ai_failures: failureHistory(row.ai_failures) };
+}
 
 async function attemptExplanation(db: Db, key: string, prompt: { version: number; text: string }, row: Candidate, anchor: Date, stats: Stats, requestLog: RequestLog): Promise<void> {
   const now = new Date();
@@ -144,7 +156,7 @@ async function attemptExplanation(db: Db, key: string, prompt: { version: number
   if (!facts) {
     await db.rpc('refresh_candidate_facts', { p_id: row.id }).throwOnError();
     const { data } = await db.from('signal_candidates').select('ai_facts').eq('id', row.id).single().throwOnError();
-    facts = data?.ai_facts ?? null;
+    facts = factsObject(data?.ai_facts);
   }
   const failures = row.ai_failures ?? [];
   const attempts = (row.ai_attempts ?? 0) + 1;
@@ -254,14 +266,16 @@ export async function generateExplanations(db: Db, key: string, requestLog: Requ
     ? await db.from('signals').select('candidate_id, published_at').in('candidate_id', dueIds).in('status', ['active', 'tp1_hit', 'tp2_hit'])
     : { data: [], error: null };
   if (openError) throw new Error(`open signals query: ${openError.message}`);
-  const publishedAt = new Map<string, string>((openSignals ?? []).map((r: { candidate_id: string; published_at: string }) => [r.candidate_id, r.published_at]));
-  const due = (dueCandidates ?? []).filter((r: { id: string }) => publishedAt.has(r.id)).map((r: Candidate) => ({ ...r, published_at: publishedAt.get(r.id) }));
+  const publishedAt = new Map<string, string>();
+  for (const row of openSignals ?? []) if (row.candidate_id) publishedAt.set(row.candidate_id, row.published_at);
+  const due = (dueCandidates ?? []).filter(row => publishedAt.has(row.id))
+    .map(row => ({ ...decodeCandidate(row), published_at: publishedAt.get(row.id) }));
   // A candidate is tried once per run, as new or as a retry, never both.
   const freshIds = new Set((fresh ?? []).map((r: { id: string }) => r.id));
   const dueRows = due.filter((r: { id: string }) => !freshIds.has(r.id));
   const budget = budgetFor((fresh ?? []).length, dueRows.length);
 
-  for (const row of newestFirst((fresh ?? []) as (Candidate & { published_at?: string })[]).slice(0, budget.fresh)) {
+  for (const row of newestFirst((fresh ?? []).map(decodeCandidate)).slice(0, budget.fresh)) {
     if (stats.fresh.rate_limited) break;
     stats.fresh.tried += 1;
     try {
@@ -319,7 +333,7 @@ export async function generateCloseTexts(db: Db, key: string, requestLog: Reques
     const { data: events } = await db.from('signal_events').select('kind, price, occurred_at').eq('signal_id', row.id).order('occurred_at').throwOnError();
     const facts = buildCloseFacts(row, events ?? [], asset);
     const attempts = (row.close_text_attempts ?? 0) + 1;
-    const failures: Failure[] = row.close_text_failures ?? [];
+    const failures = failureHistory(row.close_text_failures);
     const anchor = new Date(row.closed_at ?? row.published_at);
     const fail = async () => {
       const gaveUp = row.close_text_until ? Date.now() >= Date.parse(row.close_text_until) : shouldGiveUp(anchor, new Date());
