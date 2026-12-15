@@ -46,13 +46,20 @@ begin
   assert not has_function_privilege('anon', 'accept_terms(text)', 'EXECUTE'), 'anonymous users cannot accept terms';
 end $$;
 
--- test: changing the terms version asks everyone again
+-- test: a previously accepted terms version requires renewed acceptance
 do $$
-declare u uuid := gen_random_uuid(); old_version text;
+declare u uuid := gen_random_uuid(); current_version text; previous_version constant text := '2000-01-01-test';
 begin
-  select value into old_version from app_flags where key = 'terms_version';
+  select value into strict current_version from app_flags where key = 'terms_version';
+  assert current_version <> previous_version;
   insert into auth.users (id, email, instance_id, aud, role) values (u, 'terms2@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated');
-  update profiles set terms_version = old_version, terms_accepted_at = now() where id = u;
-  perform activate_terms('2099-01-01',(select jsonb_agg(jsonb_build_object('kind',kind,'title',title,'updated_label',updated_label,'sections',sections)) from current_legal()));
-  assert (select terms_version is distinct from (select value from app_flags where key = 'terms_version') from profiles where id = u), 'after a new version is published the person has not accepted it';
+  -- The owner-only activation path is verified separately in isolation/terms.sql and terms.spec.
+  update profiles set terms_version = previous_version, terms_accepted_at = now() - interval '1 day' where id = u;
+  perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  assert not public.terms_eligible() and public.terms_status()->>'status' = 'required';
+  assert public.terms_status()->>'version' = current_version;
+  perform public.accept_terms(current_version);
+  assert public.terms_eligible();
+  reset role;
 end $$;

@@ -68,6 +68,8 @@ do $$ declare rid bigint:=-443; prior timestamptz; begin
  insert into net._http_response(id,status_code,content,error_msg) values(rid,200,'synthetic-private@example.invalid','CANARY');
  perform reconcile_pipeline_requests();
  assert not exists(select from net._http_response where id=rid);
+ assert exists(select from pipeline_requests where request_id = rid and status_code = 200 and error_msg = 'transport_error');
+ assert exists(select from pipeline_runs where request_id = rid and outcome = 'did_not_start' and transport = 'transport_failure');
  assert (select last_pipeline_success=prior from operator_status);
 end $$;
 

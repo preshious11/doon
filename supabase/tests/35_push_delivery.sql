@@ -1,8 +1,10 @@
 -- test: a successful receipt confirms provider handoff; a rejected push fails without revoking a refreshed registration
 do $$
 declare u uuid := gen_random_uuid(); u2 uuid := gen_random_uuid(); l1 uuid; l2 uuid; rid bigint; rrid bigint; n int; s text;
+  terms jsonb := jsonb_build_object('terms_version', (select value from app_flags where key = 'terms_version'));
 begin
-  insert into auth.users (id, email) values (u, 'push-a@example.test'), (u2, 'push-b@example.test') on conflict do nothing;
+  insert into auth.users (id, email, raw_user_meta_data)
+    values (u, 'push-a@example.test', terms), (u2, 'push-b@example.test', terms) on conflict do nothing;
   insert into push_tokens (user_id, token, device_platform) values (u, 'ExponentPushToken[good]', 'android'), (u2, 'ExponentPushToken[dead]', 'android');
   insert into push_installations(id,verifier) select id,sha256(uuid_send(id)) from push_tokens where user_id in (u,u2);
   update push_tokens set installation=id,expires_at=now()+interval '1 hour' where user_id in (u,u2);
@@ -41,7 +43,9 @@ end $$;
 do $$
 declare u uuid := gen_random_uuid(); l uuid; rid bigint;
 begin
-  insert into auth.users (id, email) values (u, 'push-c@example.test') on conflict do nothing;
+  insert into auth.users (id, email, raw_user_meta_data)
+    values (u, 'push-c@example.test', jsonb_build_object('terms_version', (select value from app_flags where key = 'terms_version')))
+    on conflict do nothing;
   insert into push_tokens (user_id, token, device_platform) values (u, 'ExponentPushToken[slow]', 'android');
   insert into push_installations(id,verifier) select id,sha256(uuid_send(id)) from push_tokens where user_id = u;
   update push_tokens set installation=id,expires_at=now()+interval '1 hour' where user_id = u;
@@ -66,7 +70,9 @@ end $$;
 do $$
 declare u uuid := gen_random_uuid(); l uuid;
 begin
-  insert into auth.users (id, email) values (u, 'push-d@example.test') on conflict do nothing;
+  insert into auth.users (id, email, raw_user_meta_data)
+    values (u, 'push-d@example.test', jsonb_build_object('terms_version', (select value from app_flags where key = 'terms_version')))
+    on conflict do nothing;
   insert into notification_log (user_id, kind, status, title, body, data, error) values (u, 'new_signal', 'skipped', 'XRP · Buy', 'New setup', '{}'::jsonb, 'no push token registered') returning id into l;
   perform dispatch_pending_pushes();
   assert (select status from notification_log where id = l) = 'skipped', 'still skipped with no phone';
