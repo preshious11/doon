@@ -7,6 +7,13 @@ begin
   assert not has_function_privilege('authenticated', 'parse_binance(jsonb)', 'EXECUTE'), 'signed-in users must not call parse_binance';
   assert has_function_privilege('authenticated', 'delete_my_account()', 'EXECUTE'), 'signed-in users can delete their own account';
   assert not has_function_privilege('anon', 'delete_my_account()', 'EXECUTE'), 'anonymous users cannot delete accounts';
+  assert not has_function_privilege('anon', 'public.check_egress_guard()', 'EXECUTE'), 'anon cannot run the egress job';
+  assert not has_function_privilege('authenticated', 'public.check_egress_guard()', 'EXECUTE'), 'signed-in users cannot run the egress job';
+  assert not has_function_privilege('service_role', 'public.check_egress_guard()', 'EXECUTE'), 'the Edge service role cannot run the egress job';
+  assert not exists (
+    select from pg_proc p cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) g
+    where p.oid = 'public.check_egress_guard()'::regprocedure and g.grantee = 0 and g.privilege_type = 'EXECUTE'
+  ), 'PUBLIC cannot run the egress job';
   -- no function other than delete_my_account, accept_terms, current_legal, quiet_market_summary, report_app_error and results_metrics (pure arithmetic, used inside the results views) may be executable by anon or authenticated
   select count(*) into leaked from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.proname not in ('delete_my_account', 'accept_terms', 'current_legal', 'results_metrics', 'quiet_market_summary', 'report_app_error', 'app_status', 'export_my_data')
