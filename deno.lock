@@ -23,8 +23,8 @@
         "npm:@expo-google-fonts/inter@~0.4.2",
         "npm:@expo-google-fonts/special-gothic-expanded-one@0.4",
         "npm:@react-native-async-storage/async-storage@2.2.0",
-        "npm:@supabase/supabase-js@^2.119.2",
-        "npm:@types/react@~19.3.2",
+        "npm:@supabase/supabase-js@^2.120.0",
+        "npm:@types/react@~19.3.3",
         "npm:@web3icons/core@^4.0.62",
         "npm:cryptocurrency-icons@~0.18.1",
         "npm:eslint-config-expo@~58.0.4",
@@ -38,15 +38,15 @@
         "npm:expo-image@~58.0.19",
         "npm:expo-linking@~58.0.17",
         "npm:expo-network@~58.0.6",
-        "npm:expo-notifications@~58.1.10",
-        "npm:expo-router@~58.0.33",
+        "npm:expo-notifications@~58.1.11",
+        "npm:expo-router@~58.0.34",
         "npm:expo-screen-orientation@~58.0.4",
         "npm:expo-secure-store@~58.0.3",
         "npm:expo-splash-screen@~58.0.15",
         "npm:expo-status-bar@~58.0.5",
         "npm:expo-system-ui@~58.0.7",
         "npm:expo-web-browser@58.1",
-        "npm:expo@58.1",
+        "npm:expo@~58.1.1",
         "npm:pg@^8.23.1",
         "npm:react-dom@19.3.0",
         "npm:react-native-gesture-handler@3.3",
@@ -61,7 +61,10 @@
         "npm:react@19.3.0",
         "npm:simple-icons@^16.39.0",
         "npm:typescript@~6.0.3"
-      ]
+      ],
+      "overrides": {
+        "cross-spawn": "^7.1.2"
+      }
     }
   }
 }

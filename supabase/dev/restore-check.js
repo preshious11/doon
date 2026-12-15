@@ -1,58 +1,48 @@
-// Proves a backup (from backup.js) can be restored: loads every public table into doon_test and compares row counts with the manifest.
-//   node supabase/dev/restore-check.js <dump folder>
-// Only ever writes to doon_test on the local validation server (refuses any other database or host).
-const fs = require('fs');
-const path = require('path');
+// Read-only verification AFTER an independently controlled restore rehearsal.
+// No production data loading, trigger disabling or target truncation occurs here.
+const fs = require('node:fs');
+const path = require('node:path');
 const { Client } = require('pg');
-const { localScratchClient } = require('./local-scratch');
-(async () => {
-  const dir = process.argv[2];
-  if (!dir) throw new Error('give the dump folder');
-  const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'MANIFEST.json'), 'utf8'));
-  const c = await localScratchClient(Client, 'doon_test');
-  await c.connect();
-  const who = (await c.query('select current_database() d')).rows[0].d;
-  if (who !== 'doon_test') throw new Error('refusing: not doon_test');
-  await c.query("set session_replication_role = replica"); // load rows as they were, without firing triggers
-  const report = []; let ok = 0, bad = 0;
-  // Empty every table once, up front. (Truncating one table at a time with CASCADE would wipe tables that were already loaded.)
-  const all = Object.keys(manifest.tables).filter((n) => n.startsWith('public.'));
-  const existing = (await c.query("select table_name from information_schema.tables where table_schema='public' and table_type='BASE TABLE'")).rows.map((r) => r.table_name);
-  await c.query(`truncate ${all.filter((n) => existing.includes(n.split('.')[1])).map((n) => `"public"."${n.split('.')[1]}"`).join(', ')} cascade`);
-  for (const [name, expected] of Object.entries(manifest.tables)) {
-    const [schema, table] = name.split('.');
-    if (schema !== 'public') continue;
-    const exists = (await c.query('select 1 from information_schema.tables where table_schema=$1 and table_name=$2', [schema, table])).rowCount;
-    if (!exists) { report.push({ name, expected, restored: null, note: 'table not in doon_test' }); bad += 1; continue; }
-    const generated = (await c.query("select column_name from information_schema.columns where table_schema=$1 and table_name=$2 and (is_generated='ALWAYS' or identity_generation='ALWAYS')", [schema, table])).rows.map((r) => r.column_name);
-    const cols = (await c.query('select column_name from information_schema.columns where table_schema=$1 and table_name=$2 and not (is_generated=$3) and identity_generation is distinct from $4 order by ordinal_position', [schema, table, 'ALWAYS', 'ALWAYS'])).rows.map((r) => `"${r.column_name}"`).join(',');
-    try {
-      await c.query('begin');
-      const lines = fs.readFileSync(path.join(dir, 'data', `${name}.ndjson`), 'utf8').split('\n').filter(Boolean);
-      // Only the columns that are in the dump: a column added to the table after the dump was taken keeps its default.
-      const present = lines.length ? new Set(Object.keys(JSON.parse(lines[0]))) : new Set();
-      const useCols = cols.split(',').filter((x) => present.has(x.replace(/"/g, ''))).join(',') || cols;
-      for (let i = 0; i < lines.length; i += 2000) {
-        const chunk = '[' + lines.slice(i, i + 2000).join(',') + ']';
-        await c.query(`insert into "${schema}"."${table}" (${useCols}) select ${useCols} from jsonb_populate_recordset(null::"${schema}"."${table}", $1::jsonb)`, [chunk]);
-      }
-      const n = Number((await c.query(`select count(*) n from "${schema}"."${table}"`)).rows[0].n);
-      await c.query('commit');
-      report.push({ name, expected, restored: n, match: n === expected });
-      if (n === expected) ok += 1; else bad += 1;
-    } catch (e) { await c.query('rollback').catch(() => undefined); report.push({ name, expected, restored: null, note: e.message.slice(0, 100) }); bad += 1; }
-  }
-  // The real proof: count every table again once everything is loaded.
-  for (const r of report) {
-    if (r.restored === null) continue;
-    const [sch, tbl] = r.name.split('.');
-    r.final = Number((await c.query(`select count(*) n from "${sch}"."${tbl}"`)).rows[0].n);
-    r.match = r.final === r.expected;
-  }
-  ok = report.filter((r) => r.match).length; bad = report.length - ok;
-  // The restored copy holds real people's data: remove it from the test database straight away.
-  try { report.push({ name: 'anonymized', expected: 0, restored: 0, match: true, detail: await require('./anonymize-test-db').anonymize(c) }); } catch (e) { console.error('anonymizing failed:', e.message); process.exitCode = 1; }
-  fs.writeFileSync(path.join(dir, 'RESTORE_CHECK.json'), JSON.stringify(report, null, 1));
-  console.log(JSON.stringify({ tables_ok: ok, tables_not_ok: bad, problems: report.filter((r) => !r.match) }, null, 1));
-  await c.end();
-})().catch((e) => { console.error('RESTORE CHECK FAILED:', e.message); process.exit(1); });
+const { demand, hash, safeFailure } = require('../../scripts/release/contract.cjs');
+const { archiveHash } = require('./backup');
+const { archiveInventory, sameTables, tableKey } = require('./backup-inventory');
+const { assertLocalServer, resolveValidationDb, verifyValidationDb, verifyFixturePrivileges, verifyMigrationOwnership } = require('./validation-db');
+async function verifyRestore(client, manifest) {
+  const inventory = archiveInventory(manifest);
+  await client.query('begin isolation level repeatable read read only');
+  try {
+    const omitted = inventory.excluded.map(key => {
+      const [schema, name] = key.split('.');
+      return { schema, name, count: '0' };
+    });
+    for (const item of [...manifest.counts, ...omitted]) {
+      const { rows: [row] } = await client.query('select count(*)::text as count from "' + item.schema + '"."' + item.name + '"');
+      demand(row?.count === item.count, 'restore_count_mismatch');
+    }
+    const { rows: actual } = await client.query(`select n.nspname as schema,c.relname as name from pg_class c join pg_namespace n on n.oid=c.relnamespace
+      where n.nspname in ('public','auth','supabase_migrations') and c.relkind='r'`);
+    demand(sameTables(inventory.tables, new Set(actual.map(tableKey))), 'restore_inventory_mismatch');
+    await client.query('commit');
+    return { status: 'passed', tables: inventory.tables.size, coverage: 'row-counts-only' };
+  } catch (e) { await client.query('rollback').catch(() => {}); throw e; }
+}
+async function main(env = process.env) {
+  let client;
+  try {
+    demand(process.argv.length === 3, 'restore_manifest_required');
+    const source = fs.readFileSync(process.argv[2], 'utf8');
+    demand(env.DOON_RESTORE_MANIFEST_SHA256 === hash(source), 'independent_restore_manifest_required');
+    const manifest = JSON.parse(source);
+    demand(await archiveHash(path.join(path.dirname(process.argv[2]), 'database.dump')) === manifest.archiveSha256, 'backup_archive_mismatch');
+    const config = resolveValidationDb(env);
+    demand(config.fixture.database === 'doon_test', 'restore_requires_doon_test');
+    await assertLocalServer(config.fixture.host);
+    client = new Client(config.fixture); await client.connect();
+    await verifyValidationDb(client, config.fixture, config);
+    await verifyFixturePrivileges(client, config); await verifyMigrationOwnership(client, config);
+    console.log(JSON.stringify(await verifyRestore(client, manifest)));
+  } catch (e) { console.error(JSON.stringify({ status: 'failed', code: safeFailure(e) })); process.exitCode = 1; }
+  finally { if (client) await client.end().catch(() => { process.exitCode = 1; }); }
+}
+if (require.main === module) void main();
+module.exports = { verifyRestore, main };

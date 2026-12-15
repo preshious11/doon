@@ -27,6 +27,20 @@ module.exports = defineConfig([
     ignores: ['dist/*'],
   },
   {
+    files: ['scripts/**/*.{js,cjs}', 'supabase/{dev,tests}/**/*.{js,cjs}', 'tests/**/*.cjs'],
+    languageOptions: { globals: { __dirname: 'readonly', Buffer: 'readonly' } },
+  },
+  {
+    files: ['supabase/functions/{push-challenge,run-pipeline}/index.ts'],
+    rules: {
+      // These exact URL imports are resolved and checked by Deno with the frozen lockfile.
+      'import/no-unresolved': ['error', { ignore: [
+        '^https://deno\\.land/std@0\\.168\\.0/http/server\\.ts$',
+        '^https://esm\\.sh/@supabase/supabase-js@2$',
+      ] }],
+    },
+  },
+  {
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/theme/**'],
     plugins: { doon: { rules: { 'no-colour-literals': noColourLiterals } } },
