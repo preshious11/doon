@@ -4,7 +4,7 @@
 const path = require('path');
 const { spawnSync } = require('child_process');
 const root = path.join(__dirname, '..', '..');
-const backup = spawnSync(process.execPath, [path.join(__dirname, 'backup.js'), '--label', 'before-deploy'], { stdio: 'inherit' });
+const backup = spawnSync(process.execPath, [path.join(__dirname, 'backup.js'), '--label', 'before-deploy', '--force'], { stdio: 'inherit' });
 if (backup.status !== 0) { console.error('backup failed; nothing was deployed'); process.exit(1); }
 const deploy = spawnSync('npx', ['supabase', 'functions', 'deploy', 'run-pipeline', '--use-api', '--project-ref', 'etiqisoxcvfiokptdfyd'], { cwd: root, stdio: 'inherit', shell: true });
 process.exit(deploy.status ?? 1);

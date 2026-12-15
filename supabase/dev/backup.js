@@ -1,10 +1,18 @@
 // Read-only logical backup of the production database, written OUTSIDE the repo and outside Supabase.
-//   node supabase/dev/backup.js [--out C:\path\to\folder] [--label before-migration-123]
+//   node supabase/dev/backup.js [--out C:\path\to\folder] [--label before-migration-123] [--force] [--full]
 // Every table's rows (NDJSON, one file per table) plus the live definitions and a MANIFEST with row counts. Secrets in the Vault are not read.
 // Restore: node supabase/dev/restore-check.js <dump folder>   (loads it into doon_test and compares row counts)
 //
-// Excluded tables (rebuildable operational logs — not needed for recovery):
-//   public.candles         — refilled by the market-data scheduler from the data provider
+// Rate limit: at most one dump per 24 hours. Pass --force to bypass (forced runs are logged in the MANIFEST).
+//   apply-migration.js and deploy-function.js pass --force so every deploy always gets its own snapshot.
+//   The daily scheduled run does not pass --force, so it is silently skipped if one already ran today.
+//
+// Slim vs full:
+//   Default (slim): excludes rebuildable operational tables (candles, provider_calls, ingest_requests, rule_runs).
+//   --full: includes all tables. Use for the weekly archive dump.
+//
+// Excluded tables (rebuildable — not needed for recovery):
+//   public.candles         — refilled by the ingest-candles pg_cron job (every minute)
 //   public.provider_calls  — written per pipeline call; rebuilt automatically
 //   public.ingest_requests — written by the ingestion job; rebuilt automatically
 //   public.rule_runs       — dedup log rebuilt on every pipeline pass
@@ -24,6 +32,8 @@ function env(n) {
 const arg = (n) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
 const OUT = arg('--out') || process.env.DOON_BACKUP_DIR || path.join(process.env.USERPROFILE || process.env.HOME, 'doon-backups');
 const LABEL = arg('--label') || 'daily';
+const FORCE = process.argv.includes('--force');
+const FULL  = process.argv.includes('--full');
 const BLOCKS = 1000; // about 8 MB of table per query
 
 async function connect() {
@@ -50,27 +60,29 @@ async function withRetry(fn) {
 }
 
 (async () => {
-  // For daily runs, skip if a dump was already taken today (pre-migration runs with --label are always taken).
-  if (LABEL === 'daily') {
-    const today = new Date().toISOString().slice(0, 10);
+  // Rate limit: skip if any dump was taken in the last 24 hours, unless --force.
+  if (!FORCE) {
+    const cutoff = Date.now() - 86400000;
     try {
-      const existingToday = fs.readdirSync(OUT).some((d) => d.startsWith(`doon-prod-${today}`) && d.endsWith('-daily'));
-      if (existingToday) {
-        console.log(JSON.stringify({ skipped: true, reason: 'daily dump already taken today' }));
+      const recentDump = fs.readdirSync(OUT).find((d) => d.startsWith('doon-prod-') && fs.statSync(path.join(OUT, d)).mtimeMs > cutoff);
+      if (recentDump) {
+        console.log(JSON.stringify({ skipped: true, reason: 'a dump was taken within the last 24 hours', existing: recentDump, hint: 'pass --force to override' }));
         process.exit(0);
       }
     } catch {}
   }
 
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-  const dir = path.join(OUT, `doon-prod-${stamp}-${LABEL}`);
+  const fullSuffix = FULL ? '-full' : '';
+  const dir = path.join(OUT, `doon-prod-${stamp}-${LABEL}${fullSuffix}`);
   fs.mkdirSync(path.join(dir, 'data'), { recursive: true });
-  const info = { label: LABEL, started: new Date().toISOString(), tables: {}, excluded: Array.from(EXCLUDED_TABLES), skipped: {} };
+  const excluded = FULL ? [] : Array.from(EXCLUDED_TABLES);
+  const info = { label: LABEL, full: FULL, forced: FORCE, started: new Date().toISOString(), tables: {}, excluded, skipped: {} };
   info.server = (await withRetry((c) => c.query('select version() v'))).rows[0].v;
   const tabs = (await withRetry((c) => c.query(`select table_schema s, table_name t from information_schema.tables where table_type='BASE TABLE' and table_schema in ('public','auth','supabase_migrations') order by 1,2`))).rows;
   for (const { s, t } of tabs) {
     const key = `${s}.${t}`;
-    if (EXCLUDED_TABLES.has(key)) continue;
+    if (!FULL && EXCLUDED_TABLES.has(key)) continue;
     const q = `"${s}"."${t}"`;
     try {
       // Read the table in ranges of physical blocks (a TID range scan). The old "order by ctid limit/offset" sorted the whole table for every
@@ -103,21 +115,21 @@ async function withRetry(fn) {
   fs.writeFileSync(path.join(dir, 'definitions.json'), JSON.stringify(defs));
   info.definitions = defs.length;
   info.finished = new Date().toISOString();
-  fs.writeFileSync(path.join(dir, 'MANIFEST.json'), JSON.stringify(info, null, 1));
   const bytes = fs.readdirSync(path.join(dir, 'data')).reduce((a, f) => a + fs.statSync(path.join(dir, 'data', f)).size, 0);
   info.data_bytes = bytes;
+  fs.writeFileSync(path.join(dir, 'MANIFEST.json'), JSON.stringify(info, null, 1));
   // A backup with anything skipped is not a backup: say so and fail, so nothing that depends on it goes ahead.
   if (Object.keys(info.skipped).length > 0) { console.log(JSON.stringify({ dir, incomplete: true, skipped: info.skipped })); process.exit(3); }
-  console.log(JSON.stringify({ dir, tables: Object.keys(info.tables).length, rows: Object.values(info.tables).reduce((a, b) => a + b, 0), data_bytes: bytes, excluded: info.excluded.length, skipped: 0 }));
+  console.log(JSON.stringify({ dir, tables: Object.keys(info.tables).length, rows: Object.values(info.tables).reduce((a, b) => a + b, 0), data_bytes: bytes, excluded: excluded.length, full: FULL, forced: FORCE }));
 })().catch((e) => { console.error('BACKUP FAILED:', e.message); process.exit(1); });
 
-// Keep the last 14 daily dumps; dumps taken before a migration or deploy are never deleted automatically.
+// Retention: keep last 14 daily slim dumps; keep last 28 days of weekly full dumps; never auto-delete pre-migration or pre-deploy dumps.
 try {
-  const keepDays = 14;
   const root = OUT;
   for (const d of fs.readdirSync(root)) {
-    if (!/^doon-prod-.*-daily$/.test(d)) continue;
-    const age = (Date.now() - fs.statSync(path.join(root, d)).mtimeMs) / 86400000;
-    if (age > keepDays) fs.rmSync(path.join(root, d), { recursive: true, force: true });
+    const stat = fs.statSync(path.join(root, d));
+    const ageDays = (Date.now() - stat.mtimeMs) / 86400000;
+    if (/^doon-prod-.*-daily$/.test(d) && ageDays > 14) fs.rmSync(path.join(root, d), { recursive: true, force: true });
+    if (/^doon-prod-.*-weekly-full$/.test(d) && ageDays > 28) fs.rmSync(path.join(root, d), { recursive: true, force: true });
   }
 } catch {}

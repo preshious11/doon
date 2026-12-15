@@ -42,7 +42,7 @@ async function maintenance(minutes) {
 }
 
 async function apply(file, version, rest) {
-  const backup = spawnSync(process.execPath, [path.join(__dirname, 'backup.js'), '--label', `before-migration-${version}`], { stdio: 'inherit' });
+  const backup = spawnSync(process.execPath, [path.join(__dirname, 'backup.js'), '--label', `before-migration-${version}`, '--force'], { stdio: 'inherit' });
   if (backup.status !== 0) throw new Error('backup failed; nothing was applied');
   const sql = fs.readFileSync(file, 'utf8');
   const c = client();
