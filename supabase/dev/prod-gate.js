@@ -113,18 +113,19 @@ function usageInWindow(entries, sinceMs) {
 // ── Budget fetch (live read from app_flags) ───────────────────────────────────
 
 async function fetchBudgets(client) {
-  if (!client) return { dailyMb: DEFAULT_DAILY_MB, monthlyGb: DEFAULT_MONTHLY_GB };
+  if (!client) return { dailyMb: DEFAULT_DAILY_MB, monthlyGb: DEFAULT_MONTHLY_GB, dashboardGb: 0 };
   try {
     const { rows } = await client.query(
-      "select key, value from app_flags where key in ('egress_daily_budget_mb','egress_monthly_budget_gb')",
+      "select key, value from app_flags where key in ('egress_daily_budget_mb','egress_monthly_budget_gb','egress_dashboard_bytes')",
     );
     const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
     return {
-      dailyMb:   Number(map['egress_daily_budget_mb'])   || DEFAULT_DAILY_MB,
-      monthlyGb: Number(map['egress_monthly_budget_gb']) || DEFAULT_MONTHLY_GB,
+      dailyMb:     Number(map['egress_daily_budget_mb'])   || DEFAULT_DAILY_MB,
+      monthlyGb:   Number(map['egress_monthly_budget_gb']) || DEFAULT_MONTHLY_GB,
+      dashboardGb: Number(map['egress_dashboard_bytes'])   / (1024 * 1024 * 1024) || 0,
     };
   } catch {
-    return { dailyMb: DEFAULT_DAILY_MB, monthlyGb: DEFAULT_MONTHLY_GB };
+    return { dailyMb: DEFAULT_DAILY_MB, monthlyGb: DEFAULT_MONTHLY_GB, dashboardGb: 0 };
   }
 }
 
@@ -197,16 +198,21 @@ async function check({ operation, expectedMb = 0, client = null, allowOverBudget
   const todayBytes   = usageInWindow(entries, startOfToday);
   const monthBytes   = usageInWindow(entries, cycleStart().getTime());
 
-  const { dailyMb, monthlyGb } = await fetchBudgets(client);
+  const { dailyMb, monthlyGb, dashboardGb } = await fetchBudgets(client);
 
   const todayMb = todayBytes / 1048576;
-  const monthGb = monthBytes / (1024 * 1024 * 1024);
+  const ledgerMonthGb = monthBytes / (1024 * 1024 * 1024);
+  // Use the higher of the ledger total and the last dashboard reading as the effective cycle usage.
+  // This prevents the ledger underestimating usage when the safety factor is not enough.
+  const monthGb = Math.max(ledgerMonthGb, dashboardGb);
 
   console.log(JSON.stringify({
     gate: 'check', operation,
     expected_mb: expectedMb.toFixed(1),
     today_mb: todayMb.toFixed(2), daily_budget_mb: dailyMb,
-    month_gb: monthGb.toFixed(3), monthly_budget_gb: monthlyGb,
+    ledger_month_gb: ledgerMonthGb.toFixed(3),
+    dashboard_gb: dashboardGb.toFixed(3),
+    effective_month_gb: monthGb.toFixed(3), monthly_budget_gb: monthlyGb,
     freeze_active: now < FREEZE_UNTIL,
   }));
 
@@ -264,7 +270,7 @@ async function check({ operation, expectedMb = 0, client = null, allowOverBudget
     sendPushAlert('Doon egress: soft budget override', msg).catch(() => {});
   }
 
-  return { dailyMb, monthlyGb, todayMb, monthGb };
+  return { dailyMb, monthlyGb, todayMb, monthGb, ledgerMonthGb, dashboardGb };
 }
 
 /**
