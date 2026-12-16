@@ -101,36 +101,22 @@ async function run() {
   await c.query(`insert into auth.users (id) values ($1::uuid) on conflict (id) do nothing`, [profileId]);
   await c.query(`insert into public.profiles (id) values ($1::uuid) on conflict (id) do nothing`, [profileId]);
 
-  // journal_entries.user_id is a FK to auth.users. Insert minimal required columns only.
-  const jeCols = (await c.query(`
-    select column_name, is_nullable, column_default
-    from information_schema.columns
-    where table_schema='public' and table_name='journal_entries'
-      and is_nullable='NO' and column_default is null
-      and column_name != 'id'
-    order by ordinal_position`)).rows.map(r => r.column_name);
+  // journal_entries needs: user_id (FK auth.users), signal_id (FK signals.id).
+  // signals needs: asset_id (FK assets.id), direction, timeframe, entry_price, stop_loss, tp1.
+  // Insert stub chain: asset → signal → journal_entry.
+  const assetId  = '00000000-dead-beef-0003-000000000003';
+  const signalId = '00000000-dead-beef-0004-000000000004';
 
-  // Build a minimal insert; non-nullable columns without defaults get a typed NULL or a placeholder.
-  // We only need id to exist; most other columns should have defaults.
-  let inserted = false;
-  if (!jeCols.length) {
-    await c.query(`insert into public.journal_entries (id) values ($1::uuid) on conflict (id) do nothing`, [journalId]);
-    inserted = true;
-  } else {
-    // Try with just id; if it fails due to FK or NOT NULL, skip journal path.
-    try {
-      await c.query(`insert into public.journal_entries (id) values ($1::uuid) on conflict (id) do nothing`, [journalId]);
-      inserted = true;
-    } catch {
-      // Try with user_id if that's the only required column.
-      try {
-        await c.query(`insert into public.journal_entries (id, user_id) values ($1::uuid, $2::uuid) on conflict (id) do nothing`, [journalId, profileId]);
-        inserted = true;
-      } catch (e) {
-        console.log(`  NOTE: journal_entries insert needs more columns (${e.message.slice(0,80)}); skipping journal path`);
-      }
-    }
-  }
+  await c.query(`insert into public.assets (id, symbol, name, asset_class)
+    values ($1::uuid,'TEST','Test Asset','crypto')
+    on conflict (id) do nothing`, [assetId]);
+  await c.query(`insert into public.signals (id, asset_id, direction, timeframe, entry_price, stop_loss, tp1)
+    values ($1::uuid,$2::uuid,'buy','1h',1,0.9,1.1)
+    on conflict (id) do nothing`, [signalId, assetId]);
+  await c.query(`insert into public.journal_entries (id, user_id, signal_id, note)
+    values ($1::uuid,$2::uuid,$3::uuid,'proof test')
+    on conflict (id) do nothing`, [journalId, profileId, signalId]);
+  const inserted = true;
 
   // Confirm profile row exists.
   assert.equal(
@@ -139,13 +125,11 @@ async function run() {
   );
 
   // 3. Take a "base" snapshot of both rows.
-  const profileRow  = (await c.query(`select * from public.profiles where id=$1`, [profileId])).rows[0];
-  const journalRow  = inserted
-    ? (await c.query(`select * from public.journal_entries where id=$1`, [journalId])).rows[0]
-    : null;
+  const profileRow = (await c.query(`select * from public.profiles where id=$1`, [profileId])).rows[0];
+  const journalRow = (await c.query(`select * from public.journal_entries where id=$1`, [journalId])).rows[0];
 
   // 4. Delete both rows — triggers fire, tombstones recorded.
-  if (inserted) await c.query(`delete from public.journal_entries where id=$1`, [journalId]).catch(()=>{});
+  await c.query(`delete from public.journal_entries where id=$1`, [journalId]);
   await c.query(`delete from public.profiles where id=$1`, [profileId]);
   // Also clean up auth.users stub.
   await c.query(`delete from auth.users where id=$1`, [profileId]).catch(()=>{});
@@ -164,13 +148,11 @@ async function run() {
     `insert into public.profiles (${profCols}) select ${profCols} from jsonb_populate_recordset(null::public.profiles,$1::jsonb) on conflict do nothing`,
     [JSON.stringify([profileRow])],
   );
-  if (journalRow) {
-    const jCols = Object.keys(journalRow).map(k=>`"${k}"`).join(',');
-    await c.query(
-      `insert into public.journal_entries (${jCols}) select ${jCols} from jsonb_populate_recordset(null::public.journal_entries,$1::jsonb) on conflict do nothing`,
-      [JSON.stringify([journalRow])],
-    ).catch(()=>{});
-  }
+  const jCols = Object.keys(journalRow).map(k=>`"${k}"`).join(',');
+  await c.query(
+    `insert into public.journal_entries (${jCols}) select ${jCols} from jsonb_populate_recordset(null::public.journal_entries,$1::jsonb) on conflict do nothing`,
+    [JSON.stringify([journalRow])],
+  );
 
   // Reload tombstones (they were there before; simulate incremental by keeping them).
   // (In a real restore the incremental NDJSON for deleted_rows would be upserted here.)
@@ -191,20 +173,19 @@ async function run() {
     Number((await c.query(`select count(*) n from public.profiles where id=$1`, [profileId])).rows[0].n),
     0, 'account deletion path: profile must be absent after restore + tombstone processing'
   );
-  if (journalRow) {
-    assert.equal(
-      Number((await c.query(`select count(*) n from public.journal_entries where id=$1`, [journalId])).rows[0].n),
-      0, 'journal deletion path: journal_entry must be absent after restore + tombstone processing'
-    );
-  }
+  assert.equal(
+    Number((await c.query(`select count(*) n from public.journal_entries where id=$1`, [journalId])).rows[0].n),
+    0, 'journal deletion path: journal_entry must be absent after restore + tombstone processing'
+  );
 
   // Cleanup.
   await c.query('truncate public.deleted_rows restart identity');
+  await c.query(`delete from public.signals where id=$1`, [signalId]).catch(()=>{});
+  await c.query(`delete from public.assets where id=$1`, [assetId]).catch(()=>{});
   await c.end();
 
   console.log('PASS  account deletion path — profile absent after restore + tombstones');
-  if (journalRow) console.log('PASS  journal deletion path — journal_entry absent after restore + tombstones');
-  else           console.log('SKIP  journal deletion path — insert needs more columns; trigger is wired but not exercised here');
+  console.log('PASS  journal deletion path — journal_entry absent after restore + tombstones');
   console.log(`      tombstones applied: ${result.applied}, skipped: ${result.skipped}`);
 }
 
