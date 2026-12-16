@@ -31,9 +31,10 @@ const LEDGER_FILE = process.env.DOON_EGRESS_LEDGER ||
 const DEFAULT_DAILY_MB   = 20;   // 20 MB/day during freeze; raise after Dec 24
 const DEFAULT_MONTHLY_GB = 1.5;  // conservative: 1.5 GB/cycle, well under the 5 GB free-plan cap
 
-// Hard freeze: only daily-backup is allowed until this date.
-const FREEZE_UNTIL = new Date('2026-12-24T00:00:00Z');
-const FREEZE_LABEL = 'daily-backup';
+// Hard freeze: only these operations are allowed until this date.
+const FREEZE_UNTIL  = new Date('2026-12-24T00:00:00Z');
+const FREEZE_LABEL  = 'daily-backup';        // kept for exports/tests
+const FREEZE_ALLOWED = new Set(['daily-backup', 'migration']);
 
 // JSON→wire safety factor when socket bytes are unavailable.
 const JSON_SAFETY_FACTOR = 1.3;
@@ -169,9 +170,10 @@ async function check({ operation, expectedMb = 0, client = null, allowOverBudget
     freeze_active: now < FREEZE_UNTIL,
   }));
 
-  if (now < FREEZE_UNTIL && operation !== FREEZE_LABEL) {
+  if (now < FREEZE_UNTIL && !FREEZE_ALLOWED.has(operation)) {
+    const allowed = [...FREEZE_ALLOWED].map((s) => `"${s}"`).join(', ');
     throw new Error(
-      `[prod-gate] FREEZE active until 2026-12-24. Only "${FREEZE_LABEL}" is allowed. ` +
+      `[prod-gate] FREEZE active until 2026-12-24. Allowed: ${allowed}. ` +
       `Attempted: "${operation}".`,
     );
   }
