@@ -72,6 +72,38 @@ async function withRetry(fn) {
     } catch {}
   }
 
+  // 60-minute checksum guard for --force: skip if data hasn't changed since the last dump.
+  // apply-migration.js and deploy-function.js pass --force, but a migration or deploy often fires
+  // several in quick succession. If nothing was written, skip the redundant snapshot.
+  if (FORCE) {
+    const cutoff60 = Date.now() - 3600000;
+    try {
+      const dirs = fs.readdirSync(OUT).filter((d) => d.startsWith('doon-prod-') && fs.statSync(path.join(OUT, d)).mtimeMs > cutoff60);
+      dirs.sort((a, b) => fs.statSync(path.join(OUT, b)).mtimeMs - fs.statSync(path.join(OUT, a)).mtimeMs);
+      const recent = dirs[0];
+      if (recent) {
+        const prevManifest = JSON.parse(fs.readFileSync(path.join(OUT, recent, 'MANIFEST.json'), 'utf8'));
+        const prevTables = prevManifest.tables;
+        if (prevTables && Object.keys(prevTables).length > 0) {
+          const currentCounts = await withRetry(async (c) => {
+            const result = {};
+            for (const key of Object.keys(prevTables)) {
+              const [s, t] = key.split('.');
+              const { rows } = await c.query(`select count(*)::int n from "${s}"."${t}"`);
+              result[key] = rows[0].n;
+            }
+            return result;
+          });
+          const checksumMatch = Object.keys(prevTables).every((k) => prevTables[k] === currentCounts[k]);
+          if (checksumMatch) {
+            console.log(JSON.stringify({ skipped: true, reason: 'row counts unchanged from recent forced dump; skipping redundant snapshot', existing: recent, tables_checked: Object.keys(prevTables).length }));
+            process.exit(0);
+          }
+        }
+      }
+    } catch {}
+  }
+
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
   const fullSuffix = FULL ? '-full' : '';
   const dir = path.join(OUT, `doon-prod-${stamp}-${LABEL}${fullSuffix}`);
