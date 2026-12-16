@@ -17,6 +17,7 @@
 const fs = require('fs');
 const path = require('path');
 const { Client } = require('pg');
+const { check, record } = require('./prod-gate.js');
 
 function env(name) {
   if (process.env[name]) return process.env[name];
@@ -70,6 +71,7 @@ function describe(item, full) {
 }
 
 (async () => {
+  await check({ operation: 'review', expectedMb: 1 });
   const [command, sub, who, ...rest] = process.argv.slice(2);
   const client = new Client({
     host: env('SUPABASE_DB_HOST') || 'aws-1-eu-west-1.pooler.supabase.com',
@@ -132,5 +134,6 @@ function describe(item, full) {
     console.error(e.message);
     process.exitCode = 1;
   }
+  record('review', 1024 * 1024); // ~1 MB: reads signals, candidates, texts
   await client.end();
 })();

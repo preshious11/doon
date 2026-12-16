@@ -5,12 +5,16 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { Client } = require('pg');
+const { check, record } = require('./prod-gate.js');
 function env(n) {
   if (process.env[n]) return process.env[n];
   const l = fs.readFileSync(path.join(__dirname, '..', '..', '.env.local'), 'utf8').split(/\r?\n/).find((x) => x.startsWith(n + '='));
   return l ? l.slice(n.length + 1).trim() : undefined;
 }
 (async () => {
+  // allowOverBudget: migrations are critical operations and must not be blocked by budget limits.
+  // During freeze they are blocked like any other non-backup operation.
+  await check({ operation: 'apply-migration', expectedMb: 0.1, allowOverBudget: true });
   const file = process.argv[2];
   if (!file) throw new Error('give the migration file');
   const base = path.basename(file, '.sql');
@@ -20,6 +24,7 @@ function env(n) {
   await maintenance(60);
   try {
     await apply(file, version, rest);
+    record('apply-migration', 100 * 1024); // ~0.1 MB: writes schema_migrations row and maintenance window
   } finally {
     await maintenance(5);
   }

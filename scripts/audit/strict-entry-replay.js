@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { Client } = require('pg');
+const { assertLocalServer } = require('../../supabase/dev/validation-db.js');
 function env(n) {
   if (process.env[n]) return process.env[n];
   const f = path.join(__dirname, '..', '..', '.env.local');
@@ -13,6 +14,7 @@ function env(n) {
 const IV = { '15m': 15, '1h': 60, '4h': 240, '1d': 1440 };
 const rMult = (dir, e, sl, x) => Math.round(((dir === 'buy' ? x - e : e - x) / Math.abs(e - sl)) * 100) / 100;
 (async () => {
+  await assertLocalServer(env('SUPABASE_DB_HOST') || 'localhost');
   const c = new Client({ host: env('SUPABASE_DB_HOST'), port: 5432, user: env('SUPABASE_DB_USER'), password: env('SUPABASE_DB_PASSWORD'), database: process.argv[3] || 'postgres', ssl: { rejectUnauthorized: false } });
   await c.connect();
   if ((process.argv[3] || 'postgres') === 'postgres') await c.query('set default_transaction_read_only = on');
