@@ -19,6 +19,7 @@
 const fs = require('fs');
 const path = require('path');
 const { Client } = require('pg');
+const { check, record } = require('./prod-gate.js');
 
 const EXCLUDED_TABLES = new Set(['public.candles', 'public.provider_calls', 'public.ingest_requests', 'public.rule_runs']);
 
@@ -35,6 +36,30 @@ const LABEL = arg('--label') || 'daily';
 const FORCE = process.argv.includes('--force');
 const FULL  = process.argv.includes('--full');
 const BLOCKS = 1000; // about 8 MB of table per query
+const NO_INC  = process.argv.includes('--no-incremental'); // force full even when base is fresh
+const INC_MAX_BASE_AGE_DAYS = 7; // use incremental if a full slim backup is < 7 days old
+
+// Find the most recent suitable base for an incremental backup:
+// a slim (non-full), complete, non-incremental dump taken within INC_MAX_BASE_AGE_DAYS.
+function findBase() {
+  try {
+    const cutoff = Date.now() - INC_MAX_BASE_AGE_DAYS * 86400000;
+    const dirs = fs.readdirSync(OUT)
+      .filter((d) => /^doon-prod-.*-daily$/.test(d))
+      .filter((d) => fs.statSync(path.join(OUT, d)).mtimeMs > cutoff)
+      .sort((a, b) => fs.statSync(path.join(OUT, b)).mtimeMs - fs.statSync(path.join(OUT, a)).mtimeMs);
+    for (const d of dirs) {
+      const mfile = path.join(OUT, d, 'MANIFEST.json');
+      if (!fs.existsSync(mfile)) continue;
+      const m = JSON.parse(fs.readFileSync(mfile, 'utf8'));
+      if (m.type === 'incremental') continue;
+      if (Object.keys(m.skipped || {}).length > 0) continue;
+      if (!m.started) continue;
+      return { dir: d, manifest: m };
+    }
+  } catch {}
+  return null;
+}
 
 async function connect() {
   const c = new Client({
@@ -60,6 +85,12 @@ async function withRetry(fn) {
 }
 
 (async () => {
+  const allowOver  = process.argv.includes('--allow-over-budget');
+  const baseInfo   = !FULL && !NO_INC ? findBase() : null;
+  const isInc      = !!baseInfo;
+  const expectedMb = FULL ? 97 : (isInc ? 2 : 15);
+  await check({ operation: 'daily-backup', expectedMb, allowOverBudget: allowOver });
+
   // Rate limit: skip if any dump was taken in the last 24 hours, unless --force.
   if (!FORCE) {
     const cutoff = Date.now() - 86400000;
@@ -104,6 +135,84 @@ async function withRetry(fn) {
     } catch {}
   }
 
+  // ── Incremental backup ───────────────────────────────────────────────────────
+  if (isInc) {
+    const { dir: base, manifest: baseMfst } = baseInfo;
+    const since = baseMfst.started;
+    const stamp  = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const incDir = path.join(OUT, `doon-prod-${stamp}-${LABEL}-inc`);
+    fs.mkdirSync(path.join(incDir, 'data'), { recursive: true });
+    const info = {
+      type: 'incremental', base, since, label: LABEL, full: false, forced: FORCE,
+      started: new Date().toISOString(), tables: {}, excluded: Array.from(EXCLUDED_TABLES), skipped: {},
+    };
+    info.server = (await withRetry((c) => c.query('select version() v'))).rows[0].v;
+
+    // Build a map of time-tracking columns per table (prefer updated_at > created_at > recorded_at).
+    const timeCol = await withRetry(async (c) => {
+      const { rows } = await c.query(`
+        select table_schema s, table_name t, column_name col
+        from information_schema.columns
+        where table_schema = 'public'
+          and column_name in ('updated_at','created_at','recorded_at')
+        order by table_schema, table_name,
+          case column_name when 'updated_at' then 1 when 'created_at' then 2 else 3 end`);
+      const m = {};
+      for (const r of rows) { if (!m[`${r.s}.${r.t}`]) m[`${r.s}.${r.t}`] = r.col; }
+      return m;
+    });
+
+    for (const key of Object.keys(baseMfst.tables || {})) {
+      if (EXCLUDED_TABLES.has(key)) continue;
+      const [s, t] = key.split('.');
+      const q = `"${s}"."${t}"`;
+      try {
+        const col = timeCol[key];
+        let rows;
+        if (col) {
+          rows = (await withRetry((c) => c.query(
+            `select row_to_json(x) j from ${q} x where "${col}" > $1::timestamptz`, [since],
+          ))).rows;
+        } else {
+          const { rows: [cnt] } = await withRetry((c) => c.query(`select count(*)::int n from ${q}`));
+          if (cnt.n === baseMfst.tables[key]) { info.tables[key] = 0; continue; }
+          rows = (await withRetry((c) => c.query(`select row_to_json(x) j from ${q} x`))).rows;
+        }
+        const file = path.join(incDir, 'data', `${s}.${t}.ndjson`);
+        fs.writeFileSync(file, rows.length ? rows.map((r) => JSON.stringify(r.j)).join('\n') + '\n' : '');
+        info.tables[key] = rows.length;
+      } catch (e) { info.skipped[key] = e.message.slice(0, 80); }
+    }
+
+    // Write definitions (same as full backup, provides a point-in-time schema snapshot).
+    const defs = [];
+    const dq = [
+      `select 'function' k, p.proname n, pg_get_functiondef(p.oid) d from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prokind in ('f','p')`,
+      `select 'cron' k, jobname n, schedule||' '||command d from cron.job`,
+    ];
+    for (const q of dq) { try { defs.push(...(await withRetry((c) => c.query(q))).rows); } catch {} }
+    fs.writeFileSync(path.join(incDir, 'definitions.json'), JSON.stringify(defs));
+    info.definitions = defs.length;
+    info.finished = new Date().toISOString();
+    const bytes = fs.readdirSync(path.join(incDir, 'data'))
+      .reduce((a, f) => a + fs.statSync(path.join(incDir, 'data', f)).size, 0);
+    info.data_bytes = bytes;
+    fs.writeFileSync(path.join(incDir, 'MANIFEST.json'), JSON.stringify(info, null, 1));
+    if (Object.keys(info.skipped).length > 0) {
+      console.log(JSON.stringify({ dir: incDir, incomplete: true, skipped: info.skipped }));
+      process.exit(3);
+    }
+    const changed = Object.entries(info.tables).filter(([, n]) => n > 0).length;
+    record('daily-backup', bytes, { overBudget: allowOver });
+    console.log(JSON.stringify({
+      dir: incDir, type: 'incremental', base, tables_checked: Object.keys(info.tables).length,
+      tables_changed: changed, changed_rows: Object.values(info.tables).reduce((a, b) => a + b, 0),
+      data_bytes: bytes, since,
+    }));
+    process.exit(0);
+  }
+
+  // ── Full/slim backup (original path) ──────────────────────────────────────
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
   const fullSuffix = FULL ? '-full' : '';
   const dir = path.join(OUT, `doon-prod-${stamp}-${LABEL}${fullSuffix}`);
@@ -152,6 +261,7 @@ async function withRetry(fn) {
   fs.writeFileSync(path.join(dir, 'MANIFEST.json'), JSON.stringify(info, null, 1));
   // A backup with anything skipped is not a backup: say so and fail, so nothing that depends on it goes ahead.
   if (Object.keys(info.skipped).length > 0) { console.log(JSON.stringify({ dir, incomplete: true, skipped: info.skipped })); process.exit(3); }
+  record('daily-backup', bytes, { overBudget: allowOver });
   console.log(JSON.stringify({ dir, tables: Object.keys(info.tables).length, rows: Object.values(info.tables).reduce((a, b) => a + b, 0), data_bytes: bytes, excluded: excluded.length, full: FULL, forced: FORCE }));
 })().catch((e) => { console.error('BACKUP FAILED:', e.message); process.exit(1); });
 

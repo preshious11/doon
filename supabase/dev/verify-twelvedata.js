@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { Client } = require('pg');
+const { check, record } = require('./prod-gate.js');
 
 function env(name) {
   if (process.env[name]) return process.env[name];
@@ -14,6 +15,7 @@ function env(name) {
 }
 
 (async () => {
+  await check({ operation: 'verify-twelvedata', expectedMb: 0.5 });
   const client = new Client({
     host: env('SUPABASE_DB_HOST') || 'aws-1-eu-west-1.pooler.supabase.com',
     port: 5432,
@@ -84,6 +86,7 @@ function env(name) {
     console.log(`Candles populated: ${okCandles ? 'PASS' : 'FAIL'}`);
     process.exitCode = okLedger && okPaused && okCandles ? 0 : 1;
   } finally {
+    record('verify-twelvedata', 512 * 1024); // ~0.5 MB: reads provider_limits, provider_calls, candles
     await client.end();
   }
 })();

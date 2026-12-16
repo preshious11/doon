@@ -399,7 +399,7 @@ async function runReplay({ env, argv = [], Client, signal, readFile = fs.readFil
     signal?.throwIfAborted();
     await client.query(`
       revoke all on database ${name} from public;
-      grant connect, create on database ${name} to "${config.migrationRole}";
+      grant connect, create, temp on database ${name} to "${config.migrationRole}";
       alter database ${name} allow_connections true;
     `);
     await prepareScratch(Client, config, name, created, signal);

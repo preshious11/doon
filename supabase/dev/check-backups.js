@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { Client } = require('pg');
+const { check, record } = require('./prod-gate.js');
 function env(n) {
   if (process.env[n]) return process.env[n];
   const l = fs.readFileSync(path.join(__dirname, '..', '..', '.env.local'), 'utf8').split(/\r?\n/).find((x) => x.startsWith(n + '='));
@@ -16,6 +17,7 @@ function newest() {
   return dirs[0];
 }
 (async () => {
+  await check({ operation: 'check-backups', expectedMb: 0.1 });
   let problem = null; let info = null; let dump = null;
   try {
     dump = newest();
@@ -50,5 +52,8 @@ function newest() {
   } catch (e) {
     console.error('BACKUP CHECK FAILED (could not record it):', e.message, problem || '');
     process.exitCode = 1;
-  } finally { await c.end().catch(() => undefined); }
+  } finally {
+    await c.end().catch(() => undefined);
+    record('check-backups', 1024); // ~1 KB: reads one backup_log row + writes one alert or log entry
+  }
 })();

@@ -5,12 +5,15 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { Client } = require('pg');
+const { check, record } = require('./prod-gate.js');
 function env(n) {
   if (process.env[n]) return process.env[n];
   const l = fs.readFileSync(path.join(__dirname, '..', '..', '.env.local'), 'utf8').split(/\r?\n/).find((x) => x.startsWith(n + '='));
   return l ? l.slice(n.length + 1).trim() : undefined;
 }
 (async () => {
+  // 'migration' is freeze-allowed; budget 2 MB covers schema snapshot + migration SQL.
+  await check({ operation: 'migration', expectedMb: 2, allowOverBudget: true });
   const file = process.argv[2];
   if (!file) throw new Error('give the migration file');
   const base = path.basename(file, '.sql');
@@ -20,6 +23,7 @@ function env(n) {
   await maintenance(60);
   try {
     await apply(file, version, rest);
+    record('migration', 2 * 1024 * 1024); // 2 MB: schema snapshot + migration SQL
   } finally {
     await maintenance(5);
   }
@@ -42,7 +46,7 @@ async function maintenance(minutes) {
 }
 
 async function apply(file, version, rest) {
-  const backup = spawnSync(process.execPath, [path.join(__dirname, 'backup.js'), '--label', `before-migration-${version}`, '--force'], { stdio: 'inherit' });
+  const backup = spawnSync(process.execPath, [path.join(__dirname, 'backup.js'), '--label', `before-migration-${version}`, '--force', '--allow-over-budget'], { stdio: 'inherit' });
   if (backup.status !== 0) throw new Error('backup failed; nothing was applied');
   const sql = fs.readFileSync(file, 'utf8');
   const c = client();
