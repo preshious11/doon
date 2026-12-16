@@ -182,6 +182,19 @@ await test('allows monthly hard cap override when DOON_ALLOW_OVER_MONTHLY_CAP=ye
   }
 });
 
+await test('sendPushAlert targets operator_settings, never push_tokens', async () => {
+  const src = fs.readFileSync(path.join(__dirname, 'prod-gate.js'), 'utf8');
+  assert.ok(
+    src.includes("from operator_settings where key = 'push_token'"),
+    'sendPushAlert must read the operator token from operator_settings',
+  );
+  // The comment may mention push_tokens for clarity; check the query line itself.
+  assert.ok(
+    !src.includes('"select token from push_tokens'),
+    'sendPushAlert must not query push_tokens (user device tokens)',
+  );
+});
+
   // ── Summary ───────────────────────────────────────────────────────────────────
 
   console.log(`\n${passed} passed, ${failed} failed\n`);

@@ -151,7 +151,8 @@ async function writeDbLedger(operation, bytes, forced) {
 }
 
 // ── Push alert (fire-and-forget) ─────────────────────────────────────────────
-// Sends a push notification to all registered devices when a hard cap is bypassed.
+// Sends a push notification to the operator's device when a hard cap is bypassed.
+// Reads from operator_settings (key='push_token') — NEVER from push_tokens (user table).
 // Never throws — the gate must not fail because push is unavailable.
 
 async function sendPushAlert(title, body) {
@@ -160,7 +161,7 @@ async function sendPushAlert(title, body) {
     const { Client } = require('pg');
     const c = new Client(prodClientConfig());
     await c.connect();
-    const { rows } = await c.query("select token from push_tokens where expires_at is null or expires_at > now()");
+    const { rows } = await c.query("select value as token from operator_settings where key = 'push_token'");
     await c.end().catch(() => {});
     if (!rows.length) return;
     const access = envVal('EXPO_ACCESS_TOKEN');
