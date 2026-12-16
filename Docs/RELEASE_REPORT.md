@@ -1,6 +1,48 @@
 # Release evidence
 
-The integrated candidate is local. Record its exact revision, local evidence, remote required run IDs, operator approvals and recovery evidence independently. See [launch gates](LAUNCH_GATES.md). Local Docker replay includes real Vault; it does not verify hosted Supabase, device push, Realtime or restore rehearsal on an approved target. Both deployment workflows and the direct hosted deployment CLI remain disabled.
+## Consolidated engineering candidate
+
+The candidate integrates DOON-101 through DOON-112 on main `b138d1c3e4b7a3568eb587b2f00b0ce0de3c2d3d`. The Stage 4 implementation checkpoint is `096cb175d64f86d733976390d6fc85b30f499d5b`. Record exact remote run IDs separately after opening the consolidated PR. Feature-branch pushes do not trigger the required validation workflow.
+
+| Ticket | Reviewed implementation | Scope |
+| --- | --- | --- |
+| DOON-101 | `ae012a98bb576374ad76d9f97a55895f2befd9b3` | Account state and generation isolation |
+| DOON-102 | `48e54ee4c2aa31a28507dc5fa30dfae71090781f` | Atomic push delivery claims, bounded retries and receipts |
+| DOON-103 | `673d5c2f4143755ac42988c6c2761456ee2fb24e` | Push token and installation ownership |
+| DOON-104 | `40e221b95de89fdc36b9ac46a363af8e73d73181` | Atomic signal publication |
+| DOON-105 | `809ae04c4c3796f446d324d3bdf13a7210426603` | Pipeline health, execution leases and restricted diagnostics |
+| DOON-106 | `92b6b857ee7e8f9719c389fe0ba1b6602cfa522a` | Isolated database target and replay safeguards |
+| DOON-107 | `fc6e62864234337c5b0031203a6f7d206061fbcf` | Transactional preferences and revision checks |
+| DOON-108 | `5b8db82e5529f7bd2c5c3befd68b0a4d8134100e` | Server-side terms and notification eligibility |
+| DOON-109 | `7b45f5483028cb2b39e1076a633fc7e6a45869c6`, `817d216ae538809b6222b921117973580609ad28`, `8a1653b6690c873737325ed6220def716fb9bbb4` | Release safeguards, baseline CI repair and genuine Vault |
+| DOON-110 | `349b42afd576b3d69615226c18fbf112725a3633` | Bounded retention and unresolved transport preservation |
+| DOON-111 | `4676cb44878499016fe82d34adcfd40cba061a36` | Observation integrity and settlement evidence |
+| DOON-112 | `096cb175d64f86d733976390d6fc85b30f499d5b` | Generated database contracts, runtime decoders and documentation |
+
+The publication and egress repair `01997bf08fb21b47c3b66c1b9fa4698471b9e20d` restores atomic automatic vetting and restricts egress RPC execution. Historical main migrations are unchanged. The appended migrations execute in this order.
+
+| Migration version | Change | Original version if renumbered |
+| --- | --- | --- |
+| `20261215000400` | Atomic vetting and restricted egress | |
+| `20261215000500` | Signal statistics invoker isolation | `20261214000200` |
+| `20261215000600` | Pipeline health | `20261210000200` |
+| `20261215000700` | Transactional preferences | `20261211000100` |
+| `20261215000800` | Terms enforcement | `20261211000200` |
+| `20261215000900` | Bounded retention | `20261210000150` |
+| `20261215001000` | Market-data integrity | `20261215000100` |
+
+Shared contracts preserve publication locks and closure deferral, pipeline fencing alongside validated observations, caller-scoped preferences and terms checks, observation-ordered Realtime, and transport and market-data evidence needed for delayed reconciliation. Settlement remains unresolved when verified evidence is insufficient.
+
+### Local evidence
+
+- Node 22.14.0 installed dependencies with `npm ci --ignore-scripts` from the committed lockfile. All 348 offline tests, all 27 release safeguards, documentation and environment checks, and TypeScript passed. ESLint reported zero errors and four existing warnings.
+- Isolated PostgreSQL replay verified 147 unique migrations, 52 fixtures, 197 SQL cases with zero failures or unsupported cases, and 68 isolation permutations. Genuine Vault 0.3.2 passed on Supabase PostgreSQL 17.12.
+- Digest-pinned postgres-meta 0.100.1 generated identical public schema types twice and matched the committed artifact. Node 22.14.0 ran the drift check. Both Edge entry points passed frozen Deno 2.9.9 checks.
+- The unchanged dependency lockfile reports three moderate npm audit entries in the Expo dependency chain. Review the dependency update separately.
+
+### Handover and release conditions
+
+Precious must approve whether to review the consolidated candidate in place of PRs #6 through #14. Those PRs retain their review history. Leave them open pending that decision. Owner policy decisions are listed in [architecture](ARCHITECTURE.md). Exact-candidate remote CI, independently approved hosted Supabase validation, protected Realtime and device testing, recovery rehearsal, signed staging attestation for production promotion, and explicit deployment authorization remain separate [launch gates](LAUNCH_GATES.md). Both deployment workflows and the direct hosted deployment CLI remain disabled.
 
 ### Contract-changing PR checklist
 
