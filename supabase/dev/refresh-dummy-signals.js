@@ -1,16 +1,19 @@
 // Development only. Fetches current market prices, stores them as latest_prices, then rebuilds the dummy
 // signals so their levels sit around today's real prices (otherwise the progress bars make no sense).
-// Usage: ALLOW_DUMMY_SIGNALS=1 SUPABASE_DB_PASSWORD=... node supabase/dev/refresh-dummy-signals.js   (needs the `pg` package)
+// Only runs against a local database (never production). Restore production data first with restore-check.js.
+// Usage: ALLOW_DUMMY_SIGNALS=1 DOON_LOCAL_DB_PASSWORD=... node supabase/dev/refresh-dummy-signals.js
 const { Client } = require('pg');
+const { assertLocalServer } = require('./validation-db');
 
 // Sample signals are for building screens only. They are never scheduled and refuse to run unless asked explicitly.
 if (process.env.ALLOW_DUMMY_SIGNALS !== '1') {
-  console.error('Refusing to run: set ALLOW_DUMMY_SIGNALS=1 to rebuild the sample signals (development only).');
+  console.error('Refusing to run: set ALLOW_DUMMY_SIGNALS=1 to rebuild the sample signals (local database only).');
   process.exit(1);
 }
 
-const host = process.env.SUPABASE_DB_HOST || 'aws-1-eu-west-1.pooler.supabase.com';
-const user = process.env.SUPABASE_DB_USER || 'postgres.etiqisoxcvfiokptdfyd';
+const host = process.env.DOON_LOCAL_DB_HOST || 'localhost';
+const port = Number(process.env.DOON_LOCAL_DB_PORT) || 54329;
+const user = process.env.DOON_LOCAL_DB_USER || 'postgres';
 
 async function binance(symbol) {
   const res = await fetch(`https://data-api.binance.vision/api/v3/ticker/24hr?symbol=${symbol.toUpperCase()}`);
@@ -47,9 +50,9 @@ const closed = [
 const step = { crypto: 0.015, forex: 0.0025, commodity: 0.006, stock: 0.01, index: 0.005 };
 
 (async () => {
+  await assertLocalServer(host);
   const db = new Client({
-    host, port: 5432, user, password: process.env.SUPABASE_DB_PASSWORD, database: 'postgres',
-    ssl: { rejectUnauthorized: false },
+    host, port, user, password: process.env.DOON_LOCAL_DB_PASSWORD, database: 'doon_test',
   });
   await db.connect();
   const assets = (await db.query('select id, symbol, asset_class, quote_provider, quote_symbol, price_decimals from assets')).rows;
