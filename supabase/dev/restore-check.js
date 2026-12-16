@@ -82,6 +82,35 @@ async function loadBase(c, layer, existing) {
   return report;
 }
 
+// Apply tombstones: after all layers are loaded, delete rows that were deleted in the source.
+// Reads deleted_rows (restored from the backup) and issues DELETEs on the named tables.
+// Returns { applied, skipped, errors }.
+async function applyTombstones(c) {
+  const exists = (await c.query(
+    "select 1 from information_schema.tables where table_schema='public' and table_name='deleted_rows'",
+  )).rowCount;
+  if (!exists) return { applied: 0, skipped: 0, errors: [], note: 'deleted_rows table not in backup (migration not yet applied)' };
+
+  const { rows } = await c.query('select tbl, row_id from public.deleted_rows order by deleted_at');
+  let applied = 0;
+  let skipped = 0;
+  const errors = [];
+  for (const { tbl, row_id } of rows) {
+    const tableExists = (await c.query(
+      'select 1 from information_schema.tables where table_schema=$1 and table_name=$2',
+      ['public', tbl],
+    )).rowCount;
+    if (!tableExists) { skipped++; errors.push(`table public.${tbl} not in doon_test`); continue; }
+    try {
+      await c.query(`delete from public."${tbl}" where id = $1`, [row_id]);
+      applied++;
+    } catch (e) {
+      errors.push(`${tbl}/${row_id}: ${e.message.slice(0, 80)}`);
+    }
+  }
+  return { applied, skipped, errors };
+}
+
 // Apply an incremental layer: upsert rows (ON CONFLICT pk DO UPDATE); for no-pk tables truncate + reinsert.
 async function applyIncremental(c, layer) {
   const { dir, manifest } = layer;
@@ -163,6 +192,12 @@ async function applyIncremental(c, layer) {
     }
   }
 
+  // Apply tombstones: delete rows that were deleted in the source DB since the base.
+  const tombstoneResult = await applyTombstones(c);
+  if (tombstoneResult.applied > 0 || tombstoneResult.errors.length > 0) {
+    console.log(JSON.stringify({ tombstones: tombstoneResult }));
+  }
+
   // Final counts for every kept table.
   const finalCounts = {};
   for (const name of Object.keys(baseLayer.manifest.tables).filter((n) => n.startsWith('public.'))) {
@@ -185,9 +220,7 @@ async function applyIncremental(c, layer) {
     final_counts: finalCounts,
     base_problems: baseReport.filter((r) => !r.match),
     inc_problems: incReports.filter((r) => r.final === null),
-    deletion_note: isIncremental
-      ? 'Deletions on time-tracked tables (updated_at/created_at) are NOT reflected in incremental backups. Full-re-dumped tables (no time column, count changed) correctly reflect deletions.'
-      : null,
+    tombstones: tombstoneResult,
     anonymized: anonDetail,
   };
 
