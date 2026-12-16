@@ -19,6 +19,7 @@
 const fs = require('fs');
 const path = require('path');
 const { Client } = require('pg');
+const { check, record } = require('./prod-gate.js');
 
 const EXCLUDED_TABLES = new Set(['public.candles', 'public.provider_calls', 'public.ingest_requests', 'public.rule_runs']);
 
@@ -60,6 +61,9 @@ async function withRetry(fn) {
 }
 
 (async () => {
+  const allowOver = process.argv.includes('--allow-over-budget');
+  await check({ operation: 'daily-backup', expectedMb: FULL ? 97 : 15, allowOverBudget: allowOver });
+
   // Rate limit: skip if any dump was taken in the last 24 hours, unless --force.
   if (!FORCE) {
     const cutoff = Date.now() - 86400000;
@@ -152,6 +156,7 @@ async function withRetry(fn) {
   fs.writeFileSync(path.join(dir, 'MANIFEST.json'), JSON.stringify(info, null, 1));
   // A backup with anything skipped is not a backup: say so and fail, so nothing that depends on it goes ahead.
   if (Object.keys(info.skipped).length > 0) { console.log(JSON.stringify({ dir, incomplete: true, skipped: info.skipped })); process.exit(3); }
+  record('daily-backup', bytes, { overBudget: allowOver });
   console.log(JSON.stringify({ dir, tables: Object.keys(info.tables).length, rows: Object.values(info.tables).reduce((a, b) => a + b, 0), data_bytes: bytes, excluded: excluded.length, full: FULL, forced: FORCE }));
 })().catch((e) => { console.error('BACKUP FAILED:', e.message); process.exit(1); });
 

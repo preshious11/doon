@@ -7,7 +7,10 @@ const os     = require('node:os');
 
 // Use a temp ledger file for each test run so tests don't pollute each other.
 let tempDir;
-before(() => { tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-test-')); });
+before(() => {
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-test-'));
+  process.env.DOON_SKIP_DB_LEDGER = '1'; // suppress production DB write attempts during tests
+});
 
 function makeGate(overrides = {}) {
   // Re-require with a patched DOON_EGRESS_LEDGER so each test gets its own ledger.
@@ -112,7 +115,8 @@ describe('prod-gate: MeteredClient measures response bytes', () => {
     await mc.query('select 1');
     assert.ok(mc.bytesUsed > 0, 'bytesUsed should be positive');
     const expected = Buffer.byteLength(JSON.stringify([{ id: 1, name: 'foo' }, { id: 2, name: 'bar' }]), 'utf8');
-    assert.equal(mc.bytesUsed, expected);
+    // No real socket in tests → falls back to JSON × 1.3 safety factor
+    assert.equal(mc.bytesUsed, Math.ceil(expected * 1.3));
   });
 
   it('accumulates across multiple queries', async () => {
@@ -129,7 +133,8 @@ describe('prod-gate: MeteredClient measures response bytes', () => {
     await mc.query('q2');
     const exp1 = Buffer.byteLength(JSON.stringify([{ a: 1 }]), 'utf8');
     const exp2 = Buffer.byteLength(JSON.stringify([{ b: 2 }, { b: 3 }]), 'utf8');
-    assert.equal(mc.bytesUsed, exp1 + exp2);
+    // No real socket in tests → falls back to JSON × 1.3 safety factor
+    assert.equal(mc.bytesUsed, Math.ceil((exp1 + exp2) * 1.3));
   });
 
   it('zero bytes for empty result sets', async () => {

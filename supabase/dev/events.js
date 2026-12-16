@@ -6,6 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 const { Client } = require('pg');
+const { check, record } = require('./prod-gate.js');
 
 function env(name) {
   if (process.env[name]) return process.env[name];
@@ -16,6 +17,7 @@ function env(name) {
 }
 
 (async () => {
+  await check({ operation: 'events', expectedMb: 0.1 });
   const [cmd, ...args] = process.argv.slice(2);
   const client = new Client({
     host: env('SUPABASE_DB_HOST') || 'aws-1-eu-west-1.pooler.supabase.com',
@@ -53,6 +55,7 @@ function env(name) {
       process.exitCode = 1;
     }
   } finally {
+    record('events', 100 * 1024); // ~0.1 MB: reads/writes economic_events table
     await client.end();
   }
 })();

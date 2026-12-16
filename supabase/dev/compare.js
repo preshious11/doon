@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { Client } = require('pg');
+const { check, record } = require('./prod-gate.js');
 
 function env(name) {
   if (process.env[name]) return process.env[name];
@@ -74,6 +75,7 @@ async function run(db, queries, local = false) {
 }
 
 (async () => {
+  await check({ operation: 'compare', expectedMb: 5 });
   const replay = process.argv[2];
   if (!replay) throw new Error('usage: node supabase/dev/compare.js <replayed database name>');
   const queries = { ...QUERIES, ...Object.fromEntries(Object.entries(DATA).map(([k, v]) => [`data:${k}`, v])) };
@@ -92,6 +94,7 @@ async function run(db, queries, local = false) {
     onlyReplay.slice(0, 25).forEach((x) => console.log(`  REBUILT ${x.slice(0, 200)}`));
     if (onlyReplay.length > 25) console.log(`  ... ${onlyReplay.length - 25} more`);
   }
+  record('compare', 5 * 1024 * 1024); // ~5 MB: reads full schema metadata from production and local replica
   console.log(`\n${total === 0 ? 'No differences.' : `${total} difference(s).`}`);
 })().catch((e) => {
   console.error(e.message);
