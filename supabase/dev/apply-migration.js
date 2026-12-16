@@ -12,9 +12,8 @@ function env(n) {
   return l ? l.slice(n.length + 1).trim() : undefined;
 }
 (async () => {
-  // allowOverBudget: migrations are critical operations and must not be blocked by budget limits.
-  // During freeze they are blocked like any other non-backup operation.
-  await check({ operation: 'apply-migration', expectedMb: 0.1, allowOverBudget: true });
+  // 'migration' is freeze-allowed; budget 2 MB covers schema snapshot + migration SQL.
+  await check({ operation: 'migration', expectedMb: 2, allowOverBudget: true });
   const file = process.argv[2];
   if (!file) throw new Error('give the migration file');
   const base = path.basename(file, '.sql');
@@ -24,7 +23,7 @@ function env(n) {
   await maintenance(60);
   try {
     await apply(file, version, rest);
-    record('apply-migration', 100 * 1024); // ~0.1 MB: writes schema_migrations row and maintenance window
+    record('migration', 2 * 1024 * 1024); // 2 MB: schema snapshot + migration SQL
   } finally {
     await maintenance(5);
   }

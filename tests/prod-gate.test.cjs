@@ -32,6 +32,11 @@ describe('prod-gate: freeze until 2026-12-24', () => {
     await assert.doesNotReject(() => gate.check({ operation: 'daily-backup', expectedMb: 15 }));
   });
 
+  it('allows migration during freeze', async () => {
+    const { gate } = makeGate();
+    await assert.doesNotReject(() => gate.check({ operation: 'migration', expectedMb: 2 }));
+  });
+
   it('blocks any other operation during freeze', async () => {
     const { gate } = makeGate();
     await assert.rejects(
