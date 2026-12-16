@@ -28,3 +28,12 @@ grant select, insert, delete on public.egress_ledger to service_role;
 -- Also fix the missing REVOKE from the egress guard functions created in earlier migrations.
 -- check_egress_guard() must not be callable via the API roles.
 revoke all on function public.check_egress_guard() from public, anon, authenticated;
+
+-- Server-side 90-day trim; runs at 03:30 UTC daily (5 minutes after prune-logs at 03:25).
+-- The local prod-gate.js writeDbLedger() also trims on every write, but this ensures the
+-- table never grows unboundedly if the PC is offline for a long period.
+select cron.schedule(
+  'trim-egress-ledger',
+  '30 3 * * *',
+  $$delete from public.egress_ledger where day < current_date - interval '90 days'$$
+);
