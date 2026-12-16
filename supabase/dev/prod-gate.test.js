@@ -40,6 +40,14 @@ function writeLedger(file, mb) {
   fs.writeFileSync(file, JSON.stringify(entry) + '\n');
 }
 
+// Write a ledger entry dated `daysAgo` days ago (but within the current billing cycle).
+function writeLedgerDaysAgo(file, mb, daysAgo) {
+  const bytes = Math.round(mb * 1048576);
+  const ts = new Date(Date.now() - daysAgo * 86400000).toISOString();
+  const entry = { ts, operation: 'test', bytes, over_budget: false, notes: '' };
+  fs.appendFileSync(file, JSON.stringify(entry) + '\n');
+}
+
 async function runCheck(ledgerFile, { operation = 'test', expectedMb = 0, allowOverBudget = false } = {}) {
   const orig = process.env.DOON_EGRESS_LEDGER;
   process.env.DOON_EGRESS_LEDGER = ledgerFile;
@@ -76,9 +84,14 @@ await test('throws when today + expected exceeds daily budget and allowOverBudge
 await test('warns but continues when over daily budget and allowOverBudget is true', async () => {
   const f = tmpLedger();
   writeLedger(f, 18);        // 18 MB used; 18 + 5 = 23 MB > 20 MB limit
-  const r = await runCheck(f, { operation: 'migration', expectedMb: 5, allowOverBudget: true });
-  assert.ok(r.todayMb > 0);  // did not throw
-  fs.unlinkSync(f);
+  process.env.DOON_SKIP_PUSH = '1';
+  try {
+    const r = await runCheck(f, { operation: 'migration', expectedMb: 5, allowOverBudget: true });
+    assert.ok(r.todayMb > 0);  // did not throw
+  } finally {
+    delete process.env.DOON_SKIP_PUSH;
+    fs.unlinkSync(f);
+  }
 });
 
 await test('throws on hard cap even with allowOverBudget true and no env confirmation', async () => {
@@ -102,12 +115,14 @@ await test('allows hard cap override when DOON_ALLOW_OVER_HARD_CAP=yes is set', 
   writeLedger(f, gate.HARD_DAILY_CAP_MB - 1);  // 1 MB under hard cap
   const origConfirm = process.env.DOON_ALLOW_OVER_HARD_CAP;
   process.env.DOON_ALLOW_OVER_HARD_CAP = 'yes';
+  process.env.DOON_SKIP_PUSH = '1';
   try {
     const r = await runCheck(f, { operation: 'migration', expectedMb: 5, allowOverBudget: true });
     assert.ok(r.todayMb > 0);  // did not throw
   } finally {
     if (origConfirm === undefined) delete process.env.DOON_ALLOW_OVER_HARD_CAP;
     else process.env.DOON_ALLOW_OVER_HARD_CAP = origConfirm;
+    delete process.env.DOON_SKIP_PUSH;
     fs.unlinkSync(f);
   }
 });
@@ -128,6 +143,43 @@ await test('freeze allows migration operation within budget', async () => {
   const r = await runCheck(f, { operation: 'migration', expectedMb: 2, allowOverBudget: false });
   assert.ok(r.todayMb >= 0);
   fs.unlinkSync(f);
+});
+
+await test('throws on monthly hard cap even with allowOverBudget true and no env confirmation', async () => {
+  const f = tmpLedger();
+  // Write 1535 MB (just under 1.5 GB) spread over the last 5 days so daily cap doesn't trigger.
+  for (let d = 1; d <= 5; d++) writeLedgerDaysAgo(f, 307, d);  // 307 × 5 = 1535 MB
+  const origConfirm = process.env.DOON_ALLOW_OVER_MONTHLY_CAP;
+  delete process.env.DOON_ALLOW_OVER_MONTHLY_CAP;
+  process.env.DOON_SKIP_PUSH = '1';
+  try {
+    await assert.rejects(
+      () => runCheck(f, { operation: 'migration', expectedMb: 5, allowOverBudget: true }),
+      /MONTHLY HARD CAP exceeded/,
+    );
+  } finally {
+    if (origConfirm !== undefined) process.env.DOON_ALLOW_OVER_MONTHLY_CAP = origConfirm;
+    else delete process.env.DOON_ALLOW_OVER_MONTHLY_CAP;
+    delete process.env.DOON_SKIP_PUSH;
+    fs.unlinkSync(f);
+  }
+});
+
+await test('allows monthly hard cap override when DOON_ALLOW_OVER_MONTHLY_CAP=yes is set', async () => {
+  const f = tmpLedger();
+  for (let d = 1; d <= 5; d++) writeLedgerDaysAgo(f, 307, d);  // 307 × 5 = 1535 MB
+  const origConfirm = process.env.DOON_ALLOW_OVER_MONTHLY_CAP;
+  process.env.DOON_ALLOW_OVER_MONTHLY_CAP = 'yes';
+  process.env.DOON_SKIP_PUSH = '1';
+  try {
+    const r = await runCheck(f, { operation: 'migration', expectedMb: 5, allowOverBudget: true });
+    assert.ok(r.monthGb > 1);  // did not throw
+  } finally {
+    if (origConfirm === undefined) delete process.env.DOON_ALLOW_OVER_MONTHLY_CAP;
+    else process.env.DOON_ALLOW_OVER_MONTHLY_CAP = origConfirm;
+    delete process.env.DOON_SKIP_PUSH;
+    fs.unlinkSync(f);
+  }
 });
 
   // ── Summary ───────────────────────────────────────────────────────────────────

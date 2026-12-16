@@ -39,6 +39,11 @@ const DEFAULT_MONTHLY_GB = 1.5;  // conservative: 1.5 GB/cycle, well under the 5
 // that acts as the required typed confirmation.
 const HARD_DAILY_CAP_MB = 150;
 
+// Hard monthly cap: 1.5 GB/cycle — this is the binding limit.
+// Exceeding it requires DOON_ALLOW_OVER_MONTHLY_CAP=yes in the shell.
+// The free-plan cap is 5 GB; we stop at 1.5 GB to leave headroom.
+const HARD_MONTHLY_CAP_GB = 1.5;
+
 // Hard freeze: only these operations are allowed until this date.
 const FREEZE_UNTIL  = new Date('2026-12-24T00:00:00Z');
 const FREEZE_LABEL  = 'daily-backup';        // kept for exports/tests
@@ -145,6 +150,31 @@ async function writeDbLedger(operation, bytes, forced) {
   } catch { /* non-fatal — local file is the primary record */ }
 }
 
+// ── Push alert (fire-and-forget) ─────────────────────────────────────────────
+// Sends a push notification to all registered devices when a hard cap is bypassed.
+// Never throws — the gate must not fail because push is unavailable.
+
+async function sendPushAlert(title, body) {
+  if (process.env.DOON_SKIP_PUSH === '1') return;
+  try {
+    const { Client } = require('pg');
+    const c = new Client(prodClientConfig());
+    await c.connect();
+    const { rows } = await c.query("select token from push_tokens where expires_at is null or expires_at > now()");
+    await c.end().catch(() => {});
+    if (!rows.length) return;
+    const access = envVal('EXPO_ACCESS_TOKEN');
+    const headers = { 'Content-Type': 'application/json' };
+    if (access) headers.Authorization = 'Bearer ' + access;
+    const messages = rows.map((r) => ({ to: r.token, title, body, sound: 'default', priority: 'high' }));
+    await fetch('https://exp.host/--/api/v2/push/send', {
+      method: 'POST', headers,
+      body: JSON.stringify(messages),
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch { /* non-fatal */ }
+}
+
 // ── Core gate ─────────────────────────────────────────────────────────────────
 
 /**
@@ -190,9 +220,9 @@ async function check({ operation, expectedMb = 0, client = null, allowOverBudget
   const dailyOver   = todayMb  + expectedMb > dailyMb;
   const monthlyOver = monthGb  + expectedMb / 1024 > monthlyGb;
 
-  // Hard ceiling: blocks even with allowOverBudget unless the shell has the confirmation var set.
-  const hardOver = todayMb + expectedMb > HARD_DAILY_CAP_MB;
-  if (hardOver) {
+  // Hard daily ceiling: blocks even with allowOverBudget unless confirmed.
+  const hardDailyOver = todayMb + expectedMb > HARD_DAILY_CAP_MB;
+  if (hardDailyOver) {
     const confirmed = process.env.DOON_ALLOW_OVER_HARD_CAP === 'yes';
     if (!confirmed) {
       throw new Error(
@@ -200,10 +230,24 @@ async function check({ operation, expectedMb = 0, client = null, allowOverBudget
         `Set DOON_ALLOW_OVER_HARD_CAP=yes in your shell to confirm this is intentional.`,
       );
     }
-    console.error(
-      `[prod-gate] WARNING: HARD CAP bypassed for "${operation}" via DOON_ALLOW_OVER_HARD_CAP=yes. ` +
-      `Today: ${todayMb.toFixed(1)} MB + ${expectedMb.toFixed(1)} MB expected.`,
-    );
+    const msg = `Hard daily cap bypassed for "${operation}" (${todayMb.toFixed(1)} + ${expectedMb.toFixed(1)} MB)`;
+    console.error(`[prod-gate] WARNING: ${msg}`);
+    sendPushAlert('Doon egress: hard daily cap bypassed', msg).catch(() => {});
+  }
+
+  // Hard monthly cap (1.5 GB): binding limit — requires typed confirmation.
+  const hardMonthlyOver = monthGb + expectedMb / 1024 > HARD_MONTHLY_CAP_GB;
+  if (hardMonthlyOver) {
+    const confirmed = process.env.DOON_ALLOW_OVER_MONTHLY_CAP === 'yes';
+    if (!confirmed) {
+      throw new Error(
+        `[prod-gate] MONTHLY HARD CAP exceeded: cycle ${(monthGb * 1024).toFixed(0)} MB + expected ${expectedMb.toFixed(1)} MB > ${HARD_MONTHLY_CAP_GB * 1024} MB (1.5 GB). ` +
+        `Set DOON_ALLOW_OVER_MONTHLY_CAP=yes in your shell to confirm this is intentional.`,
+      );
+    }
+    const msg = `Monthly hard cap bypassed for "${operation}" (${(monthGb * 1024).toFixed(0)} + ${expectedMb.toFixed(1)} MB, limit 1536 MB)`;
+    console.error(`[prod-gate] WARNING: ${msg}`);
+    sendPushAlert('Doon egress: monthly hard cap bypassed', msg).catch(() => {});
   }
 
   if ((dailyOver || monthlyOver) && !allowOverBudget) {
@@ -214,7 +258,9 @@ async function check({ operation, expectedMb = 0, client = null, allowOverBudget
   }
 
   if ((dailyOver || monthlyOver) && allowOverBudget) {
+    const msg = `Soft budget override for "${operation}" (daily: ${todayMb.toFixed(1)} MB, cycle: ${(monthGb * 1024).toFixed(0)} MB)`;
     console.error(`[prod-gate] WARNING: running over budget for "${operation}". This will be logged.`);
+    sendPushAlert('Doon egress: soft budget override', msg).catch(() => {});
   }
 
   return { dailyMb, monthlyGb, todayMb, monthGb };
@@ -351,5 +397,5 @@ if (require.main === module) {
 module.exports = {
   check, record, MeteredClient, report,
   cycleStart, readLedger,
-  DEFAULT_DAILY_MB, DEFAULT_MONTHLY_GB, HARD_DAILY_CAP_MB, FREEZE_UNTIL, FREEZE_LABEL,
+  DEFAULT_DAILY_MB, DEFAULT_MONTHLY_GB, HARD_DAILY_CAP_MB, HARD_MONTHLY_CAP_GB, FREEZE_UNTIL, FREEZE_LABEL,
 };
