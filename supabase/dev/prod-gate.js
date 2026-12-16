@@ -24,12 +24,20 @@ const path = require('node:path');
 
 // ── Config ────────────────────────────────────────────────────────────────────
 
-const LEDGER_FILE = process.env.DOON_EGRESS_LEDGER ||
-  path.join(process.env.USERPROFILE || process.env.HOME, 'doon-backups', 'egress-ledger.jsonl');
+function getLedgerFile() {
+  return process.env.DOON_EGRESS_LEDGER ||
+    path.join(process.env.USERPROFILE || process.env.HOME, 'doon-backups', 'egress-ledger.jsonl');
+}
 
 // Defaults; overridden by app_flags when a client is passed to check().
 const DEFAULT_DAILY_MB   = 20;   // 20 MB/day during freeze; raise after Dec 24
 const DEFAULT_MONTHLY_GB = 1.5;  // conservative: 1.5 GB/cycle, well under the 5 GB free-plan cap
+
+// Hard ceiling: no operation may exceed this total per calendar day, even with allowOverBudget.
+// Set high enough to allow a full migration batch (7 migrations × ~6 MB each = 42 MB) with room.
+// To lift it for a planned large operation, set DOON_ALLOW_OVER_HARD_CAP=yes in the shell first;
+// that acts as the required typed confirmation.
+const HARD_DAILY_CAP_MB = 150;
 
 // Hard freeze: only these operations are allowed until this date.
 const FREEZE_UNTIL  = new Date('2026-12-24T00:00:00Z');
@@ -66,15 +74,16 @@ function prodClientConfig() {
 // ── Ledger I/O (local file) ───────────────────────────────────────────────────
 
 function readLedger() {
-  if (!fs.existsSync(LEDGER_FILE)) return [];
-  return fs.readFileSync(LEDGER_FILE, 'utf8')
+  const f = getLedgerFile();
+  if (!fs.existsSync(f)) return [];
+  return fs.readFileSync(f, 'utf8')
     .split('\n').filter(Boolean)
     .map((l) => { try { return JSON.parse(l); } catch { return null; } })
     .filter(Boolean);
 }
 
 function appendLedger(entry) {
-  fs.appendFileSync(LEDGER_FILE, JSON.stringify(entry) + '\n');
+  fs.appendFileSync(getLedgerFile(), JSON.stringify(entry) + '\n');
 }
 
 // ── Billing cycle ─────────────────────────────────────────────────────────────
@@ -180,6 +189,22 @@ async function check({ operation, expectedMb = 0, client = null, allowOverBudget
 
   const dailyOver   = todayMb  + expectedMb > dailyMb;
   const monthlyOver = monthGb  + expectedMb / 1024 > monthlyGb;
+
+  // Hard ceiling: blocks even with allowOverBudget unless the shell has the confirmation var set.
+  const hardOver = todayMb + expectedMb > HARD_DAILY_CAP_MB;
+  if (hardOver) {
+    const confirmed = process.env.DOON_ALLOW_OVER_HARD_CAP === 'yes';
+    if (!confirmed) {
+      throw new Error(
+        `[prod-gate] HARD CAP exceeded: today ${todayMb.toFixed(1)} MB + expected ${expectedMb.toFixed(1)} MB > ${HARD_DAILY_CAP_MB} MB ceiling. ` +
+        `Set DOON_ALLOW_OVER_HARD_CAP=yes in your shell to confirm this is intentional.`,
+      );
+    }
+    console.error(
+      `[prod-gate] WARNING: HARD CAP bypassed for "${operation}" via DOON_ALLOW_OVER_HARD_CAP=yes. ` +
+      `Today: ${todayMb.toFixed(1)} MB + ${expectedMb.toFixed(1)} MB expected.`,
+    );
+  }
 
   if ((dailyOver || monthlyOver) && !allowOverBudget) {
     const reason = dailyOver
@@ -326,5 +351,5 @@ if (require.main === module) {
 module.exports = {
   check, record, MeteredClient, report,
   cycleStart, readLedger,
-  DEFAULT_DAILY_MB, DEFAULT_MONTHLY_GB, FREEZE_UNTIL, FREEZE_LABEL,
+  DEFAULT_DAILY_MB, DEFAULT_MONTHLY_GB, HARD_DAILY_CAP_MB, FREEZE_UNTIL, FREEZE_LABEL,
 };
