@@ -73,6 +73,7 @@ async function run() {
       row_id     uuid        not null,
       deleted_at timestamptz not null default now()
     )`);
+  await c.query(`alter table public.deleted_rows enable row level security`);
 
   await c.query(`
     create or replace function public._record_deleted_row()
@@ -81,6 +82,7 @@ async function run() {
       insert into public.deleted_rows (tbl, row_id, deleted_at) values (TG_TABLE_NAME, OLD.id, now());
       return OLD;
     end $$`);
+  await c.query(`revoke all on function public._record_deleted_row() from public, anon, authenticated`);
 
   for (const tbl of ['profiles', 'journal_entries']) {
     await c.query(`drop trigger if exists trg_tombstone_${tbl} on public.${tbl}`);

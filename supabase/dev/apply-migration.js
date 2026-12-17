@@ -46,12 +46,18 @@ async function maintenance(minutes) {
 }
 
 async function apply(file, version, rest) {
+  // Check applied-ness BEFORE taking the backup so "already applied" costs nothing.
+  const c0 = client();
+  await c0.connect();
+  const alreadyApplied = (await c0.query('select 1 from supabase_migrations.schema_migrations where version=$1', [version])).rowCount;
+  await c0.end();
+  if (alreadyApplied) { console.log('already applied', version); return; }
+
   const backup = spawnSync(process.execPath, [path.join(__dirname, 'backup.js'), '--label', `before-migration-${version}`, '--force', '--allow-over-budget'], { stdio: 'inherit' });
   if (backup.status !== 0) throw new Error('backup failed; nothing was applied');
   const sql = fs.readFileSync(file, 'utf8');
   const c = client();
   await c.connect();
-  if ((await c.query('select 1 from supabase_migrations.schema_migrations where version=$1', [version])).rowCount) { console.log('already applied', version); await c.end(); return; }
   await c.query('begin');
   try {
     await c.query("set local lock_timeout='20s'");

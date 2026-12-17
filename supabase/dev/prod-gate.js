@@ -113,9 +113,27 @@ function usageInWindow(entries, sinceMs) {
 // ── Budget fetch (live read from app_flags) ───────────────────────────────────
 
 async function fetchBudgets(client) {
-  if (!client) return { dailyMb: DEFAULT_DAILY_MB, monthlyGb: DEFAULT_MONTHLY_GB, dashboardGb: 0 };
+  // When no caller-supplied client is available, open a short-lived prod connection ourselves.
+  // This ensures egress_dashboard_bytes is always read from production, not a local database.
+  // Skip in test mode (DOON_SKIP_DB_FLAGS=1) to avoid production connection attempts in unit tests.
+  if (!client && process.env.DOON_SKIP_DB_FLAGS === '1') {
+    return { dailyMb: DEFAULT_DAILY_MB, monthlyGb: DEFAULT_MONTHLY_GB, dashboardGb: 0 };
+  }
+  let ownClient = false;
+  let c = client;
+  if (!c) {
+    try {
+      const { Client } = require('pg');
+      const cfg = { ...prodClientConfig(), connectionTimeoutMillis: 3000, statement_timeout: 3000 };
+      c = new Client(cfg);
+      await c.connect();
+      ownClient = true;
+    } catch {
+      return { dailyMb: DEFAULT_DAILY_MB, monthlyGb: DEFAULT_MONTHLY_GB, dashboardGb: 0 };
+    }
+  }
   try {
-    const { rows } = await client.query(
+    const { rows } = await c.query(
       "select key, value from app_flags where key in ('egress_daily_budget_mb','egress_monthly_budget_gb','egress_dashboard_bytes')",
     );
     const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
@@ -126,6 +144,8 @@ async function fetchBudgets(client) {
     };
   } catch {
     return { dailyMb: DEFAULT_DAILY_MB, monthlyGb: DEFAULT_MONTHLY_GB, dashboardGb: 0 };
+  } finally {
+    if (ownClient) await c.end().catch(() => {});
   }
 }
 
