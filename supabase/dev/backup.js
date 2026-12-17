@@ -37,25 +37,37 @@ const FORCE = process.argv.includes('--force');
 const FULL  = process.argv.includes('--full');
 const BLOCKS = 1000; // about 8 MB of table per query
 const NO_INC  = process.argv.includes('--no-incremental'); // force full even when base is fresh
-const INC_MAX_BASE_AGE_DAYS = 7; // use incremental if a full slim backup is < 7 days old
+const INC_MAX_BASE_AGE_DAYS = 7; // chain from most-recent backup if the root base is < 7 days old
 
-// Find the most recent suitable base for an incremental backup:
-// a slim (non-full), complete, non-incremental dump taken within INC_MAX_BASE_AGE_DAYS.
-function findBase() {
+// Find the most recent previous backup (base OR incremental) to chain from.
+// Returns { dir, manifest, rootBaseAge } where rootBaseAge is how old the root base dump is.
+// Returns null when no suitable root base exists (triggers a new full backup instead).
+function findPrevious() {
   try {
+    // First, verify a fresh-enough root base (non-incremental daily) exists.
     const cutoff = Date.now() - INC_MAX_BASE_AGE_DAYS * 86400000;
-    const dirs = fs.readdirSync(OUT)
-      .filter((d) => /^doon-prod-.*-daily$/.test(d))
-      .filter((d) => fs.statSync(path.join(OUT, d)).mtimeMs > cutoff)
+    const allDirs = fs.readdirSync(OUT)
+      .filter((d) => d.startsWith('doon-prod-') && fs.existsSync(path.join(OUT, d, 'MANIFEST.json')))
       .sort((a, b) => fs.statSync(path.join(OUT, b)).mtimeMs - fs.statSync(path.join(OUT, a)).mtimeMs);
-    for (const d of dirs) {
-      const mfile = path.join(OUT, d, 'MANIFEST.json');
-      if (!fs.existsSync(mfile)) continue;
-      const m = JSON.parse(fs.readFileSync(mfile, 'utf8'));
-      if (m.type === 'incremental') continue;
-      if (Object.keys(m.skipped || {}).length > 0) continue;
-      if (!m.started) continue;
-      return { dir: d, manifest: m };
+
+    // Check a root base exists within age limit.
+    const hasRecentBase = allDirs.some((d) => {
+      if (fs.statSync(path.join(OUT, d)).mtimeMs < cutoff) return false;
+      try {
+        const m = JSON.parse(fs.readFileSync(path.join(OUT, d, 'MANIFEST.json'), 'utf8'));
+        return m.type !== 'incremental' && !Object.keys(m.skipped || {}).length && m.started;
+      } catch { return false; }
+    });
+    if (!hasRecentBase) return null;
+
+    // Chain from the most-recent backup (inc or base).
+    for (const d of allDirs) {
+      try {
+        const m = JSON.parse(fs.readFileSync(path.join(OUT, d, 'MANIFEST.json'), 'utf8'));
+        if (Object.keys(m.skipped || {}).length > 0) continue;
+        if (!m.started) continue;
+        return { dir: d, manifest: m };
+      } catch { continue; }
     }
   } catch {}
   return null;
@@ -86,10 +98,13 @@ async function withRetry(fn) {
 
 (async () => {
   const allowOver  = process.argv.includes('--allow-over-budget');
-  const baseInfo   = !FULL && !NO_INC ? findBase() : null;
-  const isInc      = !!baseInfo;
+  const prevInfo   = !FULL && !NO_INC ? findPrevious() : null;
+  const isInc      = !!prevInfo;
   const expectedMb = FULL ? 97 : (isInc ? 2 : 15);
-  await check({ operation: 'daily-backup', expectedMb, allowOverBudget: allowOver });
+  const checkResult = await check({ operation: 'daily-backup', expectedMb, allowOverBudget: allowOver });
+  // overBudget means this run actually pushed past the soft limit — not just that --allow-over-budget was passed.
+  const actuallyOver = (checkResult.todayMb + expectedMb > checkResult.dailyMb) ||
+    (checkResult.monthGb + expectedMb / 1024 > checkResult.monthlyGb);
 
   // Rate limit: skip if any dump was taken in the last 24 hours, unless --force.
   if (!FORCE) {
@@ -137,7 +152,9 @@ async function withRetry(fn) {
 
   // ── Incremental backup ───────────────────────────────────────────────────────
   if (isInc) {
-    const { dir: base, manifest: baseMfst } = baseInfo;
+    const { dir: base, manifest: baseMfst } = prevInfo;
+    // Chain from the previous backup's timestamp, not from the root base.
+    // This keeps each increment small (only rows changed since the last dump).
     const since = baseMfst.started;
     const stamp  = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
     const incDir = path.join(OUT, `doon-prod-${stamp}-${LABEL}-inc`);
@@ -203,7 +220,7 @@ async function withRetry(fn) {
       process.exit(3);
     }
     const changed = Object.entries(info.tables).filter(([, n]) => n > 0).length;
-    record('daily-backup', bytes, { overBudget: allowOver });
+    record('daily-backup', bytes, { overBudget: actuallyOver });
     console.log(JSON.stringify({
       dir: incDir, type: 'incremental', base, tables_checked: Object.keys(info.tables).length,
       tables_changed: changed, changed_rows: Object.values(info.tables).reduce((a, b) => a + b, 0),
@@ -261,7 +278,7 @@ async function withRetry(fn) {
   fs.writeFileSync(path.join(dir, 'MANIFEST.json'), JSON.stringify(info, null, 1));
   // A backup with anything skipped is not a backup: say so and fail, so nothing that depends on it goes ahead.
   if (Object.keys(info.skipped).length > 0) { console.log(JSON.stringify({ dir, incomplete: true, skipped: info.skipped })); process.exit(3); }
-  record('daily-backup', bytes, { overBudget: allowOver });
+  record('daily-backup', bytes, { overBudget: actuallyOver });
   console.log(JSON.stringify({ dir, tables: Object.keys(info.tables).length, rows: Object.values(info.tables).reduce((a, b) => a + b, 0), data_bytes: bytes, excluded: excluded.length, full: FULL, forced: FORCE }));
 })().catch((e) => { console.error('BACKUP FAILED:', e.message); process.exit(1); });
 

@@ -55,3 +55,4 @@ begin
   end if;
 end;
 $$;
+revoke all on function public.check_egress_guard() from public, anon, authenticated;

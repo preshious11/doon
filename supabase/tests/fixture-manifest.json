@@ -49,5 +49,8 @@
   "48_marks_hourly.sql": [1,"e98edff02a6bcef3eff6775f00c7c0c9d4c0df3575adad11fc114c01e8c1019b"],
   "49_close_at_market_close.sql": [1,"2ac61432718b7e752aa2929146770d5ec5a3632b6cb2275f31560851d64a1bcd"],
   "50_breaker_self_healing.sql": [3,"38483d45af2346fbc3b70403266a8c81c646dee28b207d8d1246159fa0b7a7a7"],
-  "51_retention_config.sql": [3,"a85fcf545914594874d8f3d25febc6185bdcd18b6f3b04011d5f2285881e7839"]
+  "51_retention_config.sql": [3,"a85fcf545914594874d8f3d25febc6185bdcd18b6f3b04011d5f2285881e7839"],
+  "52_signal_pipeline_check.sql": [3,"6673ddc43dab5b19ae55f33660f174392c7cee0ab511a59cb59d183c8a837321"],
+  "53_schema_regression_guards.sql": [4,"03979961d07d7a9eecb75ca1251515640aa88ec8a6a8660b339a9dbe5d3ac332"],
+  "54_vetter_entry_sanity.sql": [3,"aea52ec874a8be2ad0535f6b1f926d0d0a32f04eb531fb764c5f7653132f3dbb"]
 }

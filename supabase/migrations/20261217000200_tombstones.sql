@@ -48,6 +48,7 @@ CREATE TRIGGER trg_tombstone_journal_entries
 
 -- ── Permissions ───────────────────────────────────────────────────────────────
 
+ALTER TABLE public.deleted_rows ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.deleted_rows FROM public, anon, authenticated;
 GRANT SELECT, INSERT ON TABLE public.deleted_rows TO postgres;
 REVOKE ALL ON FUNCTION public._record_deleted_row() FROM public, anon, authenticated;

@@ -50,12 +50,16 @@ function writeLedgerDaysAgo(file, mb, daysAgo) {
 
 async function runCheck(ledgerFile, { operation = 'test', expectedMb = 0, allowOverBudget = false } = {}) {
   const orig = process.env.DOON_EGRESS_LEDGER;
+  const origFlags = process.env.DOON_SKIP_DB_FLAGS;
   process.env.DOON_EGRESS_LEDGER = ledgerFile;
+  process.env.DOON_SKIP_DB_FLAGS = '1'; // skip production connection in unit tests
   try {
     return await gate.check({ operation, expectedMb, allowOverBudget });
   } finally {
     if (orig === undefined) delete process.env.DOON_EGRESS_LEDGER;
     else process.env.DOON_EGRESS_LEDGER = orig;
+    if (origFlags === undefined) delete process.env.DOON_SKIP_DB_FLAGS;
+    else process.env.DOON_SKIP_DB_FLAGS = origFlags;
   }
 }
 
@@ -179,6 +183,34 @@ await test('allows monthly hard cap override when DOON_ALLOW_OVER_MONTHLY_CAP=ye
     else process.env.DOON_ALLOW_OVER_MONTHLY_CAP = origConfirm;
     delete process.env.DOON_SKIP_PUSH;
     fs.unlinkSync(f);
+  }
+});
+
+await test('dashboard_gb reflects egress_dashboard_bytes from app_flags and effective_month_gb uses it', async () => {
+  const f = tmpLedger();
+  const mockClient = {
+    query: async () => ({ rows: [{ key: 'egress_dashboard_bytes', value: '6367289016' }] }),
+  };
+  const origLedger  = process.env.DOON_EGRESS_LEDGER;
+  const origCap     = process.env.DOON_ALLOW_OVER_MONTHLY_CAP;
+  process.env.DOON_EGRESS_LEDGER = f;
+  // The dashboard value (5.93 GB) exceeds the 1.5 GB hard cap; bypass it to test the flag read logic.
+  process.env.DOON_ALLOW_OVER_MONTHLY_CAP = 'yes';
+  process.env.DOON_SKIP_PUSH = '1';
+  try {
+    const r = await gate.check({ operation: 'migration', client: mockClient, allowOverBudget: true });
+    // 6367289016 bytes ÷ 1073741824 ≈ 5.93 GB
+    assert.ok(r.dashboardGb > 5, `dashboard_gb should be > 5 GB, got ${r.dashboardGb}`);
+    // effective_month_gb = max(ledger, dashboard) — ledger is 0, dashboard is 5.93
+    assert.ok(r.monthGb > 5, `effective_month_gb should be > 5 GB (from dashboard), got ${r.monthGb}`);
+    // Sanity: gate must not report 0 when the flag is set
+    assert.ok(r.dashboardGb !== 0, 'dashboard_gb must not be 0 when egress_dashboard_bytes is set');
+  } finally {
+    if (origLedger === undefined) delete process.env.DOON_EGRESS_LEDGER;
+    else process.env.DOON_EGRESS_LEDGER = origLedger;
+    if (origCap === undefined) delete process.env.DOON_ALLOW_OVER_MONTHLY_CAP;
+    else process.env.DOON_ALLOW_OVER_MONTHLY_CAP = origCap;
+    if (fs.existsSync(f)) fs.unlinkSync(f);
   }
 });
 
