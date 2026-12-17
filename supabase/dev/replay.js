@@ -267,7 +267,7 @@ async function grantFixtures(client, config) {
       news_article_assets, news_articles, notification_log, notification_settings, operator_alerts,
       operator_settings, operator_status, pipeline_requests, pipeline_timeout_report, platforms, profiles,
       provider_alerts, provider_calls, provider_limits, push_deliveries, push_delivery_report, push_tokens,
-      results_equity_curve, results_strict, results_summary, rule_explainers, rule_lessons_current,
+      results_equity_curve, results_scope, results_strict, results_summary, rule_explainers, rule_lessons, rule_lessons_current,
       rule_runs, self_check_results, signal_audit, signal_candidates, signal_events, signal_gate_reports,
       signal_history, signal_marks, signal_performance, signal_stats, signal_stats_global, signals,
       sources, user_markets, user_platforms, vetting_settings, watchlist_items, weekly_summary to ${fixture};
@@ -299,7 +299,7 @@ async function grantFixtures(client, config) {
     record_provider_call refresh_asset_quote refresh_signal_marks refresh_staleness regenerate_explanation
     reject_candidate report_app_error reserve_credits results_metrics rule_breakout rule_ema_cross run_alert_detector
     store_news track_outcomes trim_old_candles upsert_candles upsert_external_quote_and_candidate vet_candidate
-    vet_pending weekly_review`.split(/\s+/);
+    vet_pending weekly_review check_signal_pipeline results_metrics`.split(/\s+/);
   const { rows } = await client.query(`
     select pg_catalog.format('grant execute on function %s to %I', p.oid::regprocedure, $2::text) as statement
     from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid = p.pronamespace

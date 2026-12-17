@@ -36,7 +36,7 @@ begin
   assert why like 'entry price is%from current price%', 'expected entry-sanity rejection, got: ' || coalesce(why, 'pass');
 end $$;
 
--- test: max_entry_pct_from_price setting can be tightened per asset class
+-- test: max_entry_pct_from_price global setting can be tightened temporarily
 do $$
 declare a uuid; c uuid; t timestamptz := date_trunc('hour', now()) - interval '1 hour'; why text; old_val text;
 begin
@@ -45,11 +45,9 @@ begin
   update signals set status = 'stopped', closed_at = now(), published_at = now() - interval '2 days' where not is_sample;
   delete from candles where asset_id = a and timeframe = '1h';
   delete from signal_candidates where asset_id = a;
-  -- Tighten the crypto-class limit to 10% temporarily
-  select value into old_val from vetting_settings where key = 'max_entry_pct_from_price' and asset_class = 'crypto';
-  insert into vetting_settings (key, value, asset_class)
-  values ('max_entry_pct_from_price', '10', 'crypto')
-  on conflict (key, asset_class) do update set value = '10';
+  -- Tighten the global limit to 10% temporarily (UPDATE only, no INSERT needed)
+  select value into old_val from vetting_settings where key = 'max_entry_pct_from_price' and asset_class is null;
+  update vetting_settings set value = '10' where key = 'max_entry_pct_from_price' and asset_class is null;
 
   -- candle close = 100; entry = 115 → 15% > 10% → rejected with tighter limit
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(jsonb_build_object(
@@ -61,9 +59,5 @@ begin
   assert why like 'entry price is%from current price%exceeds 10%', 'tight-limit rejection should mention 10%, got: ' || coalesce(why, 'pass');
 
   -- Restore
-  if old_val is null then
-    delete from vetting_settings where key = 'max_entry_pct_from_price' and asset_class = 'crypto';
-  else
-    update vetting_settings set value = old_val where key = 'max_entry_pct_from_price' and asset_class = 'crypto';
-  end if;
+  update vetting_settings set value = old_val where key = 'max_entry_pct_from_price' and asset_class is null;
 end $$;
