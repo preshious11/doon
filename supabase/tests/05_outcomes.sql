@@ -54,6 +54,8 @@ begin
     jsonb_build_object('t', to_char((t0 + interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 101, 'h', 103.5, 'l', 100.5, 'c', 103),
     jsonb_build_object('t', to_char((t0 + interval '2 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 103, 'h', 106.5, 'l', 102, 'c', 106),
     jsonb_build_object('t', to_char((t0 + interval '3 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 106, 'h', 110, 'l', 105, 'c', 109)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   perform track_outcomes();
   perform track_outcomes();
   select * into r from signals where id = sid;
@@ -75,6 +77,8 @@ begin
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(
     jsonb_build_object('t', to_char((t0) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 101, 'h', 102, 'l', 99.5, 'c', 101),
     jsonb_build_object('t', to_char((t0 + interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 101, 'h', 104, 'l', 96, 'c', 100)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   perform track_outcomes();
   select * into r from signals where id = sid;
   assert r.status = 'stopped' and r.result_r = -1.00, 'stopped at -1R: ' || r.status || ' ' || coalesce(r.result_r::text, 'null');
@@ -90,10 +94,12 @@ begin
   update signals set status = 'cancelled', closed_at = now() where asset_id = a and not is_sample and status in ('active', 'tp1_hit', 'tp2_hit');
   delete from candles where asset_id = a and timeframe = '1h';
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, tp2, tp3, status, is_sample, published_at, expires_at)
-  values (a, 'buy', '1h', 100, 97, 103, 106, 109, 'active', false, t0, now() - interval '1 minute') returning id into sid;
+  values (a, 'buy', '1h', 100, 97, 103, 106, 109, 'active', false, t0, t0 + interval '1 hour') returning id into sid;
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(
     jsonb_build_object('t', to_char((t0 - interval '2 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 110, 'l', 90, 'c', 100),
-    jsonb_build_object('t', to_char((t0 + interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 98, 'h', 99, 'l', 98, 'c', 98.5)));
+    jsonb_build_object('t', to_char(t0 at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 98, 'h', 99, 'l', 98, 'c', 98.5)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   perform track_outcomes();
   select * into r from signals where id = sid;
   assert r.status = 'cancelled' and r.result_r is null, 'never entered is cancelled with no result: ' || r.status;
@@ -107,10 +113,12 @@ begin
   update signals set status = 'cancelled', closed_at = now() where asset_id = a and not is_sample and status in ('active', 'tp1_hit', 'tp2_hit');
   delete from candles where asset_id = a and timeframe = '1h';
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, tp2, tp3, status, is_sample, published_at, expires_at)
-  values (a, 'buy', '1h', 100, 97, 103, 106, 109, 'active', false, t0, now() - interval '1 minute') returning id into sid;
+  values (a, 'buy', '1h', 100, 97, 103, 106, 109, 'active', false, t0, t0 + interval '2 hours') returning id into sid;
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(
     jsonb_build_object('t', to_char((t0) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100.5, 'h', 101, 'l', 99.5, 'c', 100.5),
     jsonb_build_object('t', to_char((t0 + interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100.5, 'h', 101.5, 'l', 100, 'c', 101.5)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   perform track_outcomes();
   select * into r from signals where id = sid;
   assert r.status = 'expired' and r.result_r = 0.00, 'expired at 0R: ' || r.status || ' ' || coalesce(r.result_r::text, 'null');
@@ -131,6 +139,8 @@ begin
     jsonb_build_object('t', to_char((t0) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 101, 'h', 102, 'l', 99.5, 'c', 101),
     jsonb_build_object('t', to_char((t0 + interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 101, 'h', 103.5, 'l', 100.5, 'c', 103),
     jsonb_build_object('t', to_char((t0 + interval '2 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 103, 'h', 103.2, 'l', 96.5, 'c', 97)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   perform track_outcomes();
   select * into r1 from signals where id = s1;
   assert r1.status = 'stopped' and r1.highest_tp = 1 and r1.result_r = 1.00,
@@ -140,11 +150,13 @@ begin
   delete from candles where asset_id = a and timeframe = '4h';
   update signals set status = 'stopped' where id = s1;
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, tp2, tp3, status, is_sample, published_at, expires_at)
-  values (a, 'sell', '4h', 100, 103, 97, 94, 91, 'active', false, t0 - interval '10 hours', now() + interval '1 day') returning id into s2;
+  values (a, 'sell', '4h', 100, 103, 97, 94, 91, 'active', false, date_trunc('day', t0) - interval '12 hours', now() + interval '1 day') returning id into s2;
   perform upsert_candles(a, '4h', 'test', jsonb_build_array(
-    jsonb_build_object('t', to_char((t0 - interval '10 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 99, 'h', 100.5, 'l', 98.5, 'c', 99),
-    jsonb_build_object('t', to_char((t0 - interval '6 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 99, 'h', 99.5, 'l', 93.5, 'c', 94),
-    jsonb_build_object('t', to_char((t0 - interval '2 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 94, 'h', 103.5, 'l', 94, 'c', 103)));
+    jsonb_build_object('t', to_char((date_trunc('day', t0) - interval '12 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 99, 'h', 100.5, 'l', 98.5, 'c', 99),
+    jsonb_build_object('t', to_char((date_trunc('day', t0) - interval '8 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 99, 'h', 99.5, 'l', 93.5, 'c', 94),
+    jsonb_build_object('t', to_char((date_trunc('day', t0) - interval '4 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 94, 'h', 103.5, 'l', 94, 'c', 103)));
+  update candles set validated_close_at = open_time + interval '4 hours', response_arrived_at = now()
+    where asset_id = a and timeframe = '4h' and source = 'test' and is_final and open_time + interval '4 hours' <= now();
   perform track_outcomes();
   select * into r2 from signals where id = s2;
   assert r2.status = 'stopped' and r2.highest_tp = 2 and r2.result_r = 2.00,
@@ -211,16 +223,22 @@ end $$;
 
 -- test: a person's record counts only signals published after they joined, in the markets they trade
 do $$
-declare u uuid := gen_random_uuid(); u_new uuid := gen_random_uuid(); a1 uuid; a2 uuid; n int; st record;
+declare
+  u uuid := gen_random_uuid();
+  u_forex uuid := gen_random_uuid();
+  u_new uuid := gen_random_uuid();
+  a1 uuid; a2 uuid; n int; st record;
 begin
   select id into a1 from assets where symbol = 'DOGE/USDT';
   select id into a2 from assets where symbol = 'EUR/USD';
   update signals set is_sample = true where not is_sample;
-  insert into auth.users (id, email, instance_id, aud, role) values (u, 'stats-a@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated'),
-                                                              (u_new, 'stats-b@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated');
-  update profiles set created_at = now() - interval '3 days' where id = u;
+  insert into auth.users (id, email, instance_id, aud, role) values
+    (u, 'stats-a@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated'),
+    (u_forex, 'stats-forex@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated'),
+    (u_new, 'stats-b@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated');
+  update profiles set created_at = now() - interval '3 days' where id in (u, u_forex);
   update profiles set created_at = now() where id = u_new;
-  insert into user_markets (user_id, asset_class) values (u, 'crypto'), (u_new, 'crypto');
+  insert into user_markets (user_id, asset_class) values (u, 'crypto'), (u_forex, 'forex'), (u_new, 'crypto');
 
   -- Published before u joined: not theirs. Published after, crypto: theirs. Published after, forex: not their market.
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, status, highest_tp, result_r, is_sample, published_at, closed_at)
@@ -228,15 +246,30 @@ begin
          (a1, 'buy', '4h', 100, 97, 103, 'stopped', 1, 1.00, false, now() - interval '2 days', now() - interval '1 day'),
          (a2, 'buy', '1h', 1.10, 1.09, 1.11, 'stopped', 0, -1.00, false, now() - interval '2 days', now() - interval '1 day');
 
+  assert not has_table_privilege('anon', 'public.signal_stats', 'SELECT'), 'anonymous callers cannot read the view';
+  set local role authenticated;
   perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
-  select * into st from signal_stats where period = 'all' and asset_class = 'all' and symbol = 'all';
-  assert st.closed_count = 1 and st.wins = 1 and st.net_r = 1.00, 'joined user sees only their own crypto signal: ' || coalesce(row_to_json(st)::text, 'no row');
+  assert not exists (select from public.signal_stats), 'unaccepted callers see no statistics';
+  perform public.accept_terms((select value from public.app_flags where key='terms_version'));
+  select * into st from public.signal_stats where period = 'all' and asset_class = 'all' and symbol = 'all';
+  assert st.closed_count = 1 and st.wins = 1 and st.net_r = 1.00, 'crypto account sees only the eligible crypto signal';
+  assert not exists (select 1 from public.signal_stats where asset_class = 'forex'), 'crypto account does not see forex statistics';
+  assert not exists (select 1 from public.profiles where id = u_forex), 'crypto account cannot read the other profile';
+  assert not exists (select 1 from public.user_markets where user_id = u_forex), 'crypto account cannot read the other markets';
+
+  perform set_config('request.jwt.claims', json_build_object('sub', u_forex, 'role', 'authenticated')::text, true);
+  perform public.accept_terms((select value from public.app_flags where key='terms_version'));
+  select * into st from public.signal_stats where period = 'all' and asset_class = 'all' and symbol = 'all';
+  assert st.closed_count = 1 and st.losses = 1 and st.net_r = -1.00, 'forex account sees only the eligible forex signal';
+  assert not exists (select 1 from public.signal_stats where asset_class = 'crypto'), 'forex account does not see crypto statistics';
 
   perform set_config('request.jwt.claims', json_build_object('sub', u_new, 'role', 'authenticated')::text, true);
+  perform public.accept_terms((select value from public.app_flags where key='terms_version'));
   select count(*) into n from signal_stats;
   assert n = 0, 'a brand new user has no statistics, found ' || n || ' rows';
 
   perform set_config('request.jwt.claims', '', true);
   select count(*) into n from signal_stats;
   assert n = 0, 'no signed-in user means no statistics';
+  reset role;
 end $$;

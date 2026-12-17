@@ -195,27 +195,33 @@ async function removeDeviceToken(account: AccountScope, signal: AbortSignal) {
 }
 
 // A push can only open these screens, and only with plain string parameters. Anything else goes to the notifications list.
-const PUSH_ROUTES = new Set(['/signal/[id]', '/news/[id]', '/asset/[symbol]', '/notifications']);
+function pushRoute(value: unknown) {
+  if (!value || typeof value !== 'object' || !('pathname' in value) || typeof value.pathname !== 'string') return null;
+  const params = 'params' in value ? value.params : null;
+  const valid = (part: unknown): part is string => typeof part === 'string' && part.length > 0 && part.length <= 80;
+  if (params && typeof params === 'object' && !Array.isArray(params)) {
+    if (value.pathname === '/signal/[id]' && 'id' in params && valid(params.id)) {
+      return { pathname: '/signal/[id]' as const, params: { id: params.id } };
+    }
+    if (value.pathname === '/news/[id]' && 'id' in params && valid(params.id)) {
+      return { pathname: '/news/[id]' as const, params: { id: params.id } };
+    }
+    if (value.pathname === '/asset/[symbol]' && 'symbol' in params && valid(params.symbol)) {
+      return { pathname: '/asset/[symbol]' as const, params: { symbol: params.symbol } };
+    }
+  }
+  return '/notifications' as const;
+}
 
-export function listenNotificationTaps(account: AccountScope): () => void {
+export function listenNotificationTaps(account: AccountScope, allowed = () => true): () => void {
   if (Platform.OS === 'web') return () => undefined;
   const sub = Notifications.addNotificationResponseReceivedListener((response) => {
-    if (!isCurrent(account)) return;
-    const data = response.notification.request.content.data as
-      | { pathname?: unknown; params?: unknown }
-      | undefined;
-    if (typeof data?.pathname !== 'string') return;
-    if (!PUSH_ROUTES.has(data.pathname)) {
-      router.navigate('/notifications');
-      return;
-    }
-    const raw = data.params && typeof data.params === 'object' ? (data.params as Record<string, unknown>) : {};
-    const params: Record<string, string> = {};
-    for (const [key, value] of Object.entries(raw)) {
-      if (typeof value === 'string' && value.length <= 80) params[key] = value;
-    }
+    if (!isCurrent(account) || !allowed()) return;
+    const route = pushRoute(response.notification.request.content.data);
+    if (route === null) return;
     try {
-      router.push({ pathname: data.pathname as never, params });
+      if (route === '/notifications') router.navigate(route);
+      else router.push(route);
     } catch {
       router.navigate('/notifications');
     }

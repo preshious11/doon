@@ -1,23 +1,8 @@
-// Read-only logical backup of the production database, written OUTSIDE the repo and outside Supabase.
-//   node supabase/dev/backup.js [--out C:\path\to\folder] [--label before-migration-123] [--force] [--full]
-// Every table's rows (NDJSON, one file per table) plus the live definitions and a MANIFEST with row counts. Secrets in the Vault are not read.
-// Restore: node supabase/dev/restore-check.js <dump folder>   (loads it into doon_test and compares row counts)
-//
-// Rate limit: at most one dump per 24 hours. Pass --force to bypass (forced runs are logged in the MANIFEST).
-//   apply-migration.js and deploy-function.js pass --force so every deploy always gets its own snapshot.
-//   The daily scheduled run does not pass --force, so it is silently skipped if one already ran today.
-//
-// Slim vs full:
-//   Default (slim): excludes rebuildable operational tables (candles, provider_calls, ingest_requests, rule_runs).
-//   --full: includes all tables. Use for the weekly archive dump.
-//
-// Excluded tables (rebuildable — not needed for recovery):
-//   public.candles         — refilled by the ingest-candles pg_cron job (every minute)
-//   public.provider_calls  — written per pipeline call; rebuilt automatically
-//   public.ingest_requests — written by the ingestion job; rebuilt automatically
-//   public.rule_runs       — dedup log rebuilt on every pipeline pass
-const fs = require('fs');
-const path = require('path');
+// Consistent logical archive. Never upload archives as ordinary CI artifacts.
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawn } = require('node:child_process');
+const { createHash } = require('node:crypto');
 const { Client } = require('pg');
 const { check, record } = require('./prod-gate.js');
 
@@ -33,6 +18,31 @@ function env(n) {
   if (!fs.existsSync(f)) return undefined;
   const l = fs.readFileSync(f, 'utf8').split(/\r?\n/).find((x) => x.startsWith(n + '='));
   return l ? l.slice(n.length + 1).trim() : undefined;
+}
+
+async function recentBackup(root, environment) {
+  const now = Date.now();
+  const archives = fs.readdirSync(root).filter(name => /^doon-backup-\d{8}T\d{6}Z\.private$/.test(name)).sort().reverse();
+  for (const name of archives) {
+    const directory = path.join(root, name);
+    demand(fs.lstatSync(directory).isDirectory(), 'backup_directory_invalid');
+    const manifestPath = path.join(directory, 'manifest.json');
+    const info = fs.lstatSync(manifestPath);
+    demand(info.isFile() && info.size <= 1024 * 1024, 'backup_manifest_invalid');
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    const completed = Date.parse(manifest.completedAt);
+    demand(manifest.environment === environment && manifest.includesVault === false &&
+      Number.isFinite(completed) && new Date(completed).toISOString() === manifest.completedAt &&
+      completed <= now, 'backup_manifest_invalid');
+    archiveInventory(manifest);
+    if (now - completed >= 24 * 3600000) continue;
+    const archive = path.join(directory, 'database.dump');
+    const stat = fs.lstatSync(archive);
+    demand(stat.isFile() && stat.size > 0 && stat.size === manifest.archiveBytes &&
+      await archiveHash(archive) === manifest.archiveSha256, 'backup_dump_corrupted');
+    return true;
+  }
+  return false;
 }
 const arg = (n) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
 const OUT = arg('--out') || process.env.DOON_BACKUP_DIR || path.join(process.env.USERPROFILE || process.env.HOME, 'doon-backups');
@@ -92,15 +102,12 @@ async function connect() {
   await c.query('set default_transaction_read_only = on');
   return c;
 }
-
-async function withRetry(fn) {
-  let last;
-  for (let i = 0; i < 4; i += 1) {
-    const c = await connect().catch((e) => { last = e; return null; });
-    if (!c) continue;
-    try { const r = await fn(c); await c.end().catch(() => undefined); return r; } catch (e) { last = e; await c.end().catch(() => undefined); }
-  }
-  throw last;
+function dump(args, env) {
+  return new Promise((resolve, reject) => {
+    const child = spawn('pg_dump', args, { env, shell: false, stdio: ['ignore', 'ignore', 'ignore'] });
+    child.once('error', reject);
+    child.once('close', code => code === 0 ? resolve() : reject(new Error()));
+  });
 }
 
 (async () => {

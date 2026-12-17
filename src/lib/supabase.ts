@@ -1,9 +1,17 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import { createClient } from '@supabase/supabase-js';
+import type { Database } from './database.generated';
 import { Platform } from 'react-native';
 import 'react-native-url-polyfill/auto';
 import { authTransition } from '@/state/account-scope';
+
+type PublicSchema = Database['public'];
+type MobileRpc = 'accept_terms' | 'account_preferences' | 'app_status' | 'begin_push_enrollment'
+  | 'complete_push_enrollment' | 'current_legal' | 'delete_my_account' | 'export_my_data'
+  | 'market_data_state' | 'new_push_installation' | 'push_binding_ack' | 'quiet_market_summary'
+  | 'report_app_error' | 'revoke_push_binding' | 'terms_status';
+type MobileDatabase = { public: Omit<PublicSchema, 'Functions'> & { Functions: Pick<PublicSchema['Functions'], MobileRpc> } };
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
 const key = process.env.EXPO_PUBLIC_SUPABASE_KEY ?? '';
@@ -82,7 +90,7 @@ const authStorage = {
   },
 };
 
-export const supabase = createClient(url, key, {
+export const supabase = createClient<MobileDatabase>(url, key, {
   auth: {
     storage: authStorage,
     autoRefreshToken: !isServer,

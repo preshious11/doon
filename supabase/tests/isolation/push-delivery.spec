@@ -11,7 +11,7 @@ setup {
     headers jsonb default jsonb_build_object(),timeout_milliseconds int default 5000) returns bigint language sql as $$
     insert into captured values(nextval('net.req_seq'),$1,$2) returning id
   $$;
-  insert into auth.users(id) select md5('push-test-'||u)::uuid from generate_series(0,20) u;
+  insert into auth.users(id,raw_user_meta_data) select md5('push-test-'||u)::uuid,jsonb_build_object('terms_version','2026-11-24') from generate_series(0,20) u;
   insert into push_tokens(user_id,token,device_platform)
     select md5('push-test-'||((i-1)/5))::uuid,'ExponentPushToken[synthetic-'||i||']','ios' from generate_series(1,101) i;
   insert into push_installations(id,generation,verifier) select id,id,sha256(convert_to(id::text,'UTF8')) from push_tokens where token like 'ExponentPushToken[synthetic-%';

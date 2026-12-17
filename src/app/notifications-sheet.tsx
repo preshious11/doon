@@ -6,17 +6,19 @@ import { getPermissionDetails, requestNotificationPermission } from '@/lib/notif
 import { switchStep } from '@/lib/notification-permission';
 import { useAuth } from '@/state/auth-context';
 import { useSetup } from '@/state/setup-context';
+import type { SaveResult } from '@/data/user-sync';
 import { useCopy } from '@/lib/copy';
+import { StateMessage } from '@/components/state-message';
 
 export default function NotificationsSheet() {
   const t = useCopy();
   const { account } = useAuth();
-  const { notifications, setNotification, setNotifications } = useSetup();
+  const { notifications, setNotification, setNotifications, loaded, loadFailed } = useSetup();
 
   // A switch keeps the person's choice either way. If the phone has notifications off, the switch also asks the system (when it
   // still can) or offers Settings (when it cannot). Settings is never opened without this tap.
-  const onSwitch = async (apply: () => void) => {
-    apply();
+  const onSwitch = async (apply: () => Promise<SaveResult>) => {
+    if ((await apply()).status !== 'success' || !isCurrent(account)) return;
     let step: ReturnType<typeof switchStep>;
     try {
       step = switchStep(await getPermissionDetails());
@@ -31,6 +33,10 @@ export default function NotificationsSheet() {
     if (isCurrent(account)) router.push('/notification-settings-sheet');
   };
 
+  if (!loaded || loadFailed) return <SheetFrame title="Notifications">
+    {loadFailed ? <StateMessage kind="error" title="Preferences unavailable" body="Go back and try again when your connection returns." />
+      : <StateMessage kind="loading" label="Loading preferences" />}
+  </SheetFrame>;
   return (
     <SheetFrame title="Notifications" subtitle={t('notifications.sheet.subtitle')}>
       <SheetGroup>

@@ -29,7 +29,8 @@ test('external sign-out invalidates the journal tree; refreshing the same user p
     'expo-font': { useFonts: () => [true] }, 'expo-splash-screen': { preventAutoHideAsync() {} },
     'expo-router': { Stack, DarkTheme: { colors: {} } }, 'expo-status-bar': {},
     '@/state/auth-context': { useAuth: () => ({ account: scope.currentAccount() }) },
-    '@/state/data-context': {}, '@/state/setup-context': {}, '@/lib/copy': {}, '@/theme': {},
+    '@/state/data-context': {}, '@/state/setup-context': {}, '@/state/terms-context': { TermsProvider: () => null },
+    '@/lib/copy': {}, '@/theme': {},
     '@/theme/theme-context': { useColors: () => ({}), useScheme: () => 'dark' },
     '@/components/app-status-gate': {}, '@/components/state-message': {}, '@/components/terms-gate': {}, '@/components/screen': { Screen: () => null },
     '@/utils/navigation-guard': {}, '@/lib/error-report': { installErrorReporting() {} },
@@ -56,7 +57,7 @@ test('external sign-out invalidates the journal tree; refreshing the same user p
 });
 
 test('a failed B profile load starts empty and a late A save cannot publish', async () => {
-  const scope = boundary(), pending = deferred(), prefs = {};
+  const scope = boundary(), pending = deferred(), prefs = {}; let notifiedMarkets;
   let auth, local;
   const react = {
     createContext: () => ({ Provider: 'Setup' }), useCallback: f => f, useMemo: f => f(),
@@ -70,12 +71,16 @@ test('a failed B profile load starts empty and a late A save cannot publish', as
   };
   const { SetupProvider } = load('src/state/setup-context.tsx', {
     react, 'react/jsx-runtime': jsx, './account-scope': scope, '@/data/prefs': { prefs },
+    '@/data/live': {touch() { notifiedMarkets = [...prefs.markets]; }},
     '@/state/auth-context': { useAuth: () => auth }, '@/state/data-context': { useData: () => ({ status: 'ready' }) },
-    '@/utils/haptics': {}, '@/data/user-sync': { saveDisplayName: () => pending.promise,
-      loadUserState: async id => {
-        if (id === 'B') throw Error('offline');
-        return { displayName: 'Private A', watchlist: ['A-symbol'], markets: [], platforms: [], onboardingDone: true };
-      } },
+    '@/utils/haptics': {}, 'react-native': {Alert:{alert:()=>{}}},
+    '@/data/user-sync': { preferenceSession: (account,publish) => ({
+      refresh: async () => {
+        if (account.userId === 'B') throw Error('offline');
+        publish({displayName:'Private A',watchlist:['A-symbol'],markets:['crypto'],platforms:[],onboardingDone:true});
+      },
+      mutate: async () => { await pending.promise; return {status:'success'}; },
+    }) },
   });
   function mount(id) {
     auth = { account: scope.switchAccount(id), session: { user: { email: id + '@example.test' } } };
@@ -87,6 +92,8 @@ test('a failed B profile load starts empty and a late A save cannot publish', as
   const a = mount('A');
   await tick();
   assert.equal(a.state[0].displayName, 'Private A');
+  assert.deepEqual(prefs.markets, ['crypto']);
+  assert.deepEqual(notifiedMarkets, ['crypto']);
   const save = a.value.setDisplayName('late A');
   const b = mount('B');
   assert.notEqual(a.key, b.key);
@@ -105,18 +112,20 @@ test('a delayed catalogue response cannot replace B statistics or refill the sig
   let response = pending.promise;
   const { loadCatalogue, store } = load('src/data/store.ts', {
     '@/state/account-scope': scope, '@/lib/rule-lessons': { ruleLessonRows: () => [] },
-    '@/lib/supabase': { supabase: { from: table => {
+    '@/lib/supabase': { supabase: { rpc: async () => ({ data: [] }), from: table => {
       const value = table === 'signal_stats' ? response : Promise.resolve({ data: [] });
       const chain = new Proxy({}, { get: (_, key) => key === 'then' ? value.then.bind(value) : () => chain });
       return chain;
     } } },
   });
+  const stats = symbol => ({ period: 'all', asset_class: 'crypto', symbol, closed_count: 1,
+    wins: 1, losses: 0, expired_count: 0, win_rate: 100, net_r: 1, avg_r: 1 });
   const old = loadCatalogue(scope.switchAccount('A'));
-  response = Promise.resolve({ data: ['B'] });
+  response = Promise.resolve({ data: [stats('B'), { ...stats('ignored'), period: null }] });
   await loadCatalogue(scope.switchAccount('B'));
-  pending.resolve({ data: ['A'] });
+  pending.resolve({ data: [stats('A')] });
   await old;
-  assert.equal(store.get().stats[0], 'B');
+  assert.deepEqual(Array.from(store.get().stats, row => row.symbol), ['B']);
   const b = scope.currentAccount();
   scope.switchAccount(null);
   store.clear();
@@ -167,6 +176,31 @@ test('late notification hydration and taps from A cannot change B read state', a
   assert.equal(read.isNotificationUnread('A-read', 1), true);
   assert.equal(read.isNotificationUnread('B-read', 1), false);
   assert.deepEqual(JSON.parse(storage.values.get('doon:account:B:notifications-read')).readIds, ['B-read']);
+});
+
+test('a notification response from an obsolete terms version cannot open content', () => {
+  const scope = boundary(), account = scope.switchAccount('A');
+  let allowed = true, tap;
+  const routes = [];
+  const api = load('src/lib/notifications.ts', {
+    '@/state/account-scope': scope, 'expo-constants': {},
+    'expo-router': { router: { push: route => routes.push(route), navigate: route => routes.push(route) } },
+    'react-native': { Platform: { OS: 'ios' } }, '@react-native-async-storage/async-storage': {},
+    '@/lib/notification-permission': {}, '@/lib/push-binding': {},
+    'expo-notifications': { setNotificationHandler() {}, addNotificationResponseReceivedListener: callback => {
+      tap = callback; return { remove() {} };
+    } },
+  });
+  api.listenNotificationTaps(account, () => allowed);
+  const response = { notification: { request: { content: { data: { pathname: '/signal/[id]', params: { id: 'synthetic' } } } } } };
+  tap(response);
+  assert.equal(routes.length, 1);
+  response.notification.request.content.data.params.id = { unsafe: true };
+  tap(response);
+  assert.equal(routes[1], '/notifications');
+  allowed = false;
+  tap(response);
+  assert.equal(routes.length, 2);
 });
 
 test('auth events win over stale bootstrap; failed logout keeps the session and exposes failure', async () => {

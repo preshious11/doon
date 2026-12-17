@@ -31,8 +31,8 @@ setup
   begin
     insert into assets(symbol,name,asset_class) values (symbol_name,symbol_name,'crypto') on conflict (symbol) do nothing;
     select id into strict asset from assets where symbol = symbol_name;
-    insert into candles(asset_id,timeframe,open_time,open,high,low,close,source,is_final)
-      values (asset,'1h',t,100,101,99,100,'test',true) on conflict do nothing;
+    insert into candles(asset_id,timeframe,open_time,open,high,low,close,source,is_final,validated_close_at)
+      values (asset,'1h',t,100,101,99,100,'test',true,t + interval '1 hour') on conflict do nothing;
     insert into signal_candidates(asset_id,direction,timeframe,rule,candle_open_time,entry_price,stop_loss,tp1,tp2,tp3,atr,
                                   status,reviewed_by,reviewed_at,vetted_at,source_ref)
       values (asset,'buy','1h',rule_name,t,100,97,103,106,109,2,'accepted','test',now(),now(),label);
@@ -72,7 +72,7 @@ setup { set plpgsql.check_asserts = on; }
 step begin_a { begin; }
 step publish { do $$ begin assert publish_approved() = 1; end $$; }
 step reject { select reject_candidate((select id from signal_candidates where source_ref='first'),'reviewer','test'); }
-step pending { update signal_candidates set status='pending', reviewed_by=null, vetted_at=null; }
+step pending { update signal_candidates set status='pending', reviewed_by=null, reviewed_at=null, vetted_at=null; }
 step vet { do $$ begin assert vet_pending() = 1; end $$; }
 step global_cap { update vetting_settings set value='1' where key='max_active_signals'; }
 step class_cap { update vetting_settings set value='1' where key='max_active_per_class_dir'; }
@@ -90,6 +90,54 @@ step asset_full { select check_rejection('not published: an active signal alread
 step none { select check_records(0); }
 step bad_insert { create trigger injected before insert on signals for each row execute function fail_write(); }
 step bad_link { create trigger injected before update of published_signal_id on signal_candidates for each row execute function fail_write(); }
+step auto_failure {
+  do $$ begin
+    begin perform vet_pending(); raise exception 'automatic publication unexpectedly returned';
+    exception when sqlstate 'ZX104' then null; end;
+    perform check_records(0);
+    assert (select status='pending' and vetted_at is null and reviewed_at is null
+                   and reviewed_by is null and vet_notes is null and published_signal_id is null
+            from signal_candidates where source_ref='first');
+  end $$;
+}
+step stock_close {
+  -- Exercise the real exchange calendar at fixed session times independently of the test clock.
+  alter function market_open_at(text,text,timestamptz) rename to fixture_market_open_at;
+  create function market_open_at(p_class text, p_kind text, at timestamptz) returns boolean
+  language sql stable as $$
+    select fixture_market_open_at(p_class, p_kind, current_setting('doon.test_session_at')::timestamptz)
+  $$;
+  set doon.test_session_at = '2026-12-14 21:01:00+00';
+  update vetting_settings set value = '0.25' where key = 'max_publish_delay_fraction';
+  update assets set asset_class='stock' where symbol='TEST104-A';
+  update signal_candidates set candle_open_time=now()-interval '61 minutes' where source_ref='first';
+  update candles set open_time=c.candle_open_time from signal_candidates c where candles.asset_id=c.asset_id;
+  do $$ begin
+    assert vet_setting('max_candidate_age_bars', 'stock') = 24;
+    assert not market_open_at('stock', null, now());
+    assert vet_pending() = 0;
+    assert (select status='pending' and vetted_at is null and rejection_reason is null from signal_candidates);
+    perform check_records(0);
+  end $$;
+}
+step stock_reopen {
+  set doon.test_session_at = '2026-12-15 15:31:00+00';
+  -- A new validated bar can restore vetting after reopening. The deferred bar still misses its deadline.
+  update signal_candidates set candle_open_time=now()-interval '18 hours 30 minutes' where source_ref='first';
+  update candles set open_time=c.candle_open_time, validated_close_at=c.candle_open_time+interval '1 hour'
+    from signal_candidates c where candles.asset_id=c.asset_id;
+  insert into candles(asset_id,timeframe,open_time,open,high,low,close,source,is_final,validated_close_at)
+    select asset_id,'1h',now()-interval '1 hour',100,101,99,100,'fixture',true,now() from signal_candidates;
+  insert into latest_prices(asset_id,price,change_24h_pct,fetched_at,is_sample)
+    select asset_id,100,0,now(),false from signal_candidates;
+  do $$ declare candidate uuid := (select id from signal_candidates); begin
+    assert market_open_at('stock', null, now());
+    assert vet_candidate(candidate) is null;
+    assert vet_pending() = 1;
+    perform check_rejection('not published: too late: the candle closed 1050 minutes ago');
+    perform check_records(0);
+  end $$;
+}
 step failure {
   do $$ begin
     begin perform publish_approved(); raise exception 'publication unexpectedly returned';
@@ -112,6 +160,16 @@ step fixed_snapshot {
 session b
 setup { set plpgsql.check_asserts = on; }
 step retry { do $$ begin assert publish_approved() = 0; end $$; }
+step retry_vet { do $$ begin assert vet_pending() = 0; end $$; }
+step competing_approval {
+  do $$ declare candidate uuid := (select id from signal_candidates); begin
+    begin perform approve_candidate(candidate,'competing reviewer');
+      raise exception 'competing approval succeeded';
+    exception when raise_exception then
+      if sqlerrm <> format('candidate %s is not waiting for review', candidate) then raise; end if;
+    end;
+  end $$;
+}
 step more { do $$ begin assert publish_approved() = 1; end $$; }
 step late_review {
   do $$ declare candidate uuid := (select id from signal_candidates); begin
@@ -146,3 +204,7 @@ permutation begin_a publish same_asset retry commit_a asset_full one
 permutation bad_insert failure restore_insert publish retry one
 permutation bad_link failure restore_link publish retry one
 permutation fixed_snapshot publish one
+permutation pending begin_a vet retry_vet commit_a one
+permutation pending begin_a vet competing_approval commit_a one
+permutation pending bad_link auto_failure restore_link vet retry one
+permutation pending stock_close stock_reopen

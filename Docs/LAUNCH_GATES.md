@@ -1,5 +1,21 @@
 # Launch gates (state of 17 Dec 2026)
 
+For the integrated candidate, collect these approvals independently:
+
+| Gate | Required evidence |
+| --- | --- |
+| Local integration | Combined offline, PostgreSQL, schema drift, frozen Edge, isolation, and genuine Vault evidence from the candidate. |
+| Remote required CI | Successful edge, offline and postgres jobs for the exact revision and approved manifests. |
+| Owner policies | Disposition for the decisions in [architecture](ARCHITECTURE.md). |
+| Hosted Supabase | Approved staging target, verified TLS and identity, migration and Edge acceptance. Local Vault tests do not cover this. |
+| Device and Realtime | Device push and receipt reconciliation, protected Realtime including reconnect and DELETE, terms and account switching. |
+| Recovery | Private backup integrity and scratch restore rehearsal against the release. |
+| Authorization | Explicit owner approval, approved workflows, and signed staging attestation before any production promotion. |
+
+Both deployment workflows and the direct hosted deployment CLI remain disabled.
+
+## Historical planning snapshot, 17 Dec 2026
+
 Status: DONE, OPEN (someone must still act), BLOCKED (cannot move until another thing is done). "Who" says who must act.
 
 | # | Gate | Status | Who | Notes |

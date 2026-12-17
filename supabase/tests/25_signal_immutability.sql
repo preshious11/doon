@@ -154,6 +154,8 @@ begin
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(
     jsonb_build_object('t', to_char(t0 at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 101, 'h', 102, 'l', 99.5, 'c', 101),
     jsonb_build_object('t', to_char((t0 + interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 101, 'h', 103.5, 'l', 100.5, 'c', 103)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   perform track_outcomes();
   assert (select status from signals where id = sid) = 'tp1_hit', 'the outcome worker still moves the status';
   assert (select entry_price from signals where id = sid) = 100, 'and leaves the levels alone';
@@ -169,6 +171,8 @@ end $$;
 do $$
 declare a uuid; sid uuid; u uuid := gen_random_uuid(); n int;
 begin
+  perform set_config('request.jwt.claim.sub',gen_random_uuid()::text,true);
+  insert into auth.users(id,raw_user_meta_data) values(auth.uid(),jsonb_build_object('terms_version',(select value from app_flags where key='terms_version')));
   select id into a from assets where asset_class = 'crypto' limit 1;
   update signals set status = 'cancelled', closed_at = now() where asset_id = a and not is_sample and status in ('active', 'tp1_hit', 'tp2_hit');
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, status, is_sample, published_at, expires_at)

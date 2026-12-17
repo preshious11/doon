@@ -1,7 +1,8 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import type { Database } from '../../../src/lib/database.generated.ts';
 
-import { generateExplanations, generateCloseTexts, flushRequestLog } from './ai-text.ts';
+import { generateExplanations, generateCloseTexts, flushRequestLog, type RequestLog } from './ai-text.ts';
 import { ingestExternalProviders } from './providers.ts';
 import { refreshSentiment } from './sentiment.ts';
 
@@ -23,7 +24,7 @@ function timingSafeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = 8000): Promise<Response> {
+async function fetchWithTimeout(url: string, init: RequestInit = {}, timeoutMs = 8000): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -33,15 +34,12 @@ async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = 8000
   }
 }
 
-type StepResult = { status: 'success' | 'skipped' | 'failed'; data?: unknown; error?: string };
-
 serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
 
-  const startedAt = new Date().toISOString();
-  const results: Record<string, StepResult> = {};
+  if (req.method !== "POST") return new Response(null, { status: 405 });
 
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
@@ -69,119 +67,91 @@ serve(async (req: Request) => {
       });
     }
 
-    const supabase = createClient(supabaseUrl, supabaseServiceKey, {
+    let body: unknown;
+    try { body = await req.json(); } catch { return new Response(null, { status: 400 }); }
+    const candidate = body && typeof body === 'object' && 'run_id' in body ? body.run_id : null;
+    if (typeof candidate !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(candidate)) {
+      return new Response(null, { status: 400 });
+    }
+    const run = candidate;
+    const supabase = createClient<Database>(supabaseUrl, supabaseServiceKey, {
       auth: { persistSession: false },
+      global: { headers: { 'x-doon-run': run } },
     });
+    const started = await supabase.rpc('pipeline_start', { p_run: run });
+    if (started.error || typeof started.data !== 'boolean') throw new Error('start_failed');
+    if (!started.data) return Response.json({ run_id: run, state: 'not_acquired' }, { status: 409 });
 
-    // Helper to safely execute an RPC step without crashing the pipeline
-    async function runRpc(stepName: string, rpcName: string, params?: Record<string, unknown>) {
+    const diagnostics: RequestLog = [];
+    type Counts = { stored: number; failed: number; skipped?: number; attempted?: number; rate_limited?: number };
+    const optional: Record<string, Counts & { state: string; ms: number }> = {};
+
+    async function runRpc(name: string) {
+      const { data, error } = await supabase.rpc('pipeline_stage', { p_run: run, p_stage: name });
+      if (error || data !== true) throw new Error('stage_unavailable');
+    }
+
+    async function measure(name: string, operation: () => Promise<Counts>) {
+      const start = performance.now();
+      let counts: Counts;
       try {
-        const { data, error } = await supabase.rpc(rpcName, params ?? {});
-        if (error) {
-          results[stepName] = { status: 'failed', error: error.message };
-        } else {
-          results[stepName] = { status: 'success', data };
-        }
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : String(err);
-        results[stepName] = { status: 'failed', error: msg };
+        counts = await operation();
+      } catch {
+        counts = { stored: 0, failed: 1 };
       }
+      let state = 'success';
+      if (counts.failed || counts.rate_limited) state = 'failed';
+      else if (counts.skipped && !counts.stored) state = 'skipped';
+      optional[name] = { ...counts, state, ms: Math.round(performance.now() - start) };
     }
 
-    // 1. Ingest candles (crypto from Binance/Bybit + stocks/forex from Twelve Data within budget)
-    await runRpc('ingest_candles', 'ingest_candles');
-
-    // 1b. Modular free-tier external adapters (FreeCryptoAPI, Alpha Vantage, Finnhub) with TTL cache
-    try {
-      results['external_providers'] = { status: 'success', data: await ingestExternalProviders(supabase) };
-    } catch (extErr: unknown) {
-      results['external_providers'] = {
-        status: 'failed',
-        error: extErr instanceof Error ? extErr.message : String(extErr),
+    await runRpc('ingest_candles');
+    await measure('external_providers', () => ingestExternalProviders(supabase));
+    await runRpc('collect_candidates');
+    await runRpc('vet_pending');
+    await runRpc('publish_approved');
+    await measure('ai_explanations', async () => {
+      const report = await generateExplanations(supabase, geminiKey, diagnostics);
+      const { fresh, retry } = report;
+      return {
+        attempted: fresh.tried + retry.tried,
+        stored: fresh.ready + retry.ready,
+        rate_limited: fresh.limited + retry.limited,
+        failed: fresh.failed + retry.failed + fresh.waiting + retry.waiting - fresh.limited - retry.limited,
+        skipped: Number('note' in report && Boolean(report.note)),
       };
-    }
-
-    // 2. Evaluate rule engine on freshly closed candles (EMA cross, 20-bar breakout)
-    await runRpc('collect_candidates', 'collect_candidates');
-
-    // 3. Vet pending candidates (auto-promotes to 'accepted' and calls publish_approved when auto_publish = true)
-    await runRpc('vet_pending', 'vet_pending');
-
-    // 4. Publish any remaining approved candidates
-    await runRpc('publish_approved', 'publish_approved');
-
-    // 4b. The explanation is written after the signal is published. The facts are already stored with the candidate and the signal is already
-    //     live with them; this tries to add the words, then retries the ones that are due. A signal never waits for its text.
+    });
+    await runRpc('track_outcomes');
+    await runRpc('detect_alerts');
+    await runRpc('dispatch_pushes');
+    await measure('ai_close_text', async () => {
+      const stats = await generateCloseTexts(supabase, geminiKey, diagnostics);
+      return { attempted: stats.tried, stored: stats.ready, rate_limited: stats.limited,
+        failed: stats.failed + stats.waiting - stats.limited, skipped: Number(Boolean(stats.note)) };
+    });
     try {
-      results['ai_explanations'] = { status: 'success', data: await generateExplanations(supabase, geminiKey) };
-    } catch (aiErr: unknown) {
-      results['ai_explanations'] = { status: 'failed', error: aiErr instanceof Error ? aiErr.message : String(aiErr) };
+      await flushRequestLog(supabase, diagnostics);
+    } catch {
+      optional.ai_explanations.state = 'failed';
+      optional.ai_explanations.failed++;
     }
-
-    // 5. Track outcomes for active signals (TP1, TP2, TP3, Stop Loss, Expiry)
-    await runRpc('track_outcomes', 'track_outcomes');
-
-    // 6. Detect move and economic event alerts
-    await runRpc('detect_alerts', 'run_alert_detector');
-
-    // 7. Dispatch pending push notifications
-    await runRpc('dispatch_pushes', 'dispatch_pending_pushes');
-
-    // 8. How a signal closed: written once, when it closes.
-    try {
-      results['ai_close_text'] = { status: 'success', data: await generateCloseTexts(supabase, geminiKey) };
-    } catch (aiErr: unknown) {
-      results['ai_close_text'] = { status: 'failed', error: aiErr instanceof Error ? aiErr.message : String(aiErr) };
-    }
-    await flushRequestLog(supabase);
-
-    // 9. The Bitcoin fear and greed index, at most once every three hours. A failure here never touches signals.
-    try {
-      const fetchJson = async (url: string) => {
-        const response = await fetchWithTimeout(url, { headers: { accept: 'application/json' } });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    await measure('sentiment', async () => {
+      const result = await refreshSentiment(supabase as unknown as Parameters<typeof refreshSentiment>[0], async url => {
+        const response = await fetchWithTimeout(url);
+        if (!response.ok) throw new Error('provider_unavailable');
         return response.json();
-      };
-      const outcome = await refreshSentiment(supabase as unknown as Parameters<typeof refreshSentiment>[0], fetchJson);
-      results['sentiment'] = { status: outcome.status === 'failed' || outcome.status === 'bad_answer' ? 'failed' : 'success', data: outcome };
-    } catch (sentimentErr: unknown) {
-      results['sentiment'] = { status: 'failed', error: sentimentErr instanceof Error ? sentimentErr.message : String(sentimentErr) };
+      });
+      return { attempted: Number(result.status !== 'fresh'), stored: Number(result.status === 'stored'),
+        failed: Number(['failed', 'bad_answer'].includes(result.status)), skipped: Number(result.status === 'fresh') };
+    });
+    const completed = await supabase.rpc('pipeline_finish', { p_run: run, p_optional: optional });
+    const state = completed.data;
+    if (completed.error || state === null || !['success', 'zero_work', 'partial_failure', 'required_failure', 'lease_lost'].includes(state)) {
+      throw new Error('finish_failed');
     }
-
-    return new Response(
-      JSON.stringify(
-        {
-          success: true,
-          started_at: startedAt,
-          completed_at: new Date().toISOString(),
-          results,
-        },
-        null,
-        2
-      ),
-      {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        status: 200,
-      }
-    );
-  } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : String(error);
-    return new Response(
-      JSON.stringify(
-        {
-          success: false,
-          started_at: startedAt,
-          completed_at: new Date().toISOString(),
-          error: message,
-          results,
-        },
-        null,
-        2
-      ),
-      {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        status: 500,
-      }
-    );
+    const status = state === 'required_failure' ? 503 : state === 'lease_lost' ? 409 : 200;
+    return Response.json({ run_id: run, state }, { status });
+  } catch {
+    return Response.json({ error: 'pipeline_unavailable' }, { status: 503 });
   }
 });

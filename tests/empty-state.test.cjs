@@ -2,11 +2,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('./helpers.cjs');
 
-const hours = load('src/lib/market-hours.ts', {});
-const { emptyReason, canShowAll } = load('src/lib/empty-state.ts', { '@/lib/market-hours': hours });
+const { emptyReason, canShowAll } = load('src/lib/empty-state.ts');
 
-const saturday = new Date('2026-11-28T15:00:00Z');
-const mondayNoon = new Date('2026-11-30T17:00:00Z'); // 12:00 in New York, stocks open
+const saturday = (market) => market === 'crypto';
+const mondayNoon = () => true;
 
 test('a chosen market that is closed says it is closed', () => {
   assert.deepEqual({ ...emptyReason('stocks', ['stocks', 'crypto'], saturday) }, { kind: 'closed', market: 'stocks' });
@@ -29,4 +28,9 @@ test('show all is offered only when it would show something else', () => {
   assert.equal(canShowAll('all', ['stocks', 'crypto']), false, 'already showing all');
   assert.equal(canShowAll('stocks', ['stocks']), false, 'only one market: all is the same list');
   assert.equal(canShowAll('stocks', ['stocks', 'crypto']), true);
+});
+
+test('missing or mixed server session evidence does not claim the market is closed', () => {
+  assert.equal(emptyReason('commodities', ['commodities'], () => undefined).kind, 'market');
+  assert.equal(emptyReason('all', ['indices', 'commodities'], (market) => market === 'indices' ? false : undefined).kind, 'default');
 });
