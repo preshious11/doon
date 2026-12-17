@@ -303,7 +303,7 @@ async function grantFixtures(client, config) {
     r_multiple raise_operator_alert reading_minutes_for reconcile_pipeline_requests reconcile_push_deliveries
     record_provider_call refresh_asset_quote refresh_signal_marks refresh_staleness regenerate_explanation
     reject_candidate report_app_error reserve_credits results_metrics rule_breakout rule_ema_cross run_alert_detector
-    store_news track_outcomes trim_old_candles upsert_candles upsert_external_quote_and_candidate vet_candidate
+    store_finnhub_stock_quote store_news tf_interval track_outcomes trim_old_candles upsert_candles upsert_external_quote_and_candidate vet_candidate write_market_quote
     vet_pending weekly_review check_signal_pipeline results_metrics`.split(/\s+/);
   const { rows } = await client.query(`
     select pg_catalog.format('grant execute on function %s to %I', p.oid::regprocedure, $2::text) as statement

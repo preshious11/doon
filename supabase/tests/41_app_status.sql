@@ -23,20 +23,27 @@ begin
     and not prosecdef and has_function_privilege(proowner, oid, 'EXECUTE')
   ), 'the function is invoker-only and its owner can execute it';
 
-  delete from operator_alerts where kind in ('egress_60pct', 'egress_80pct');
-  insert into app_flags(key,value) values ('egress_gb_this_month','2.99')
+  -- Seed a 5 GB budget so thresholds sit at 3 GB (60%) and 4 GB (80%).
+  insert into app_flags(key, value) values ('egress_monthly_budget_gb', '5.0')
     on conflict (key) do update set value = excluded.value;
+
+  -- Seed the ledger with 2.5 GB (50% of budget — below warning threshold).
+  delete from operator_alerts where kind in ('egress_60pct', 'egress_80pct');
+  delete from egress_ledger;
+  insert into egress_ledger(day, script, bytes) values (current_date, 'fixture', 2684354560);
   perform public.check_egress_guard();
   assert not exists (select from operator_alerts where kind in ('egress_60pct', 'egress_80pct'));
 
-  update app_flags set value = '3.00' where key = 'egress_gb_this_month';
+  -- Raise to exactly 3 GB (60% of budget) — warning threshold.
+  update egress_ledger set bytes = 3221225472;
   perform public.check_egress_guard();
   perform public.check_egress_guard();
   assert (select count(*) from operator_alerts where kind = 'egress_60pct') = 1, 'repeat notices are suppressed';
   assert exists (select from operator_alerts where kind = 'egress_60pct' and severity = 'warning' and text like '%3.00 GB%');
   assert not exists (select from operator_alerts where kind = 'egress_80pct');
 
-  update app_flags set value = '4.00' where key = 'egress_gb_this_month';
+  -- Raise to exactly 4 GB (80% of budget) — critical threshold.
+  update egress_ledger set bytes = 4294967296;
   perform public.check_egress_guard();
   assert exists (select from operator_alerts where kind = 'egress_80pct' and severity = 'critical' and text like '%4.00 GB%');
 end $$;
