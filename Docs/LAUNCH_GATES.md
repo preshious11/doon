@@ -1,4 +1,4 @@
-# Launch gates (state of 4 Dec 2026)
+# Launch gates (state of 17 Dec 2026)
 
 Status: DONE, OPEN (someone must still act), BLOCKED (cannot move until another thing is done). "Who" says who must act.
 
@@ -24,3 +24,5 @@ Status: DONE, OPEN (someone must still act), BLOCKED (cannot move until another 
 | 18 | Custom email sender | OPEN | Owner | Supabase built-in email is limited to a few messages an hour. Set a custom SMTP (for example Resend) in Authentication > Emails > SMTP, with a verified sending domain. |
 | 19 | Paid Supabase plan, paid Gemini tier, market data licences and attribution | OPEN | Owner | See Docs/COSTS.md. |
 | 20 | Store test account for reviewers | OPEN | Owner | Steps in Docs/STORE_PREP.md. |
+| 21 | DAU ceiling before delta sync | OPEN | Code | Current catalogue load: ~1,792 KB uncompressed per session (closed signals 1,427 KB, 79.6%). On a 3.5 GB/month ops budget this supports ≈ 68 daily active users. Delta sync (gate 22) must ship before launch if you expect more. Measured 2026-12-17 on local database. |
+| 22 | Delta sync: DELTA-SYNC-001 | OPEN | Code | Cache the catalogue on the phone; on each open, fetch only rows changed since last sync (`updated_at > last_sync`) for signals, prices, news and platforms. Cache closed-signal history locally; lazy-load older pages on demand. Send only the columns each screen needs. A returning user's session should transfer < 10 KB on a quiet day vs ~1,792 KB today. Required before the user count meaningfully exceeds 68 DAU. No UI or copy changes needed. |
