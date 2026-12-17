@@ -5,7 +5,8 @@ const { randomUUID } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const { migrations, demand, safeFailure } = require('../release/contract.cjs');
 const { inventory } = require('./inventory.cjs');
-const { verifyFixtureSource, allFixtureFiles } = require('../../supabase/dev/fixture-diagnostics');
+const { verifyFixtureSource, allFixtureFiles, vaultCase } = require('../../supabase/dev/fixture-diagnostics');
+const { ciContainerLabels, trackInterruption, verifyVault } = require('./postgres-vault.cjs');
 const image = 'postgres@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a';
 const name = 'doon109-ci-' + randomUUID();
 function docker(args, input) {
@@ -16,9 +17,11 @@ function docker(args, input) {
 const sql = (db, input) => docker(['exec', '-i', name, 'psql', '-Xq', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', db], input);
 const record = (check, status, rest = {}) => console.log(JSON.stringify({ check, status, ...rest }));
 async function main() {
+  const interruption = trackInterruption();
   let started = false; let failed = false;
+  let passed = 0, errors = 0, deferred = 0;
   try {
-    docker(['run', '--detach', '--name', name, '--network', 'none', '--memory', '1g', '--cpus', '2',
+    docker(['run', '--detach', '--name', name, '--network', 'none', '--memory', '1g', '--cpus', '2', ...ciContainerLabels(),
       '--tmpfs', '/var/lib/postgresql/data:rw,noexec,nosuid,size=768m', '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', image,
       '-c', 'listen_addresses=', '-c', 'max_connections=30']);
     started = true;
@@ -34,6 +37,7 @@ async function main() {
     demand(standins && !standins.includes('${'), 'standins_format_changed');
     sql('doon_109_seed', standins);
     for (const m of migrations(process.cwd())) {
+      await interruption.checkpoint();
       const body = fs.readFileSync('supabase/migrations/' + m.file, 'utf8').replace(/^create extension if not exists (pg_net|pg_cron)[^;]*;/gim, '-- isolated stand-in');
       sql('doon_109_seed', 'begin;\n' + body + '\ncommit;');
     }
@@ -42,19 +46,19 @@ async function main() {
     sql('doon_109_seed', 'create schema doon_fixture_helpers');
     record('migration-replay', 'passed');
     const inv = inventory(); record('fixture-inventory', inv.status, inv); failed ||= inv.status !== 'passed';
-    let passed = 0, errors = 0, unsupported = 0;
     for (const file of allFixtureFiles.keys()) {
       let cases;
       try { cases = verifyFixtureSource(file, fs.readFileSync('supabase/tests/' + file, 'utf8')); }
       catch { continue; } // Already a required failure in inventory, never counted as passed.
       for (const [i, item] of cases.entries()) {
-        if (file === '16_security.sql' && i === 2) { unsupported++; record('sql', 'unsupported', { file, case: i + 1, dependency: 'real-vault' }); continue; }
+        await interruption.checkpoint();
+        if (file === vaultCase.file && i + 1 === vaultCase.number) { deferred++; continue; }
         try { sql('doon_109_seed', 'begin; set local search_path=pg_catalog,public,extensions,pg_temp;\n' + item.sql + '\nrollback;'); passed++; }
         catch { errors++; record('sql', 'failed', { file, case: i + 1 }); }
       }
     }
-    record('sql-summary', errors || unsupported || inv.status !== 'passed' ? 'failed' : 'passed', { passed, failed: errors, unsupported });
-    failed ||= errors > 0 || unsupported > 0;
+    record('stand-in-sql-summary', errors || inv.status !== 'passed' ? 'failed' : 'complete', { passed, failed: errors, deferred });
+    failed ||= errors > 0 || deferred !== 1;
     const specs = { 'publication.spec': 'doon_104', 'push-delivery.spec': 'doon_102', 'push-ownership.spec': 'doon_103', 'release.spec': 'doon_109' };
     const actual = fs.readdirSync('supabase/tests/isolation').filter(f => f.endsWith('.spec'));
     demand(actual.length === Object.keys(specs).length && actual.every(f => Object.hasOwn(specs, f)), 'concurrency_inventory_changed');
@@ -64,6 +68,7 @@ async function main() {
       const cases = body.split(/\r?\n/).filter(l => l.startsWith('permutation '));
       demand(cases.length > 0, 'concurrency_permutations_missing');
       for (const permutation of cases) {
+        await interruption.checkpoint();
         const db = prefix + '_case_' + (++permutations);
         sql('postgres', 'create database ' + db + ' template doon_109_seed');
         try {
@@ -83,6 +88,20 @@ async function main() {
   finally {
     if (started) { try { docker(['rm', '--force', name]); } catch { failed = true; record('cleanup', 'failed'); } }
   }
+  let vaultPassed = false;
+  try {
+    await interruption.checkpoint();
+    await verifyVault();
+    vaultPassed = true;
+  } catch (e) {
+    record('vault', 'failed', { code: safeFailure(e) });
+  } finally {
+    interruption.close();
+  }
+  failed ||= !vaultPassed || interruption.interrupted;
+  record('sql-summary', failed ? 'failed' : 'passed', {
+    passed: passed + Number(vaultPassed), failed: errors + Number(!vaultPassed), unsupported: 0,
+  });
   if (failed) process.exitCode = 1;
 }
 if (require.main === module) void main();
