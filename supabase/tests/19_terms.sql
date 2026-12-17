@@ -1,6 +1,6 @@
 -- test: terms acceptance is recorded only through accept_terms, only for the current version, and only for the signed-in person
 do $$
-declare u uuid := gen_random_uuid(); current_version text; got record; failure_context text; n int;
+declare u uuid := gen_random_uuid(); current_version text; got record; failure_context text;
 begin
   select value into current_version from app_flags where key = 'terms_version';
   assert current_version is not null, 'a current terms version must be set';
@@ -38,23 +38,28 @@ begin
   exception when insufficient_privilege then
     assert sqlerrm = 'permission denied for table profiles', 'expected the profiles ACL denial';
   end;
-  update profiles set experience_level = null where id = u; -- columns the app saves stay writable
-
-  get diagnostics n = row_count;
-  assert n = 1, 'the app can update its own profile';
+  assert account_preferences('{"displayName":"Terms test"}',0)->>'status'='success',
+    'the app can update its own preferences through the revision boundary';
   reset role;
   assert exists (select 1 from profiles where id = u and terms_version = got.terms_version
     and terms_accepted_at = got.terms_accepted_at), 'the accepted version and time are unchanged';
   assert not has_function_privilege('anon', 'accept_terms(text)', 'EXECUTE'), 'anonymous users cannot accept terms';
 end $$;
 
--- test: changing the terms version asks everyone again
+-- test: a previously accepted terms version requires renewed acceptance
 do $$
-declare u uuid := gen_random_uuid(); old_version text;
+declare u uuid := gen_random_uuid(); current_version text; previous_version constant text := '2000-01-01-test';
 begin
-  select value into old_version from app_flags where key = 'terms_version';
+  select value into strict current_version from app_flags where key = 'terms_version';
+  assert current_version <> previous_version;
   insert into auth.users (id, email, instance_id, aud, role) values (u, 'terms2@test.local', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated');
-  update profiles set terms_version = old_version, terms_accepted_at = now() where id = u;
-  update app_flags set value = '2099-01-01' where key = 'terms_version';
-  assert (select terms_version is distinct from (select value from app_flags where key = 'terms_version') from profiles where id = u), 'after a new version is published the person has not accepted it';
+  -- The owner-only activation path is verified separately in isolation/terms.sql and terms.spec.
+  update profiles set terms_version = previous_version, terms_accepted_at = now() - interval '1 day' where id = u;
+  perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  assert not public.terms_eligible() and public.terms_status()->>'status' = 'required';
+  assert public.terms_status()->>'version' = current_version;
+  perform public.accept_terms(current_version);
+  assert public.terms_eligible();
+  reset role;
 end $$;

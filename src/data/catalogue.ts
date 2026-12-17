@@ -8,7 +8,7 @@ import { liveQuote } from './live';
 import { logoPlates } from './logo-plates';
 import { logos } from './logos';
 import { prefs } from './prefs';
-import { store, type AssetRow, type SignalRow } from './store';
+import { store, type AssetRow, type SignalMarkRow, type SignalRow } from './store';
 import { lessonRank } from './market-pills';
 import { tradeResult } from './trade-result';
 import type {
@@ -98,9 +98,21 @@ export function formatPrice(asset: AssetRow, value: number, withSymbol = true): 
 }
 
 // The live price when the feed has one, otherwise the last stored price.
-export function quoteOf(asset: AssetRow): { price: number; change: number } {
-  const live = liveQuote(asset.symbol);
-  return live ?? { price: Number(asset.latest_prices?.price ?? 0), change: Number(asset.latest_prices?.change_24h_pct ?? 0) };
+export function quoteOf(asset: AssetRow): { price: number; change: number; observedAt: string | null } {
+  const stored = asset.latest_prices;
+  const streamed = liveQuote(asset.symbol);
+  const observedAt = !stored?.is_sample && stored?.observed_at && Number.isFinite(Date.parse(stored.observed_at))
+    ? stored.observed_at : null;
+  if (streamed && (!observedAt || Date.parse(streamed.observedAt) >= Date.parse(observedAt))) return streamed;
+  return observedAt
+    ? { price: Number(stored?.price), change: Number(stored?.change_24h_pct ?? 0), observedAt }
+    : { price: 0, change: 0, observedAt: null };
+}
+
+export function marketSession(kind: MarketKind): boolean | undefined {
+  const assets = store.get().assets.filter((asset) => asset.asset_class === classOf[kind]);
+  if (assets.some((asset) => asset.market_open === true)) return true;
+  if (assets.length && assets.every((asset) => asset.market_open === false)) return false;
 }
 
 function changeOf(asset: AssetRow): { label: string; direction: Direction } {
@@ -148,7 +160,7 @@ function quote(asset: AssetRow): MarketQuote {
     price: showsMarketPrice(asset.asset_class) ? formatPrice(asset, quoteOf(asset).price) : '',
     changeLabel: showsMarketPrice(asset.asset_class) && quoteOf(asset).price > 0 ? change.label : undefined,
     direction: change.direction,
-    asOf: asset.latest_prices?.fetched_at ? ago(asset.latest_prices.fetched_at) : undefined,
+    asOf: observationLabel(quoteOf(asset).observedAt),
   };
 }
 
@@ -162,10 +174,14 @@ export function getTopMarkets(markets?: readonly MarketKind[]): MarketQuote[] {
 
 const OPEN: SignalRow['status'][] = ['active', 'tp1_hit', 'tp2_hit'];
 
-let marksCache: { source: unknown; map: Map<string, number> } | null = null;
-function marksById(): Map<string, number> {
+export function observationLabel(observedAt?: string | null): string | undefined {
+  return observedAt ? ago(observedAt) : undefined;
+}
+
+let marksCache: { source: unknown; map: Map<string, SignalMarkRow> } | null = null;
+function marksById(): Map<string, SignalMarkRow> {
   const source = store.get().marks;
-  if (marksCache?.source !== source) marksCache = { source, map: new Map(source.map((mark) => [mark.signal_id, Number(mark.price)])) };
+  if (marksCache?.source !== source) marksCache = { source, map: new Map(source.filter((mark) => mark.observed_at).map((mark) => [mark.signal_id, mark])) };
   return marksCache.map;
 }
 
@@ -173,7 +189,8 @@ function toSignal(row: SignalRow): Signal | null {
   const asset = assetById(row.asset_id);
   if (!asset) return null;
   const isCrypto = asset.asset_class === 'crypto';
-  const price = quoteOf(asset).price;
+  const quote = quoteOf(asset);
+  const price = quote.price;
   const fmt = (value: number | null) => (value === null ? '-' : formatPrice(asset, value));
   const reached = row.status === 'tp2_hit' ? 2 : row.status === 'tp1_hit' ? 1 : 0;
   const levels: SignalLevel[] = [
@@ -184,13 +201,13 @@ function toSignal(row: SignalRow): Signal | null {
     { label: 'TP 3', value: fmt(row.tp3), upcoming: true },
   ];
   const target = reached === 0 ? row.tp1 : reached === 1 ? (row.tp2 ?? row.tp1) : (row.tp3 ?? row.tp1);
-  // The trade's result is measured on the last final candle of the signal's own timeframe, the same for buys and sells.
+  // Use the observation that supplies the progress price, separately from the headline quote.
   const mark = marksById().get(row.id);
   // Until price has reached the entry there is no trade, so no profit, loss or progress is shown.
   const waiting = reached === 0 && !row.entry_reached_at;
   const entryExpired = waiting && isEntryExpired(row.published_at, row.timeframe);
   const validUntil = entryValidUntil(row.published_at, row.timeframe)?.toISOString();
-  const result = waiting ? null : tradeResult({ side: row.direction, entry: row.entry_price, stop: row.stop_loss, target, current: mark ?? (price > 0 ? price : null) });
+  const result = waiting ? null : tradeResult({ side: row.direction, entry: row.entry_price, stop: row.stop_loss, target, current: mark ? Number(mark.price) : (price > 0 ? price : null) });
   return {
     id: row.id,
     pair: asset.symbol,
@@ -218,7 +235,9 @@ function toSignal(row: SignalRow): Signal | null {
     reason: row.reason ?? undefined,
     explanation: explanationOf(row),
     isSample: row.is_sample,
-    asOf: asset.latest_prices?.fetched_at ? ago(asset.latest_prices.fetched_at) : undefined,
+    asOf: result ? observationLabel(mark?.observed_at ?? quote.observedAt) : undefined,
+    priceAsOf: isCrypto ? observationLabel(quote.observedAt) : undefined,
+    marketDataPending: Boolean(row.market_data_pending_reason),
   };
 }
 

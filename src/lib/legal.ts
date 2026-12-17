@@ -8,6 +8,14 @@ export type LegalReady = { status: 'ready'; version: string; documents: LegalVie
 export type LegalState = { status: 'loading' } | { status: 'error' } | LegalReady;
 
 type Row = { kind: 'terms' | 'privacy'; version: string; title: string; updated_label: string; sections: { heading: string; body: string }[] };
+const nonempty = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
+function legalRow(value: unknown): value is Row {
+  if (!value || typeof value !== 'object') return false;
+  const row = value as Record<string, unknown>;
+  return (row.kind === 'terms' || row.kind === 'privacy') && nonempty(row.version) && nonempty(row.title)
+    && nonempty(row.updated_label) && Array.isArray(row.sections) && row.sections.length > 0
+    && row.sections.every(section => section && nonempty(section.heading) && nonempty(section.body));
+}
 
 // The bundled text is the same as the backend's first version. It is used only to let someone read the documents when the backend
 // cannot be reached; it never decides which version a person has accepted.
@@ -16,8 +24,9 @@ const BUNDLED_VERSION = '2026-11-24';
 export async function loadCurrentLegal(): Promise<LegalReady | null> {
   try {
     const { data, error } = await supabase.rpc('current_legal');
-    const rows = (data ?? []) as Row[];
-    if (!error && rows.length > 0) {
+    const rows: unknown = data;
+    if (!error && Array.isArray(rows) && rows.length === 2 && rows.every(legalRow)
+      && rows[0].kind !== rows[1].kind && rows[0].version === rows[1].version) {
       const order: Record<string, number> = { terms: 0, privacy: 1 };
       return {
         status: 'ready',

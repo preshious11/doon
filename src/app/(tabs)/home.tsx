@@ -13,7 +13,7 @@ import { Screen } from '@/components/screen';
 import { SectionHeader } from '@/components/section-header';
 import { SignalCard } from '@/components/signal-card';
 import { StateMessage } from '@/components/state-message';
-import { getActiveSignals, getLessons, getMarketAlert, getMarketNews, getTopMarkets } from '@/data/catalogue';
+import { getActiveSignals, getLessons, getMarketAlert, getMarketNews, getTopMarkets, marketSession } from '@/data/catalogue';
 import { useLive } from '@/data/live';
 import { useLayout } from '@/hooks/use-layout';
 import { useRefresh } from '@/hooks/use-refresh';
@@ -47,7 +47,7 @@ export default function HomeScreen() {
   const alert = getMarketAlert(userMarkets, watchlist);
   const markets = getTopMarkets(userMarkets);
   const signals = getActiveSignals(userMarkets);
-  const closedWording = signals.length === 0 ? emptyWording(emptyReason('all', userMarkets, new Date()), t) : null;
+  const closedWording = signals.length === 0 ? emptyWording(emptyReason('all', userMarkets, marketSession), t) : null;
   const news = getMarketNews(userMarkets).slice(0, 3);
   const lessons = getLessons(userMarkets).slice(0, 3);
 

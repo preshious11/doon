@@ -13,6 +13,8 @@ begin
   delete from signal_candidates where asset_id = a;
   update signals set status = 'stopped', closed_at = now(), published_at = now() - interval '2 days' where not is_sample;
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char(t at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   insert into signal_candidates (asset_id, direction, entry_price, stop_loss, tp1, tp2, tp3, timeframe, rule, candle_open_time, atr, source_ref,
                                  status, reviewed_by, reviewed_at, vetted_at)
   values (a, p_dir::direction, p_entry, p_stop, p_tp1, p_tp2, p_tp3, '1h', p_rule, t, p_atr, 'x', 'accepted', 'test', now(), now()) returning id into c;
@@ -41,6 +43,8 @@ begin
   delete from signal_candidates where asset_id = a;
   update signals set status = 'stopped', closed_at = now(), published_at = now() - interval '2 days' where not is_sample;
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char(t at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   insert into signal_candidates (asset_id, direction, entry_price, stop_loss, tp1, tp2, tp3, timeframe, rule, candle_open_time, atr, source_ref,
                                  status, reviewed_by, reviewed_at, vetted_at)
   values (a, p_dir::direction, p_entry, p_stop, p_tp1, p_tp2, p_tp3, '1h', p_rule, t, p_atr, 'x', 'accepted', 'test', now(), now()) returning id into c;
@@ -88,6 +92,8 @@ begin
   delete from signal_candidates where asset_id = a;
   update signals set status = 'stopped', closed_at = now(), published_at = now() - interval '2 days' where not is_sample;
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char(t at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   insert into signal_candidates (asset_id, direction, entry_price, stop_loss, tp1, tp2, tp3, timeframe, rule, candle_open_time, atr, source_ref,
                                  status, reviewed_by, reviewed_at, vetted_at)
   values (a, p_dir::direction, p_entry, p_stop, p_tp1, p_tp2, p_tp3, '1h', p_rule, t, p_atr, 'x', 'accepted', 'test', now(), now()) returning id into c;
@@ -119,18 +125,22 @@ begin
   delete from signal_candidates where asset_id = a;
   update signals set status = 'stopped', closed_at = now(), published_at = now() - interval '2 days' where not is_sample;
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char(t at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   insert into signal_candidates (asset_id, direction, entry_price, stop_loss, tp1, tp2, tp3, timeframe, rule, candle_open_time, atr, source_ref,
                                  status, reviewed_by, reviewed_at, vetted_at)
   values (a, p_dir::direction, p_entry, p_stop, p_tp1, p_tp2, p_tp3, '1h', p_rule, t, p_atr, 'x', 'accepted', 'test', now(), now()) returning id into c;
   return c;
 end $$;
 do $$
-declare c uuid; a uuid;
+declare c uuid; a uuid; stale_open timestamptz := date_trunc('hour', now()) - interval '3 hours';
 begin
   c := doon_fixture_helpers.gate_fixture();
   select id into a from assets where symbol = 'DOGE/USDT';
   update vetting_settings set value = '0.25' where key = 'max_publish_delay_fraction';
-  update signal_candidates set candle_open_time = now() - interval '3 hours' where id = c;
+  insert into candles (asset_id,timeframe,open_time,open,high,low,close,source,is_final,validated_close_at)
+  values (a,'1h',stale_open,100,101,99,100,'fixture',true,stale_open + interval '1 hour');
+  update signal_candidates set candle_open_time = stale_open where id = c;
   assert publish_gate(c) like 'too late%', 'a candle that closed two hours ago is too late for 1h: ' || coalesce(publish_gate(c), 'pass');
   update vetting_settings set value = '5' where key = 'max_publish_delay_fraction';
   assert coalesce(publish_gate(c), '') not like 'too late%', 'the limit is configurable';
@@ -150,6 +160,8 @@ begin
   delete from signal_candidates where asset_id = a;
   update signals set status = 'stopped', closed_at = now(), published_at = now() - interval '2 days' where not is_sample;
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char(t at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   insert into signal_candidates (asset_id, direction, entry_price, stop_loss, tp1, tp2, tp3, timeframe, rule, candle_open_time, atr, source_ref,
                                  status, reviewed_by, reviewed_at, vetted_at)
   values (a, p_dir::direction, p_entry, p_stop, p_tp1, p_tp2, p_tp3, '1h', p_rule, t, p_atr, 'x', 'accepted', 'test', now(), now()) returning id into c;
@@ -166,13 +178,15 @@ begin
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(
     jsonb_build_object('t', to_char(t0 at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1),
     jsonb_build_object('t', to_char((t0 + interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 104, 'l', 99.5, 'c', 102, 'v', 1)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   assert publish_gate(c) = 'price has already reached target 1', 'target 1 already hit: ' || coalesce(publish_gate(c), 'pass');
   update candles set high = 101, low = 96.5, close = 100 where asset_id = a and timeframe = '1h' and open_time = t0 + interval '1 hour';
   assert publish_gate(c) = 'price has already reached the stop', 'stop already hit: ' || coalesce(publish_gate(c), 'pass');
   update candles set high = 101, low = 99.5, close = 100 where asset_id = a and timeframe = '1h' and open_time = t0 + interval '1 hour';
   assert publish_gate(c) is null, 'nothing reached: ' || coalesce(publish_gate(c), 'pass');
   -- a fresh live quote far from the entry refuses it, a close one allows it
-  insert into latest_prices (asset_id, price, fetched_at, is_sample) values (a, 100.2, now(), false);
+  insert into latest_prices (asset_id, price, fetched_at, observed_at, is_sample) values (a, 100.2, now(), now(), false);
   assert publish_gate(c) is null, 'live price close to the entry';
   update latest_prices set price = 102.5 where asset_id = a;
   assert publish_gate(c) like 'the current price is more than%', 'live price too far: ' || coalesce(publish_gate(c), 'pass');
@@ -192,6 +206,8 @@ begin
   delete from signal_candidates where asset_id = a;
   update signals set status = 'stopped', closed_at = now(), published_at = now() - interval '2 days' where not is_sample;
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char(t at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   insert into signal_candidates (asset_id, direction, entry_price, stop_loss, tp1, tp2, tp3, timeframe, rule, candle_open_time, atr, source_ref,
                                  status, reviewed_by, reviewed_at, vetted_at)
   values (a, p_dir::direction, p_entry, p_stop, p_tp1, p_tp2, p_tp3, '1h', p_rule, t, p_atr, 'x', 'accepted', 'test', now(), now()) returning id into c;
@@ -207,18 +223,17 @@ begin
   update signal_candidates set candle_open_time = t0 where id = c;
   -- an 8 ATR candle with no later candle
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char(t0 at time zone 'UTC', ts), 'o', 100, 'h', 115, 'l', 99, 'c', 100, 'v', 1)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   assert publish_gate(c) like 'the candle jumped%', 'a jump with no confirming candle is refused: ' || coalesce(publish_gate(c), 'pass');
   -- a next candle that closes near it confirms it
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char((t0 + interval '1 hour') at time zone 'UTC', ts), 'o', 100, 'h', 101, 'l', 99.5, 'c', 100.4, 'v', 1)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   assert publish_gate(c) is null, 'confirmed by the next candle: ' || coalesce(publish_gate(c), 'pass');
   -- a next candle that snaps back (a bad tick) does not
   update candles set open = 100, high = 100.5, low = 90, close = 90 where asset_id = a and timeframe = '1h' and open_time = t0 + interval '1 hour';
   assert publish_gate(c) like 'the candle jumped%', 'a snap-back is not a confirmation: ' || coalesce(publish_gate(c), 'pass');
-  -- other markets without a recent quote are refused
-  update candles set open = 100, high = 101, low = 99.5, close = 100.4 where asset_id = a and timeframe = '1h' and open_time = t0 + interval '1 hour';
-  update candles set high = 101 where asset_id = a and timeframe = '1h' and open_time = t0;
-  update assets set asset_class = 'forex' where id = a;
-  assert publish_gate(c) = 'market is closed' or publish_gate(c) like 'no recent price%', 'forex without a quote is refused: ' || coalesce(publish_gate(c), 'pass');
 end $$;
 
 -- test: kill switches stop new publishing per rule and per timeframe, and nothing else
@@ -235,6 +250,8 @@ begin
   delete from signal_candidates where asset_id = a;
   update signals set status = 'stopped', closed_at = now(), published_at = now() - interval '2 days' where not is_sample;
   perform upsert_candles(a, '1h', 'test', jsonb_build_array(jsonb_build_object('t', to_char(t at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', 100, 'h', 101, 'l', 99, 'c', 100, 'v', 1)));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   insert into signal_candidates (asset_id, direction, entry_price, stop_loss, tp1, tp2, tp3, timeframe, rule, candle_open_time, atr, source_ref,
                                  status, reviewed_by, reviewed_at, vetted_at)
   values (a, p_dir::direction, p_entry, p_stop, p_tp1, p_tp2, p_tp3, '1h', p_rule, t, p_atr, 'x', 'accepted', 'test', now(), now()) returning id into c;
@@ -270,4 +287,27 @@ begin
     'the helper and application results are distinguishable';
   assert results_metrics(input) is not distinct from public.results_metrics(input),
     'unqualified calls resolve to the application function';
+end $$;
+
+-- test: an otherwise eligible forex candidate rejects only the stale reference quote
+do $$
+declare c uuid; a uuid; decision_at timestamptz := '2026-11-24 15:05Z'; t timestamptz := '2026-11-24 14:00Z';
+begin
+  insert into assets (symbol, name, asset_class, kind, price_decimals)
+  values ('TEST111-FOREX', 'Synthetic forex quote', 'forex', 'spot', 5) returning id into a;
+  insert into signal_candidates (asset_id, direction, timeframe, rule, candle_open_time, entry_price, stop_loss,
+    tp1, tp2, tp3, atr, status, reviewed_by, reviewed_at, vetted_at, source_ref)
+  values (a, 'buy', '1h', 'ema_cross', t, 100, 97, 103, 106, 109, 2, 'accepted', 'fixture', decision_at,
+    decision_at, 'verified-forex-quote') returning id into c;
+  update vetting_settings set value = '0.25' where key = 'max_publish_delay_fraction' and asset_class is null;
+  insert into candles (asset_id,timeframe,open_time,open,high,low,close,source,is_final,validated_close_at)
+  values (a,'1h',t,100,101,99,100,'fixture',true,t + interval '1 hour');
+  assert market_open_at('forex', 'spot', decision_at);
+  assert not asset_data_unavailable(a, decision_at);
+  assert decision_at between t + interval '1 hour' and t + interval '1 hour 15 minutes';
+  insert into latest_prices (asset_id,price,fetched_at,observed_at,is_sample)
+  values (a,100,decision_at,decision_at - interval '120 minutes 1 second',false);
+  assert publish_gate_at(c, decision_at) = 'no recent price to check this signal against';
+  update latest_prices set observed_at = decision_at - interval '1 minute' where asset_id = a;
+  assert publish_gate_at(c, decision_at) is null, 'the same candidate passes with only its quote evidence refreshed';
 end $$;

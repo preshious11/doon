@@ -76,6 +76,8 @@ begin
     jsonb_build_object('t', to_char((d + interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', '1.5', 'h', '3', 'l', '1', 'c', '2'),
     jsonb_build_object('t', to_char((d + interval '2 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', '2', 'h', '2.5', 'l', '0.4', 'c', '1'),
     jsonb_build_object('t', to_char((d + interval '3 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'o', '1', 'h', '1.8', 'l', '0.9', 'c', '1.2')));
+  update candles set validated_close_at = open_time + interval '1 hour', response_arrived_at = now()
+    where asset_id = a and timeframe = '1h' and source = 'test' and is_final and open_time + interval '1 hour' <= now();
   perform build_derived_4h(a);
   select * into c from candles where asset_id = a and timeframe = '4h' and open_time = d;
   assert c.open = 1 and c.high = 3 and c.low = 0.4 and c.close = 1.2, 'aggregate wrong';

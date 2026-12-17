@@ -4,7 +4,7 @@ import type { AssetRow } from './store';
 
 // Cached prices from Supabase (`latest_prices` + Realtime). The app never calls external market APIs directly.
 
-type Quote = { price: number; change: number };
+type Quote = { price: number; change: number; observedAt: string; revision: number };
 
 const quotes = new Map<string, Quote>();
 const listeners = new Set<() => void>();
@@ -15,25 +15,25 @@ function notify() {
   listeners.forEach((listener) => listener());
 }
 
-export function startLive(list: AssetRow[]) {
-  quotes.clear();
-  storedAt.clear();
-  list.forEach((asset) => {
-    if (asset.latest_prices && asset.latest_prices.price > 0) {
-      quotes.set(asset.symbol, {
-        price: Number(asset.latest_prices.price),
-        change: Number(asset.latest_prices.change_24h_pct ?? 0),
-      });
-      const fetched = asset.latest_prices.fetched_at ? new Date(asset.latest_prices.fetched_at).getTime() : 0;
-      storedAt.set(asset.symbol, Number.isFinite(fetched) ? fetched : 0);
+export const quoteSnapshot = () => version;
+
+export function startLive(list: AssetRow[], requestedAt = version) {
+  const initial = new Set(list.map((asset) => asset.symbol));
+  for (const symbol of quotes.keys()) if (!initial.has(symbol)) quotes.delete(symbol);
+  for (const asset of list) {
+    const quote = asset.latest_prices;
+    if (quote && !quote.is_sample && quote.observed_at) {
+      storeQuote(asset.symbol, Number(quote.price), quote.change_24h_pct, quote.observed_at);
+    } else {
+      const previous = quotes.get(asset.symbol);
+      if (previous && previous.revision <= requestedAt) quotes.delete(asset.symbol);
     }
-  });
+  }
   notify();
 }
 
 export function stopLive() {
   quotes.clear();
-  storedAt.clear();
 }
 
 // Tells screens the catalogue changed (a new signal, price, or headline arrived), so they redraw.
@@ -41,18 +41,27 @@ export function touch() {
   notify();
 }
 
-const storedAt = new Map<string, number>();
+function storeQuote(symbol: string, price: number, change: number | null, observedAt?: string | null): boolean {
+  if (!observedAt || !Number.isFinite(price) || price <= 0) return false;
+  const observed = Date.parse(observedAt);
+  const previous = quotes.get(symbol);
+  if (!Number.isFinite(observed) || (previous && observed <= Date.parse(previous.observedAt))) return false;
+  quotes.set(symbol, { price, change: change ?? 0, observedAt, revision: version + 1 });
+  return true;
+}
 
-// When a stored price last arrived in this session, so the asset page can say how fresh it is.
-export const storedAtOf = (symbol: string) => storedAt.get(symbol);
+export function decodeRealtimeQuote(value: unknown) {
+  if (typeof value !== 'object' || !value || Array.isArray(value)) return null;
+  const { asset_id, price, change_24h_pct, observed_at, is_sample } = value as Record<string, unknown>;
+  if (typeof asset_id !== 'string' || !asset_id || is_sample !== false ||
+      typeof price !== 'number' || !Number.isFinite(price) || price <= 0 ||
+      typeof observed_at !== 'string' || !Number.isFinite(Date.parse(observed_at)) ||
+      (change_24h_pct !== null && (typeof change_24h_pct !== 'number' || !Number.isFinite(change_24h_pct)))) return null;
+  return { assetId: asset_id, price, change: change_24h_pct, observedAt: observed_at };
+}
 
 export function applyStored(symbol: string, price: number, change: number | null, observedAt?: string | null) {
-  const observed = observedAt ? new Date(observedAt).getTime() : Date.now();
-  storedAt.set(symbol, Number.isFinite(observed) ? observed : Date.now());
-  if (price > 0) {
-    quotes.set(symbol, { price, change: change ?? quotes.get(symbol)?.change ?? 0 });
-    notify();
-  }
+  if (storeQuote(symbol, price, change, observedAt)) notify();
 }
 
 export function liveQuote(symbol: string): Quote | undefined {

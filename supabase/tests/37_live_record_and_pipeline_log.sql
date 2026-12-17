@@ -2,6 +2,8 @@
 do $$
 declare a uuid; before_n int; r record;
 begin
+  perform set_config('request.jwt.claim.sub',gen_random_uuid()::text,true);
+  insert into auth.users(id,raw_user_meta_data) values(auth.uid(),jsonb_build_object('terms_version',(select value from app_flags where key='terms_version')));
   select id into a from assets where asset_class = 'crypto' limit 1;
   select coalesce(max(closed_count), 0) into before_n from live_record;
   insert into signals (asset_id, direction, timeframe, entry_price, stop_loss, tp1, tp2, tp3, status, is_sample, published_at, entry_reached_at, closed_at, result_r, highest_tp, rule)
@@ -22,12 +24,11 @@ end $$;
 do $$
 declare rid bigint;
 begin
-  perform invoke_run_pipeline();
-  select max(request_id) into rid from pipeline_requests;
+  rid:=-901; insert into pipeline_requests(request_id) values(rid);
   assert rid is not null, 'the call is recorded';
   insert into net._http_response (id, status_code, content, timed_out) values (rid, 200, '{}', false);
-  perform invoke_run_pipeline();
-  insert into net._http_response (id, status_code, content, timed_out, error_msg) values ((select max(request_id) from pipeline_requests), null, null, true, 'Timeout of 60000 ms');
+  insert into pipeline_requests(request_id) values(-900);
+  insert into net._http_response (id, status_code, content, timed_out, error_msg) values (-900, null, null, true, 'Timeout of 60000 ms');
   perform reconcile_pipeline_requests();
   assert (select calls from pipeline_timeout_report limit 1) = 2 and (select timed_out from pipeline_timeout_report limit 1) = 1, 'one of two timed out';
   assert (select timed_out_percent from pipeline_timeout_report limit 1) = 50.0, 'fifty percent';

@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const ts = require('typescript');
 
-function load(file, dependencies = {}) {
+function load(file, dependencies = {}, globals = {}) {
   const exports = {};
   const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
     fileName: file,
@@ -15,7 +15,7 @@ function load(file, dependencies = {}) {
       if (!(name in dependencies)) throw new Error(`Unexpected dependency: ${name}`);
       return dependencies[name];
     },
-    AbortController, setTimeout, clearTimeout, Date, Set, Map, Math, Number, JSON, Object, Array, String, console, process,
+    AbortController, setTimeout, clearTimeout, Date, Set, Map, Math, Number, JSON, Object, Array, String, console, process, ...globals,
   });
   return exports;
 }

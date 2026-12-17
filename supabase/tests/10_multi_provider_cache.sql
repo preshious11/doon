@@ -34,5 +34,5 @@ begin
   cand := upsert_external_quote_and_candidate(c_id, 0.26, 2.5, 'buy', 'freecryptoapi', 'FreeCryptoAPI BUY signal');
   assert cand is null, 'an external reading must not create a candidate';
   assert not exists (select 1 from signal_candidates where asset_id = c_id), 'no candidate rows from external readings';
-  assert (select price = 0.26 from latest_prices where asset_id = c_id), 'the reference price is still refreshed';
+  assert (select price = 0.25 from latest_prices where asset_id = c_id), 'the unverified external price never replaces the instrument observation';
 end $$;

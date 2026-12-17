@@ -9,12 +9,30 @@ function env(n) {
   const l = fs.readFileSync(path.join(__dirname, '..', '..', '.env.local'), 'utf8').split(/\r?\n/).find((x) => x.startsWith(n + '='));
   return l ? l.slice(n.length + 1).trim() : undefined;
 }
-const ROOT = process.env.DOON_BACKUP_DIR || path.join(process.env.USERPROFILE || process.env.HOME, 'doon-backups');
-const MIN_TABLES = 65; // 4 large operational tables are excluded from slim backups
-const MAX_AGE_HOURS = 36;
-function newest() {
-  const dirs = fs.readdirSync(ROOT).filter((d) => d.startsWith('doon-prod-')).map((d) => ({ d, t: fs.statSync(path.join(ROOT, d)).mtimeMs })).sort((a, b) => b.t - a.t);
-  return dirs[0];
+
+async function checkBackups(root, environment, now = Date.now(), inspectArchive = inspectDump) {
+  demand(typeof root === 'string' && path.isAbsolute(root) && ['staging', 'production'].includes(environment), 'backup_monitor_configuration_required');
+  const names = fs.readdirSync(root).filter(name => /^doon-backup-\d{8}T\d{6}Z\.private$/.test(name)).sort();
+  demand(names.length > 0, 'backup_missing');
+  const directory = path.join(root, names.at(-1));
+  demand(fs.lstatSync(directory).isDirectory(), 'backup_directory_invalid');
+  const manifestFile = path.join(directory, 'manifest.json');
+  const archive = path.join(directory, 'database.dump');
+  demand(fs.existsSync(manifestFile) && fs.lstatSync(manifestFile).isFile(), 'backup_manifest_missing');
+  demand(fs.statSync(manifestFile).size <= 1024 * 1024, 'backup_manifest_invalid');
+  const m = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+  demand(m?.format === 1 && m.environment === environment && SHA.test(m.sourceSha || '') && HASH.test(m.archiveSha256 || '')
+    && m.includesVault === false && Number.isSafeInteger(m.archiveBytes) && m.archiveBytes > 0, 'backup_manifest_invalid');
+  const expected = archiveInventory(m);
+  const completed = Date.parse(m.completedAt);
+  demand(Number.isFinite(completed) && new Date(completed).toISOString() === m.completedAt
+    && completed <= now && now - completed < 36 * 3600000, 'backup_stale_or_invalid_time');
+  demand(fs.existsSync(archive) && fs.lstatSync(archive).isFile(), 'backup_dump_missing');
+  demand(fs.statSync(archive).size === m.archiveBytes && await archiveHash(archive) === m.archiveSha256, 'backup_dump_corrupted');
+  const actual = inspectArchive(archive);
+  demand(actual, 'backup_dump_unreadable');
+  demand(sameTables(expected.tables, actual.tables) && sameTables(expected.data, actual.data), 'backup_archive_inventory_mismatch');
+  return { status: 'passed', tables: expected.tables.size, mode: expected.mode, archiveBytes: m.archiveBytes };
 }
 (async () => {
   await check({ operation: 'check-backups', expectedMb: 0.1 });

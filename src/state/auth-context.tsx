@@ -151,7 +151,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     const handleUrl = (url: string | null) => {
-      if (!url?.startsWith('doon://auth/callback')) return;
+      if (!url?.startsWith(Linking.createURL('auth/callback'))) return;
       if (__DEV__) console.info('[Google auth] App received callback');
       void completeOAuthFromUrl(url);
     };
