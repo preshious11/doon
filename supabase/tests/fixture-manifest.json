@@ -23,7 +23,7 @@
   "22_news_summary_refresh.sql": [1,"f887c459249ae7f2b95c5ca6f69e47579ec25012e00c7e7d67869960ecd5cf71"],
   "23_legal_and_signup_terms.sql": [2,"bdab04fcf56741608a15020714b5f0d733b71d80ef5d4650eaf1e7908fd2e972"],
   "24_profile_display_name.sql": [1,"937e496a12578cd4df14319a3a47288d70ff579cd45a0ca2418b9a72a22e5531"],
-  "25_signal_immutability.sql": [6,"8160d6d072731c82ea4b0fc59960f88b6c347231e431c33c2d2456fad371bd2f"],
+  "25_signal_immutability.sql": [6,"2e3ccdd7279c4b12be5ed8c74adcc3234207031c057ade56e54f11a63081d68d"],
   "26_results_metrics.sql": [6,"6cc9df52c0454a7062c9d60df2a8ca7ef859aaf225869705bf5ff551a1db4b5b"],
   "27_rule_lessons.sql": [2,"9a2ad832646477f8446d8dd40016ae276b5d848855220da0f627933428ee5488"],
   "28_journal.sql": [5,"1c527428f07b87dd0376a58053d369b756d0c143ffc54fe0a826feb76cc48397"],
@@ -51,6 +51,6 @@
   "50_breaker_self_healing.sql": [3,"38483d45af2346fbc3b70403266a8c81c646dee28b207d8d1246159fa0b7a7a7"],
   "51_retention_config.sql": [3,"a85fcf545914594874d8f3d25febc6185bdcd18b6f3b04011d5f2285881e7839"],
   "52_signal_pipeline_check.sql": [3,"6673ddc43dab5b19ae55f33660f174392c7cee0ab511a59cb59d183c8a837321"],
-  "53_schema_regression_guards.sql": [4,"03979961d07d7a9eecb75ca1251515640aa88ec8a6a8660b339a9dbe5d3ac332"],
-  "54_vetter_entry_sanity.sql": [3,"aea52ec874a8be2ad0535f6b1f926d0d0a32f04eb531fb764c5f7653132f3dbb"]
+  "53_schema_regression_guards.sql": [4,"3082aeb6b68bf969bdbdec62caa8e237db223240ea92ffe7e86b966b914e047a"],
+  "54_vetter_entry_sanity.sql": [3,"149594b67d73ed300254391a7d756d34bbde6f1dd838e6b44468d5f3ae0aae90"]
 }

@@ -29,6 +29,9 @@ begin
     where ns.nspname = 'public'
       and c.relkind = 'v'
       and not ('security_invoker=true' = any(coalesce(c.reloptions, '{}')))
+      -- signal_history is intentionally excluded: it queries signal_audit (blocked for app
+      -- roles) and must run as the owner to surface audit data without leaking reasons.
+      and c.relname <> 'signal_history'
       -- views that are intentionally not security_invoker (staff-only, no anon/authenticated grant):
       and has_table_privilege('authenticated', c.oid, 'SELECT')
     order by c.relname
