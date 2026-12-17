@@ -21,7 +21,11 @@ const path = require('path');
 const { Client } = require('pg');
 const { check, record } = require('./prod-gate.js');
 
-const EXCLUDED_TABLES = new Set(['public.candles', 'public.provider_calls', 'public.ingest_requests', 'public.rule_runs']);
+const EXCLUDED_TABLES = new Set([
+  'public.candles', 'public.provider_calls', 'public.ingest_requests', 'public.rule_runs',
+  // High-volume operational tables excluded from slim bases: rebuildable from API/pipeline runs.
+  'public.ai_requests', 'public.pipeline_requests',
+]);
 
 function env(n) {
   if (process.env[n]) return process.env[n];
@@ -37,7 +41,10 @@ const FORCE = process.argv.includes('--force');
 const FULL  = process.argv.includes('--full');
 const BLOCKS = 1000; // about 8 MB of table per query
 const NO_INC  = process.argv.includes('--no-incremental'); // force full even when base is fresh
-const INC_MAX_BASE_AGE_DAYS = 7; // chain from most-recent backup if the root base is < 7 days old
+// A new full base is taken on the 25th of each month (monthly cadence).
+// INC_MAX_BASE_AGE_DAYS is a safety fallback: if no base exists within this window, a full backup
+// runs regardless of the calendar day, so the chain never gets longer than ~35 incrementals.
+const INC_MAX_BASE_AGE_DAYS = 35;
 
 // Find the most recent previous backup (base OR incremental) to chain from.
 // Returns { dir, manifest, rootBaseAge } where rootBaseAge is how old the root base dump is.
@@ -98,7 +105,10 @@ async function withRetry(fn) {
 
 (async () => {
   const allowOver  = process.argv.includes('--allow-over-budget');
-  const prevInfo   = !FULL && !NO_INC ? findPrevious() : null;
+  // On the 25th of each month: always take a new full (monthly) base regardless of a recent base.
+  const now        = new Date();
+  const isMonthlyBaseDay = now.getUTCDate() === 25;
+  const prevInfo   = !FULL && !NO_INC && !isMonthlyBaseDay ? findPrevious() : null;
   const isInc      = !!prevInfo;
   const expectedMb = FULL ? 97 : (isInc ? 2 : 15);
   const checkResult = await check({ operation: 'daily-backup', expectedMb, allowOverBudget: allowOver });
@@ -106,13 +116,15 @@ async function withRetry(fn) {
   const actuallyOver = (checkResult.todayMb + expectedMb > checkResult.dailyMb) ||
     (checkResult.monthGb + expectedMb / 1024 > checkResult.monthlyGb);
 
-  // Rate limit: skip if any dump was taken in the last 24 hours, unless --force.
+  // Rate limit: skip if a daily backup already ran today (UTC calendar day), unless --force.
+  // Using calendar-day (not rolling 24 h) ensures the 03:30 UTC scheduler always fires even when
+  // a migration backup ran the previous day at e.g. 09:59 UTC (which would be < 24 h away).
   if (!FORCE) {
-    const cutoff = Date.now() - 86400000;
+    const startOfTodayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
     try {
-      const recentDump = fs.readdirSync(OUT).find((d) => d.startsWith('doon-prod-') && fs.statSync(path.join(OUT, d)).mtimeMs > cutoff);
+      const recentDump = fs.readdirSync(OUT).find((d) => d.startsWith('doon-prod-') && fs.statSync(path.join(OUT, d)).mtimeMs >= startOfTodayUtc);
       if (recentDump) {
-        console.log(JSON.stringify({ skipped: true, reason: 'a dump was taken within the last 24 hours', existing: recentDump, hint: 'pass --force to override' }));
+        console.log(JSON.stringify({ skipped: true, reason: 'a backup already ran today (UTC)', existing: recentDump, hint: 'pass --force to override' }));
         process.exit(0);
       }
     } catch {}

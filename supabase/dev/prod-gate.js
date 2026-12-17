@@ -49,6 +49,11 @@ const FREEZE_UNTIL  = new Date('2026-12-24T00:00:00Z');
 const FREEZE_LABEL  = 'daily-backup';        // kept for exports/tests
 const FREEZE_ALLOWED = new Set(['daily-backup', 'migration']);
 
+// Supabase free-plan egress cap. We alert at 60 % and 80 %; neither blocks ops.
+// dashboard_gb (read from app_flags) tracks the whole account; it must NOT be
+// compared against HARD_MONTHLY_CAP_GB, which covers only our own scripts.
+const FREE_PLAN_CAP_GB = 5;
+
 // JSON→wire safety factor when socket bytes are unavailable.
 const JSON_SAFETY_FACTOR = 1.3;
 
@@ -209,7 +214,7 @@ async function sendPushAlert(title, body) {
  * @param {object}  [opts.client]       - Connected pg.Client used ONLY to read app_flags
  * @param {boolean} [opts.allowOverBudget=false] - pass true when --allow-over-budget flag given
  * @throws {Error} When the run is blocked.
- * @returns {Promise<{dailyMb, monthlyGb, todayMb, monthGb}>}
+ * @returns {Promise<{dailyMb, monthlyGb, todayMb, monthGb, ledgerMonthGb, dashboardGb}>}
  */
 async function check({ operation, expectedMb = 0, client = null, allowOverBudget = false } = {}) {
   const entries = readLedger();
@@ -221,20 +226,34 @@ async function check({ operation, expectedMb = 0, client = null, allowOverBudget
   const { dailyMb, monthlyGb, dashboardGb } = await fetchBudgets(client);
 
   const todayMb = todayBytes / 1048576;
+  // monthGb tracks only our own scripts (backups, migrations, compares) via the local JSONL ledger.
+  // dashboardGb is the whole-account reading from Supabase; it includes app user traffic and must
+  // NOT be compared against HARD_MONTHLY_CAP_GB (our ops budget).  It is only used for capacity
+  // alerts against the Supabase free-plan limit (FREE_PLAN_CAP_GB = 5).
   const ledgerMonthGb = monthBytes / (1024 * 1024 * 1024);
-  // Use the higher of the ledger total and the last dashboard reading as the effective cycle usage.
-  // This prevents the ledger underestimating usage when the safety factor is not enough.
-  const monthGb = Math.max(ledgerMonthGb, dashboardGb);
+  const monthGb = ledgerMonthGb;
+
+  const dashboardPct = FREE_PLAN_CAP_GB > 0 ? dashboardGb / FREE_PLAN_CAP_GB : 0;
 
   console.log(JSON.stringify({
     gate: 'check', operation,
     expected_mb: expectedMb.toFixed(1),
     today_mb: todayMb.toFixed(2), daily_budget_mb: dailyMb,
-    ledger_month_gb: ledgerMonthGb.toFixed(3),
+    ledger_month_gb: ledgerMonthGb.toFixed(3), monthly_budget_gb: monthlyGb,
     dashboard_gb: dashboardGb.toFixed(3),
-    effective_month_gb: monthGb.toFixed(3), monthly_budget_gb: monthlyGb,
+    dashboard_pct: `${(dashboardPct * 100).toFixed(1)}% of ${FREE_PLAN_CAP_GB} GB free plan`,
     freeze_active: now < FREEZE_UNTIL,
   }));
+
+  // Dashboard capacity alerts (informational only — never blocks ops).
+  if (dashboardGb >= FREE_PLAN_CAP_GB) {
+    console.error(`[prod-gate] WARNING: dashboard egress ${dashboardGb.toFixed(2)} GB has hit the ${FREE_PLAN_CAP_GB} GB free-plan cap.`);
+    sendPushAlert('Doon egress: free-plan cap reached', `Dashboard egress ${dashboardGb.toFixed(2)} GB ≥ ${FREE_PLAN_CAP_GB} GB.`).catch(() => {});
+  } else if (dashboardGb >= FREE_PLAN_CAP_GB * 0.8) {
+    console.warn(`[prod-gate] NOTICE: dashboard egress ${dashboardGb.toFixed(2)} GB is at 80 % of the free-plan cap.`);
+  } else if (dashboardGb >= FREE_PLAN_CAP_GB * 0.6) {
+    console.warn(`[prod-gate] NOTICE: dashboard egress ${dashboardGb.toFixed(2)} GB is at 60 % of the free-plan cap.`);
+  }
 
   if (now < FREEZE_UNTIL && !FREEZE_ALLOWED.has(operation)) {
     const allowed = [...FREEZE_ALLOWED].map((s) => `"${s}"`).join(', ');
@@ -262,17 +281,17 @@ async function check({ operation, expectedMb = 0, client = null, allowOverBudget
     sendPushAlert('Doon egress: hard daily cap bypassed', msg).catch(() => {});
   }
 
-  // Hard monthly cap (1.5 GB): binding limit — requires typed confirmation.
-  const hardMonthlyOver = monthGb + expectedMb / 1024 > HARD_MONTHLY_CAP_GB;
+  // Hard monthly cap (1.5 GB): ops ledger only — requires typed confirmation.
+  const hardMonthlyOver = ledgerMonthGb + expectedMb / 1024 > HARD_MONTHLY_CAP_GB;
   if (hardMonthlyOver) {
     const confirmed = process.env.DOON_ALLOW_OVER_MONTHLY_CAP === 'yes';
     if (!confirmed) {
       throw new Error(
-        `[prod-gate] MONTHLY HARD CAP exceeded: cycle ${(monthGb * 1024).toFixed(0)} MB + expected ${expectedMb.toFixed(1)} MB > ${HARD_MONTHLY_CAP_GB * 1024} MB (1.5 GB). ` +
+        `[prod-gate] MONTHLY HARD CAP exceeded: ops ledger ${(ledgerMonthGb * 1024).toFixed(0)} MB + expected ${expectedMb.toFixed(1)} MB > ${HARD_MONTHLY_CAP_GB * 1024} MB (1.5 GB). ` +
         `Set DOON_ALLOW_OVER_MONTHLY_CAP=yes in your shell to confirm this is intentional.`,
       );
     }
-    const msg = `Monthly hard cap bypassed for "${operation}" (${(monthGb * 1024).toFixed(0)} + ${expectedMb.toFixed(1)} MB, limit 1536 MB)`;
+    const msg = `Monthly hard cap bypassed for "${operation}" (${(ledgerMonthGb * 1024).toFixed(0)} + ${expectedMb.toFixed(1)} MB, limit 1536 MB)`;
     console.error(`[prod-gate] WARNING: ${msg}`);
     sendPushAlert('Doon egress: monthly hard cap bypassed', msg).catch(() => {});
   }
@@ -280,12 +299,12 @@ async function check({ operation, expectedMb = 0, client = null, allowOverBudget
   if ((dailyOver || monthlyOver) && !allowOverBudget) {
     const reason = dailyOver
       ? `today ${todayMb.toFixed(1)} MB + expected ${expectedMb.toFixed(1)} MB > daily limit ${dailyMb} MB`
-      : `cycle ${(monthGb * 1024).toFixed(0)} MB + expected ${expectedMb.toFixed(1)} MB > monthly limit ${(monthlyGb * 1024).toFixed(0)} MB`;
+      : `ops ledger ${(ledgerMonthGb * 1024).toFixed(0)} MB + expected ${expectedMb.toFixed(1)} MB > monthly limit ${(monthlyGb * 1024).toFixed(0)} MB`;
     throw new Error(`[prod-gate] Budget exceeded: ${reason}. Pass --allow-over-budget to override with logging.`);
   }
 
   if ((dailyOver || monthlyOver) && allowOverBudget) {
-    const msg = `Soft budget override for "${operation}" (daily: ${todayMb.toFixed(1)} MB, cycle: ${(monthGb * 1024).toFixed(0)} MB)`;
+    const msg = `Soft budget override for "${operation}" (daily: ${todayMb.toFixed(1)} MB, cycle: ${(ledgerMonthGb * 1024).toFixed(0)} MB)`;
     console.error(`[prod-gate] WARNING: running over budget for "${operation}". This will be logged.`);
     sendPushAlert('Doon egress: soft budget override', msg).catch(() => {});
   }

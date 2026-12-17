@@ -186,30 +186,49 @@ await test('allows monthly hard cap override when DOON_ALLOW_OVER_MONTHLY_CAP=ye
   }
 });
 
-await test('dashboard_gb reflects egress_dashboard_bytes from app_flags and effective_month_gb uses it', async () => {
+await test('dashboard_gb reflects egress_dashboard_bytes from app_flags; monthGb uses ledger only', async () => {
   const f = tmpLedger();
   const mockClient = {
     query: async () => ({ rows: [{ key: 'egress_dashboard_bytes', value: '6367289016' }] }),
   };
-  const origLedger  = process.env.DOON_EGRESS_LEDGER;
-  const origCap     = process.env.DOON_ALLOW_OVER_MONTHLY_CAP;
+  const origLedger = process.env.DOON_EGRESS_LEDGER;
   process.env.DOON_EGRESS_LEDGER = f;
-  // The dashboard value (5.93 GB) exceeds the 1.5 GB hard cap; bypass it to test the flag read logic.
-  process.env.DOON_ALLOW_OVER_MONTHLY_CAP = 'yes';
   process.env.DOON_SKIP_PUSH = '1';
   try {
     const r = await gate.check({ operation: 'migration', client: mockClient, allowOverBudget: true });
     // 6367289016 bytes ÷ 1073741824 ≈ 5.93 GB
     assert.ok(r.dashboardGb > 5, `dashboard_gb should be > 5 GB, got ${r.dashboardGb}`);
-    // effective_month_gb = max(ledger, dashboard) — ledger is 0, dashboard is 5.93
-    assert.ok(r.monthGb > 5, `effective_month_gb should be > 5 GB (from dashboard), got ${r.monthGb}`);
-    // Sanity: gate must not report 0 when the flag is set
+    // monthGb is now ledger-only: empty ledger file → 0
+    assert.ok(r.monthGb < 0.001, `monthGb should come from the ledger (~0), got ${r.monthGb}`);
     assert.ok(r.dashboardGb !== 0, 'dashboard_gb must not be 0 when egress_dashboard_bytes is set');
   } finally {
     if (origLedger === undefined) delete process.env.DOON_EGRESS_LEDGER;
     else process.env.DOON_EGRESS_LEDGER = origLedger;
-    if (origCap === undefined) delete process.env.DOON_ALLOW_OVER_MONTHLY_CAP;
-    else process.env.DOON_ALLOW_OVER_MONTHLY_CAP = origCap;
+    delete process.env.DOON_SKIP_PUSH;
+    if (fs.existsSync(f)) fs.unlinkSync(f);
+  }
+});
+
+await test('dashboard 5.93 GB with ledger 0.07 GB allows daily-backup', async () => {
+  const f = tmpLedger();
+  // 71.7 MB (= 0.07 GB) on YESTERDAY so it counts in the monthly total but not today.
+  // With the old Math.max bug this would have thrown because max(0.07, 5.93) > 1.5 GB.
+  writeLedgerDaysAgo(f, 71.7, 1);
+  const mockClient = {
+    query: async () => ({ rows: [{ key: 'egress_dashboard_bytes', value: '6367289016' }] }),
+  };
+  const origLedger = process.env.DOON_EGRESS_LEDGER;
+  process.env.DOON_EGRESS_LEDGER = f;
+  process.env.DOON_SKIP_PUSH = '1';
+  try {
+    // daily-backup is in FREEZE_ALLOWED; dashboard (5.93 GB) must NOT trigger the ops hard cap
+    const r = await gate.check({ operation: 'daily-backup', expectedMb: 2, client: mockClient });
+    assert.ok(r.dashboardGb > 5, `dashboardGb should be > 5, got ${r.dashboardGb}`);
+    assert.ok(r.monthGb < 0.5, `monthGb should be ~0.07 GB from ledger, got ${r.monthGb}`);
+  } finally {
+    if (origLedger === undefined) delete process.env.DOON_EGRESS_LEDGER;
+    else process.env.DOON_EGRESS_LEDGER = origLedger;
+    delete process.env.DOON_SKIP_PUSH;
     if (fs.existsSync(f)) fs.unlinkSync(f);
   }
 });

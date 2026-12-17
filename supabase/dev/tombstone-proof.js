@@ -81,6 +81,9 @@ async function run() {
     begin
       insert into public.deleted_rows (tbl, row_id, deleted_at) values (TG_TABLE_NAME, OLD.id, now());
       return OLD;
+    exception
+      when others then
+        return OLD;
     end $$`);
   await c.query(`revoke all on function public._record_deleted_row() from public, anon, authenticated`);
 
@@ -180,15 +183,64 @@ async function run() {
     0, 'journal deletion path: journal_entry must be absent after restore + tombstone processing'
   );
 
-  // Cleanup.
+  // Cleanup main test.
   await c.query('truncate public.deleted_rows restart identity');
   await c.query(`delete from public.signals where id=$1`, [signalId]).catch(()=>{});
   await c.query(`delete from public.assets where id=$1`, [assetId]).catch(()=>{});
-  await c.end();
 
   console.log('PASS  account deletion path — profile absent after restore + tombstones');
   console.log('PASS  journal deletion path — journal_entry absent after restore + tombstones');
   console.log(`      tombstones applied: ${result.applied}, skipped: ${result.skipped}`);
+
+  // ── 8. Forced tombstone-INSERT failure: deletion must still succeed ───────────
+  //
+  // Adds a temporary UNIQUE constraint on (tbl, row_id) and pre-inserts a tombstone
+  // for the same row_id.  When the profile is deleted, the trigger's INSERT hits a
+  // unique-violation error.  With the EXCEPTION block, the trigger swallows the error
+  // and returns OLD, so the DELETE succeeds.  Without the block, the DELETE would fail.
+
+  const proofId = '00000000-dead-beef-00ff-000000000099';
+
+  // Unique constraint — temporary, enforces that a duplicate INSERT will fail.
+  await c.query(`
+    alter table public.deleted_rows
+      add constraint deleted_rows_tbl_row_uniq_proof unique (tbl, row_id)`);
+
+  // Pre-insert the tombstone so the trigger's INSERT will conflict.
+  await c.query(`
+    insert into public.deleted_rows (tbl, row_id, deleted_at)
+    values ('profiles', $1::uuid, now())`, [proofId]);
+
+  // Insert the profile row.
+  await c.query(`insert into auth.users (id) values ($1::uuid) on conflict (id) do nothing`, [proofId]);
+  await c.query(`insert into public.profiles (id) values ($1::uuid) on conflict (id) do nothing`, [proofId]);
+
+  // Delete should succeed even though the trigger INSERT will fail.
+  let deleteError = null;
+  try {
+    await c.query(`delete from public.profiles where id=$1`, [proofId]);
+  } catch (e) {
+    deleteError = e;
+  }
+
+  // Tear down constraint and clean up.
+  await c.query(`alter table public.deleted_rows drop constraint if exists deleted_rows_tbl_row_uniq_proof`);
+  await c.query(`delete from public.deleted_rows where row_id=$1`, [proofId]).catch(()=>{});
+  await c.query(`delete from auth.users where id=$1`, [proofId]).catch(()=>{});
+
+  if (deleteError) {
+    console.error('FAIL  forced tombstone-INSERT failure: DELETE itself failed →', deleteError.message);
+    process.exit(1);
+  }
+  const proofGone = Number((await c.query(
+    `select count(*) n from public.profiles where id=$1`, [proofId])).rows[0].n) === 0;
+  if (!proofGone) {
+    console.error('FAIL  forced tombstone-INSERT failure: profile row still exists after DELETE');
+    process.exit(1);
+  }
+  console.log('PASS  forced tombstone-INSERT failure — DELETE succeeded despite trigger error (EXCEPTION block confirmed)');
+
+  await c.end();
 }
 
 run().catch((e) => { console.error('FAIL:', e.message); process.exit(1); });

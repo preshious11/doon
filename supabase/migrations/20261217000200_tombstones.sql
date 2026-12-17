@@ -32,6 +32,10 @@ BEGIN
   INSERT INTO public.deleted_rows (tbl, row_id, deleted_at)
   VALUES (TG_TABLE_NAME, OLD.id, now());
   RETURN OLD;
+EXCEPTION
+  WHEN OTHERS THEN
+    -- Tombstone is best-effort: a failure must never block the deletion.
+    RETURN OLD;
 END $$;
 
 -- ── Triggers ─────────────────────────────────────────────────────────────────

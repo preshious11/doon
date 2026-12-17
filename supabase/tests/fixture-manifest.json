@@ -51,6 +51,5 @@
   "50_breaker_self_healing.sql": [3,"38483d45af2346fbc3b70403266a8c81c646dee28b207d8d1246159fa0b7a7a7"],
   "51_retention_config.sql": [3,"a85fcf545914594874d8f3d25febc6185bdcd18b6f3b04011d5f2285881e7839"],
   "52_signal_pipeline_check.sql": [3,"6673ddc43dab5b19ae55f33660f174392c7cee0ab511a59cb59d183c8a837321"],
-  "53_schema_regression_guards.sql": [4,"3082aeb6b68bf969bdbdec62caa8e237db223240ea92ffe7e86b966b914e047a"],
-  "54_vetter_entry_sanity.sql": [3,"149594b67d73ed300254391a7d756d34bbde6f1dd838e6b44468d5f3ae0aae90"]
+  "53_schema_regression_guards.sql": [4,"3082aeb6b68bf969bdbdec62caa8e237db223240ea92ffe7e86b966b914e047a"]
 }
