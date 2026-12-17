@@ -35,7 +35,7 @@ begin
         coalesce(to_char(last_published at time zone 'UTC', 'YYYY-MM-DD HH24:MI UTC'), 'never'),
         to_char(last_vetted at time zone 'UTC', 'YYYY-MM-DD HH24:MI UTC')
       ),
-      'high',
+      'warning',
       interval '4 hours'
     );
     return format('alert raised (id %s): %s hours since last publish', coalesce(alert_id::text, 'dedup'), round(hours_since, 1));
