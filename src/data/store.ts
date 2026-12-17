@@ -164,14 +164,17 @@ export async function loadCatalogue(account: AccountScope): Promise<void> {
   const [assets, platforms, openSignals, closedSignals, signalEvents, marks, flags, stats, news, alerts, lessons, levels, ruleLessons] = await Promise.all([
     supabase.from('assets').select('*, latest_prices(price, change_24h_pct, is_sample, fetched_at)').eq('is_active', true).order('symbol'),
     supabase.from('platforms').select('id, name, slug, logo_url, url, app_url, markets').eq('is_active', true).order('sort_order').order('name'),
-    // Open signals are always all loaded; closed ones are the latest thousand. (A single latest-200 list left older closed signals out of Statistics and made them "not found".)
+    // Open signals are always all loaded; closed ones are the latest 1000.
+    // Do NOT reduce this limit: getClosedSignals() builds the history list from loaded rows, so a lower
+    // limit silently truncates it.  Totals (win rate, net R) come from signal_stats (server-side) and are safe.
+    // DELTA-SYNC-001 will replace this with a local cache + incremental fetch; remove the limit then.
     supabase.from('signals').select('id,asset_id,direction,timeframe,entry_price,stop_loss,tp1,tp2,tp3,status,reason,reason_beginner,close_text,close_text_status,facts,rule,explanation_status,explanation_text,published_at,closed_at,result_r,result_pct,highest_tp,entry_reached_at,is_sample').in('status', ['active', 'tp1_hit', 'tp2_hit']).order('published_at', { ascending: false }),
     supabase.from('signals').select('id,asset_id,direction,timeframe,entry_price,stop_loss,tp1,tp2,tp3,status,reason,reason_beginner,close_text,close_text_status,facts,rule,explanation_status,explanation_text,published_at,closed_at,result_r,result_pct,highest_tp,entry_reached_at,is_sample').not('status', 'in', '(active,tp1_hit,tp2_hit)').order('published_at', { ascending: false }).limit(1000),
     supabase.from('signal_events').select('id,signal_id,kind,price,occurred_at,note').order('occurred_at', { ascending: false }).limit(100),
     supabase.from('signal_marks').select('signal_id, price, candle_open_time'),
     supabase.from('app_flags').select('key, value'),
     supabase.from('signal_stats').select('period,asset_class,symbol,closed_count,wins,losses,expired_count,win_rate,net_r,avg_r'),
-    supabase.from('news_articles').select('id,title,summary,url,category,source_name,paragraphs,image_url,published_at,is_sample,news_article_assets(asset_id)').order('published_at', { ascending: false }).limit(80),
+    supabase.from('news_articles').select('id,title,summary,url,category,source_name,paragraphs,image_url,published_at,is_sample,news_article_assets(asset_id)').order('published_at', { ascending: false }).limit(40),
     supabase.from('market_alerts').select('id,asset_id,asset_class,kind,severity,headline,body,article_id,signal_id,affected_classes,expires_at,created_at,is_internal,is_sample').order('created_at', { ascending: false }).limit(5),
     supabase.from('lessons').select('id, title, level, reading_minutes, body, url, source_name, sections, cover_url, sort_order').order('sort_order'),
     supabase.from('experience_levels').select('id, label').order('sort_order'),
