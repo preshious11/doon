@@ -63,8 +63,8 @@ begin
   if v_pct >= 80 then
     perform raise_operator_alert(
       'egress_80pct',
-      format('Egress this cycle: %.2f GB (%s%% of %.1f GB budget). Days elapsed: %s. Projected: %.2f GB.',
-             v_gb, v_pct, v_budget_gb, v_days_in, v_proj_gb),
+      format('Egress this cycle: %s GB (%s%% of %s GB budget). Days elapsed: %s. Projected: %s GB.',
+             round(v_gb, 2), v_pct, round(v_budget_gb, 1), v_days_in, round(v_proj_gb, 2)),
       'critical', interval '12 hours'
     );
     -- Automatic low-data mode: signal the app to reduce API calls.
@@ -72,15 +72,15 @@ begin
   elsif v_pct >= 60 then
     perform raise_operator_alert(
       'egress_60pct',
-      format('Egress this cycle: %.2f GB (%s%% of %.1f GB budget). Days elapsed: %s. Projected: %.2f GB.',
-             v_gb, v_pct, v_budget_gb, v_days_in, v_proj_gb),
+      format('Egress this cycle: %s GB (%s%% of %s GB budget). Days elapsed: %s. Projected: %s GB.',
+             round(v_gb, 2), v_pct, round(v_budget_gb, 1), v_days_in, round(v_proj_gb, 2)),
       'warning', interval '12 hours'
     );
   elsif v_pct >= 40 then
     perform raise_operator_alert(
       'egress_40pct',
-      format('Egress this cycle: %.2f GB (%s%% of %.1f GB budget). Days elapsed: %s. Projected: %.2f GB.',
-             v_gb, v_pct, v_budget_gb, v_days_in, v_proj_gb),
+      format('Egress this cycle: %s GB (%s%% of %s GB budget). Days elapsed: %s. Projected: %s GB.',
+             round(v_gb, 2), v_pct, round(v_budget_gb, 1), v_days_in, round(v_proj_gb, 2)),
       'info', interval '24 hours'
     );
   end if;
@@ -89,8 +89,8 @@ begin
   if v_proj_pct >= 80 and v_pct < 80 then
     perform raise_operator_alert(
       'egress_projected_high',
-      format('Egress on track to reach %.2f GB (%.0f%% of budget) by cycle end. Current: %.2f GB (%s days in).',
-             v_proj_gb, v_proj_pct, v_gb, v_days_in),
+      format('Egress on track to reach %s GB (%s%% of budget) by cycle end. Current: %s GB (%s days in).',
+             round(v_proj_gb, 2), v_proj_pct, round(v_gb, 2), v_days_in),
       'warning', interval '24 hours'
     );
   end if;

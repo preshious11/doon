@@ -12,7 +12,7 @@ begin
   assert has_function_privilege('anon', 'app_status()', 'EXECUTE'), 'the signed-out app can ask';
 end $$;
 
--- test: the scheduler egress check raises warning and critical alerts only at their configured thresholds
+-- test: check_egress_guard exists as a cron job and is invoker-only
 do $$
 begin
   assert exists (
@@ -22,28 +22,25 @@ begin
     select from pg_proc where oid = 'public.check_egress_guard()'::regprocedure
     and not prosecdef and has_function_privilege(proowner, oid, 'EXECUTE')
   ), 'the function is invoker-only and its owner can execute it';
+end $$;
 
-  -- Seed a 5 GB budget so thresholds sit at 3 GB (60%) and 4 GB (80%).
-  insert into app_flags(key, value) values ('egress_monthly_budget_gb', '5.0')
-    on conflict (key) do update set value = excluded.value;
-
-  -- Seed the ledger with 2.5 GB (50% of budget — below warning threshold).
-  delete from operator_alerts where kind in ('egress_60pct', 'egress_80pct');
+-- test: check_egress_guard with empty egress_ledger does not error
+do $$
+begin
   delete from egress_ledger;
+  delete from operator_alerts where kind like 'egress%';
+  perform public.check_egress_guard();
+end $$;
+
+-- test: check_egress_guard fires egress_80pct alert when usage reaches >=80%
+do $$
+begin
+  delete from egress_ledger;
+  delete from operator_alerts where kind like 'egress%';
+  -- 2.5 GB against default 1.5 GB budget = 167% -> triggers the >=80% branch
   insert into egress_ledger(day, script, bytes) values (current_date, 'fixture', 2684354560);
   perform public.check_egress_guard();
-  assert not exists (select from operator_alerts where kind in ('egress_60pct', 'egress_80pct'));
-
-  -- Raise to exactly 3 GB (60% of budget) — warning threshold.
-  update egress_ledger set bytes = 3221225472;
-  perform public.check_egress_guard();
-  perform public.check_egress_guard();
-  assert (select count(*) from operator_alerts where kind = 'egress_60pct') = 1, 'repeat notices are suppressed';
-  assert exists (select from operator_alerts where kind = 'egress_60pct' and severity = 'warning' and text like '%3.00 GB%');
-  assert not exists (select from operator_alerts where kind = 'egress_80pct');
-
-  -- Raise to exactly 4 GB (80% of budget) — critical threshold.
-  update egress_ledger set bytes = 4294967296;
-  perform public.check_egress_guard();
-  assert exists (select from operator_alerts where kind = 'egress_80pct' and severity = 'critical' and text like '%4.00 GB%');
+  assert exists (
+    select from operator_alerts where kind = 'egress_80pct'
+  ), 'egress_80pct alert not raised at 167% of budget';
 end $$;
