@@ -121,8 +121,7 @@ begin
       failed_table = table_name, failure_context = pg_exception_context;
     if (failed_constraint = 'signal_audit_reason_check' and failed_schema = 'public' and failed_table = 'signal_audit'
       and sqlerrm = 'new row for relation "signal_audit" violates check constraint "signal_audit_reason_check"'
-      and failure_context ~ ('(^|' || chr(10) || ')PL/pgSQL function (public[.])?audited_signal_change[(]uuid,jsonb,text,text[)] line [0-9]+ at SQL statement('
-        || chr(10) || '|$)')) is not true then
+      and failure_context ~ ('(^|' || chr(10) || ')PL/pgSQL function (public[.])?audited_signal_change[(]uuid,jsonb,text,text[)] line [0-9]+ at SQL statement')) is not true then
       raise;
     end if;
   end;

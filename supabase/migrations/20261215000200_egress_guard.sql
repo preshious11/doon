@@ -36,5 +36,7 @@ begin
 end;
 $$;
 
+revoke all on function public.check_egress_guard() from public, anon, authenticated;
+
 -- 3. Daily job at 09:00 UTC (after the daily backup + check run).
 select cron.schedule('egress-guard', '0 9 * * *', 'select check_egress_guard()');

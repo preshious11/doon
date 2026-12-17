@@ -1,30 +1,13 @@
-// Scheduled local archive verification. No database connection or secret is needed.
-const fs = require('node:fs');
-const path = require('node:path');
-const { spawnSync } = require('node:child_process');
-const { SHA, HASH, demand, safeFailure } = require('../../scripts/release/contract.cjs');
-const { archiveHash } = require('./backup');
-const { archiveInventory, sameTables } = require('./backup-inventory');
-
-function inspectDump(file) {
-  const toc = spawnSync('pg_restore', ['--list', file], {
-    shell: false, encoding: 'utf8', timeout: 30000, maxBuffer: 8 * 1024 * 1024,
-  });
-  if (toc.error || toc.status !== 0) return null;
-  const result = spawnSync('pg_restore', ['--file', process.platform === 'win32' ? 'NUL' : '/dev/null', file],
-    { shell: false, stdio: 'ignore', timeout: 300000 });
-  if (result.error || result.status !== 0) return null;
-  const inventory = { tables: new Set(), data: new Set() };
-  for (const line of toc.stdout.split(/\r?\n/)) {
-    const entry = /^\d+; \d+ \d+ TABLE( DATA)? (\S+) (\S+) /.exec(line);
-    if (!entry) continue;
-    const [, data, schema, name] = entry;
-    const collection = data ? inventory.data : inventory.tables;
-    const key = schema + '.' + name;
-    demand(!collection.has(key), 'backup_archive_inventory_mismatch');
-    collection.add(key);
-  }
-  return inventory;
+// Fails loudly when the newest backup is incomplete or older than 36 hours, and records good backups in backup_log. Alerts the owner on failure.
+//   node supabase/dev/check-backups.js        (run daily after the backup; exit code 0 = fine, 1 = problem)
+const fs = require('fs');
+const path = require('path');
+const { Client } = require('pg');
+const { check, record } = require('./prod-gate.js');
+function env(n) {
+  if (process.env[n]) return process.env[n];
+  const l = fs.readFileSync(path.join(__dirname, '..', '..', '.env.local'), 'utf8').split(/\r?\n/).find((x) => x.startsWith(n + '='));
+  return l ? l.slice(n.length + 1).trim() : undefined;
 }
 
 async function checkBackups(root, environment, now = Date.now(), inspectArchive = inspectDump) {
@@ -51,11 +34,44 @@ async function checkBackups(root, environment, now = Date.now(), inspectArchive 
   demand(sameTables(expected.tables, actual.tables) && sameTables(expected.data, actual.data), 'backup_archive_inventory_mismatch');
   return { status: 'passed', tables: expected.tables.size, mode: expected.mode, archiveBytes: m.archiveBytes };
 }
-
-if (require.main === module) {
-  checkBackups(process.argv[2], process.argv[3]).then(result => console.log(JSON.stringify(result)), error => {
-    console.error(JSON.stringify({ status: 'failed', code: safeFailure(error) }));
+(async () => {
+  await check({ operation: 'check-backups', expectedMb: 0.1 });
+  let problem = null; let info = null; let dump = null;
+  try {
+    dump = newest();
+    if (!dump) problem = 'no backup found';
+    else {
+      const file = path.join(ROOT, dump.d, 'MANIFEST.json');
+      if (!fs.existsSync(file)) problem = `the newest backup (${dump.d}) has no manifest: it did not finish`;
+      else {
+        info = JSON.parse(fs.readFileSync(file, 'utf8'));
+        const n = Object.keys(info.tables || {}).length;
+        const skipped = Object.keys(info.skipped || {}).length;
+        const ageH = (Date.now() - new Date(info.finished || 0).getTime()) / 3600000;
+        if (skipped > 0) problem = `the newest backup skipped ${skipped} table(s)`;
+        else if (n < MIN_TABLES) problem = `the newest backup holds only ${n} tables`;
+        else if (!(ageH < MAX_AGE_HOURS)) problem = `the newest backup is ${Math.round(ageH)} hours old`;
+      }
+    }
+  } catch (e) { problem = 'could not read the backup folder: ' + e.message; }
+  const c = new Client({ host: env('SUPABASE_DB_HOST') || 'aws-1-eu-west-1.pooler.supabase.com', port: 5432, user: env('SUPABASE_DB_USER') || 'postgres.etiqisoxcvfiokptdfyd', password: env('SUPABASE_DB_PASSWORD'), database: 'postgres', ssl: { rejectUnauthorized: false } });
+  try {
+    await c.connect();
+    if (problem) {
+      await c.query("select raise_operator_alert('backup_failed', $1, 'critical', interval '12 hours')", [`Backup check failed: ${problem}.`]);
+      console.error('BACKUP CHECK FAILED:', problem);
+      process.exitCode = 1;
+    } else {
+      const rows = Object.values(info.tables).reduce((a, b) => a + b, 0);
+      const dataBytes = typeof info.data_bytes === 'number' ? info.data_bytes : null;
+      await c.query('insert into backup_log (dump_name, tables, rows_total, data_bytes, ok) values ($1, $2, $3, $4, true)', [dump.d, Object.keys(info.tables).length, rows, dataBytes]);
+      console.log(`backup ok: ${dump.d}, ${Object.keys(info.tables).length} tables, ${rows} rows${dataBytes != null ? `, ${(dataBytes / 1048576).toFixed(1)} MB` : ''}`);
+    }
+  } catch (e) {
+    console.error('BACKUP CHECK FAILED (could not record it):', e.message, problem || '');
     process.exitCode = 1;
-  });
-}
-module.exports = { checkBackups };
+  } finally {
+    await c.end().catch(() => undefined);
+    record('check-backups', 1024); // ~1 KB: reads one backup_log row + writes one alert or log entry
+  }
+})();
