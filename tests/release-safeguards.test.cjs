@@ -12,7 +12,7 @@ const { connection, identity } = require('../scripts/release/connection.cjs');
 const { verifyGate } = require('../scripts/release/github.cjs');
 const { migrate, history, containment, deployEdges, release } = require('../scripts/release/execute.cjs');
 const { verifyRestore } = require('../supabase/dev/restore-check');
-const { backup } = require('../supabase/dev/backup');
+const { runBackup } = require('../supabase/dev/backup');
 const { checkBackups } = require('../supabase/dev/check-backups');
 const { schedulerPlan, verifyScheduler } = require('../scripts/release/scheduler.cjs');
 const { inventory } = require('../scripts/ci/inventory.cjs');
@@ -352,89 +352,111 @@ test('release lock contention and partial failure never publish successful deplo
     assert.equal(closed, true);
   }
 });
-test('scheduled archive monitor verifies freshness, metadata and archive content', async t => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'doon109-monitor-'));
+test('check-backups verifies NDJSON freshness, metadata, snapshot_id, and file checksums', async t => {
+  const { createHash: sha256 } = require('node:crypto');
+  const hash = (buf) => sha256('sha256').update(buf).digest('hex');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'doon-chk-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const invoke = () => spawnSync(process.execPath, ['supabase/dev/check-backups.js', root, 'staging'], { encoding: 'utf8' });
-  fs.mkdirSync(path.join(root, 'doon-prod-legacy'));
-  assert.equal(invoke().status, 1);
-  const dir = path.join(root, 'doon-backup-20261213T010000Z.private');
-  fs.mkdirSync(dir);
-  const file = path.join(dir, 'manifest.json'), dump = path.join(dir, 'database.dump');
-  const now = Date.now(), contents = 'synthetic archive';
-  const manifest = { format: 1, environment: 'staging', sourceSha: sha, archiveSha256: c.hash(contents),
-    archiveBytes: contents.length, completedAt: new Date(now).toISOString(), includesVault: false,
-    counts: [{ schema: 'public', name: 'test', count: '1' }] };
-  const write = patch => fs.writeFileSync(file, JSON.stringify({ ...manifest, ...patch }));
-  const check = (inspect = () => ({ tables: new Set(['public.test']), data: new Set(['public.test']) })) =>
-    checkBackups(root, 'staging', now, inspect);
-  await assert.rejects(check(), /backup_manifest_missing/);
-  write({ counts: [] });
-  await assert.rejects(check(), /backup_manifest_invalid/);
-  write({});
-  await assert.rejects(check(), /backup_dump_missing/);
-  fs.writeFileSync(dump, 'truncated');
-  await assert.rejects(check(), /backup_dump_corrupted/);
-  fs.writeFileSync(dump, contents);
-  await assert.rejects(check(() => false), /backup_dump_unreadable/);
-  write({ completedAt: new Date(now - 37 * 3600000).toISOString() });
-  await assert.rejects(check(), /backup_stale/);
-  write({});
-  assert.equal((await check()).status, 'passed');
-  await assert.rejects(check(() => ({ tables: new Set(), data: new Set() })), /backup_archive_inventory_mismatch/);
-  write({ mode: 'slim', excludedData: ['public.candles'] });
-  assert.equal((await check(() => ({
-    tables: new Set(['public.test', 'public.candles']), data: new Set(['public.test']),
-  }))).mode, 'slim');
-  await assert.rejects(check(() => ({
-    tables: new Set(['public.test', 'public.candles']), data: new Set(['public.test', 'public.candles']),
-  })), /backup_archive_inventory_mismatch/);
-  // A real process invocation must reject a digest-matching file that pg_restore cannot parse.
-  const corrupt = invoke();
-  assert.equal(corrupt.status, 1);
-  assert.match(corrupt.stderr, /backup_dump_unreadable/);
-  assert.doesNotMatch(corrupt.stderr, /synthetic archive/);
-});
-test('backup counts and archive share one exported repeatable-read snapshot and omit credentials from output', async t => {
-  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'doon109-backup-')); t.after(() => fs.rmSync(parent, { recursive: true, force: true }));
-  const a = approved(), queries = [];
-  const client = { connection: { stream: { encrypted: true, authorized: true, getPeerCertificate: () => ({ fingerprint256: pin }) } },
-    query: async sql => {
-      queries.push(sql);
-      if (sql.includes('current_database()')) return { rows: [{ environment: a.environment, project_ref: a.projectRef, cluster_identity: a.clusterIdentity,
-        database: 'postgres', role: 'doon_backup', privileged: false, bypass: true, owns_identity: false, owner_login: false, mutable_identity: false, mutable_schema: false, owns_database: false }] };
-      if (sql.includes('as writable')) return { rows: [{ writable: false }] };
-      if (sql.includes('pg_export_snapshot')) return { rows: [{ snapshot: '0001-0002-1' }] };
-      if (sql.includes('pg_class')) return { rows: [{ schema: 'public', name: 'profiles' }, { schema: 'public', name: 'candles' }] };
-      return { rows: [{ count: '1' }] };
-    } };
-  const prefix = path.join(parent, 'doon-backup-20261215T010000Z');
-  const output = await backup(client, a, prefix, env, async (args, childEnv) => {
-    assert.ok(args.includes('--snapshot=0001-0002-1')); assert.equal(childEnv.PGSSLMODE, 'verify-full');
-    assert.ok(args.includes('--exclude-table-data=public.candles'));
-    assert.equal(childEnv.GH_TOKEN, undefined); assert.ok(queries.includes('begin isolation level repeatable read read only'));
-    assert.ok(!queries.includes('commit')); fs.writeFileSync(args.find(s => s.startsWith('--file=')).slice(7), 'synthetic-archive');
+
+  // tables object with MIN_TABLES (10) entries so count checks pass
+  const tables = Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`public.t${i}`, i]));
+  const fileContent = Buffer.from('');
+  const makeManifest = (overrides = {}) => ({
+    type: 'full', label: 'daily',
+    started: new Date().toISOString(), finished: new Date().toISOString(),
+    tables, skipped: {}, excluded: [], snapshot_id: 'snap-abc-123',
+    checksums: { 'public.t0.ndjson': hash(fileContent) },
+    ...overrides,
   });
-  assert.equal(queries.at(-1), 'commit'); assert.equal(output.status, 'passed');
-  const older = path.join(parent, 'doon-backup-20261215T030000Z.private');
-  fs.mkdirSync(older);
-  const recent = JSON.parse(fs.readFileSync(path.join(prefix + '.private', 'manifest.json'), 'utf8'));
-  fs.writeFileSync(path.join(older, 'manifest.json'), JSON.stringify({
-    ...recent, completedAt: new Date(Date.now() - 25 * 3600000).toISOString(),
-  }));
-  const second = path.join(parent, 'doon-backup-20261215T020000Z');
-  assert.deepEqual(await backup(client, a, second, env, () => assert.fail('ran inside the backup window')),
-    { status: 'skipped', reason: 'backup_within_24_hours' });
-  const full = await backup(client, a, second, env, async args => {
-    assert.ok(!args.some(s => s.startsWith('--exclude-table-data')));
-    fs.writeFileSync(args.find(s => s.startsWith('--file=')).slice(7), 'synthetic-full-archive');
-  }, { full: true, force: true });
-  assert.equal(full.mode, 'full'); assert.equal(full.tables, 2);
-  const evidence = JSON.parse(fs.readFileSync(path.join(second + '.private', 'manifest.json'), 'utf8'));
-  assert.equal(evidence.forced, true); assert.equal(evidence.archiveBytes, 'synthetic-full-archive'.length);
-  await assert.rejects(backup(client, a, path.join(parent, 'third'), { ...env, DOON_BACKUP_PASSWORD: 'wrong synthetic password' },
-    () => assert.fail('forced dump bypassed validation'), { force: true }), /credential_scope_mismatch/);
-  assert.doesNotMatch(JSON.stringify(output), /synthetic-backup-secret|private@example/);
+
+  // 1. No backups at all → backup_missing
+  await assert.rejects(checkBackups(root, 'production'), /backup_missing/);
+
+  const dir = path.join(root, 'doon-prod-20261221T000000Z-daily');
+  fs.mkdirSync(path.join(dir, 'data'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'data', 'public.t0.ndjson'), fileContent);
+
+  // 2. No MANIFEST.json → backup_manifest_missing
+  await assert.rejects(checkBackups(root, 'production'), /backup_manifest_missing/);
+
+  // 3. MANIFEST missing required fields → backup_manifest_invalid
+  fs.writeFileSync(path.join(dir, 'MANIFEST.json'), JSON.stringify({ started: new Date().toISOString() }));
+  await assert.rejects(checkBackups(root, 'production'), /backup_manifest_invalid/);
+
+  // 4. backup older than 26 hours → backup_stale (failing case)
+  const staleFinished = new Date(Date.now() - 27 * 3600000).toISOString();
+  fs.writeFileSync(path.join(dir, 'MANIFEST.json'), JSON.stringify(makeManifest({ finished: staleFinished })));
+  await assert.rejects(checkBackups(root, 'production', Date.now()), /backup_stale/);
+
+  // 5. snapshot_id missing → backup_snapshot_missing (deliberate violation of consistency)
+  const noSnap = makeManifest(); delete noSnap.snapshot_id;
+  fs.writeFileSync(path.join(dir, 'MANIFEST.json'), JSON.stringify(noSnap));
+  await assert.rejects(checkBackups(root, 'production'), /backup_snapshot_missing/);
+
+  // 6. tampered file (checksum mismatch) → backup_file_tampered
+  fs.writeFileSync(path.join(dir, 'data', 'public.t0.ndjson'), Buffer.from('tampered!'));
+  fs.writeFileSync(path.join(dir, 'MANIFEST.json'), JSON.stringify(makeManifest()));
+  await assert.rejects(checkBackups(root, 'production'), /backup_file_tampered/);
+
+  // 7. restore file to correct content → passes
+  fs.writeFileSync(path.join(dir, 'data', 'public.t0.ndjson'), fileContent);
+  const result = await checkBackups(root, 'production');
+  assert.equal(result.status, 'passed');
+  assert.equal(result.snapshot_id, 'snap-abc-123');
+  assert.equal(result.tables, 11);
+});
+test('NDJSON backup reads all tables in a single repeatable-read snapshot; check-backups detects missing snapshot', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'doon-bkup-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const txLog = [];
+  const makeClient = (snapId = 'snap-0001-0002') => ({
+    query: async (sql) => {
+      const q = typeof sql === 'string' ? sql : sql.text || String(sql);
+      txLog.push(q);
+      if (/begin/i.test(q)) return {};
+      if (/commit/i.test(q)) return {};
+      if (/pg_export_snapshot/i.test(q)) return { rows: [{ s: snapId }] };
+      if (/version\(\)/i.test(q)) return { rows: [{ v: 'PostgreSQL 15.1' }] };
+      if (/information_schema\.tables/i.test(q)) return { rows: Array.from({ length: 11 }, (_, i) => ({ s: 'public', t: `t${i}` })) };
+      if (/pg_relation_size/i.test(q)) return { rows: [{ n: 0 }] };
+      if (/row_to_json/i.test(q)) return { rows: [] };
+      return { rows: [] };
+    },
+    end: async () => {},
+  });
+
+  const outDir = path.join(root, 'doon-prod-snap-test');
+  await runBackup(makeClient(), outDir, { label: 'test', full: true });
+
+  // Snapshot transaction lifecycle
+  assert.ok(txLog.some(q => /begin.*repeatable read/i.test(q)), 'must start repeatable-read transaction');
+  assert.ok(txLog.some(q => /pg_export_snapshot/i.test(q)), 'must export snapshot ID');
+  assert.ok(txLog.some(q => /^commit$/i.test(q.trim())), 'must commit transaction');
+
+  const manifest = JSON.parse(fs.readFileSync(path.join(outDir, 'MANIFEST.json'), 'utf8'));
+  assert.equal(manifest.snapshot_id, 'snap-0001-0002', 'MANIFEST.json must record snapshot_id');
+  assert.ok(typeof manifest.checksums === 'object', 'MANIFEST.json must include per-file checksums');
+
+  // Deliberate violation: strip snapshot_id → check-backups must reject it
+  const violationDir = path.join(root, 'doon-prod-violation');
+  const { createHash: sha256 } = require('node:crypto');
+  const tables = Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`public.t${i}`, 0]));
+  const badManifest = { type: 'full', label: 'test', started: new Date().toISOString(),
+    finished: new Date().toISOString(), tables, skipped: {}, excluded: [] };
+  // no snapshot_id
+  fs.mkdirSync(path.join(violationDir, 'data'), { recursive: true });
+  fs.writeFileSync(path.join(violationDir, 'MANIFEST.json'), JSON.stringify(badManifest));
+  // rename outDir so violation sorts last (lexically larger name)
+  fs.renameSync(outDir, outDir + '-aaa');
+  await assert.rejects(checkBackups(root, 'production', Date.now()), /backup_snapshot_missing/);
+
+  // remove violation dir and restore outDir → valid backup passes
+  fs.rmSync(violationDir, { recursive: true, force: true });
+  fs.renameSync(outDir + '-aaa', outDir);
+  const result = await checkBackups(root, 'production', Date.now());
+  assert.equal(result.status, 'passed');
+  assert.equal(result.snapshot_id, 'snap-0001-0002');
 });
 test('real TLS handshakes reject untrusted chains and mismatched hostnames', async t => {
   const tls = require('node:tls');
