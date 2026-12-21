@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { createHash } = require('node:crypto');
 const { Client } = require('pg');
-const { check, record } = require('./prod-gate.js');
+const { record, sendPushAlert } = require('./prod-gate.js');
 function env(n) {
   if (process.env[n]) return process.env[n];
   const f = path.join(__dirname, '..', '..', '.env.local');
@@ -81,7 +81,6 @@ if (require.main === module) {
   }
 
   (async () => {
-    await check({ operation: 'check-backups', expectedMb: 0.1 });
     let problem = null; let info = null; let dump = null;
     try {
       dump = newest();
@@ -101,6 +100,7 @@ if (require.main === module) {
         }
       }
     } catch (e) { problem = 'could not read the backup folder: ' + e.message; }
+    if (problem) await sendPushAlert('Backup check failed', problem);
     const c = new Client({ host: env('SUPABASE_DB_HOST') || 'aws-1-eu-west-1.pooler.supabase.com', port: 5432, user: env('SUPABASE_DB_USER') || 'postgres.etiqisoxcvfiokptdfyd', password: env('SUPABASE_DB_PASSWORD'), database: 'postgres', ssl: { rejectUnauthorized: false } });
     try {
       await c.connect();

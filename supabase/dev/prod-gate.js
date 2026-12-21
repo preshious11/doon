@@ -441,7 +441,7 @@ if (require.main === module) {
 }
 
 module.exports = {
-  check, record, MeteredClient, report,
+  check, record, MeteredClient, report, sendPushAlert,
   cycleStart, readLedger,
   DEFAULT_DAILY_MB, DEFAULT_MONTHLY_GB, HARD_DAILY_CAP_MB, HARD_MONTHLY_CAP_GB, FREEZE_UNTIL, FREEZE_LABEL,
 };
