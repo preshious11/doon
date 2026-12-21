@@ -17,6 +17,7 @@ function env(n) {
   const file = process.argv[2];
   if (!file) throw new Error('give the migration file');
   const base = path.basename(file, '.sql');
+  if (!/^\d{14}_\w+$/.test(base)) throw new Error('migration_file_invalid');
   const [version, ...rest] = base.split('_');
   // The backup and the update keep the database busy, so scheduled jobs may fail to start for a minute. Until the time set here they do not
   // trip the circuit breaker. If this script stops early, the window simply runs out after an hour.

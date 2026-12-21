@@ -170,7 +170,45 @@ async function applyIncremental(c, layer) {
   return report;
 }
 
-(async () => {
+// Verify a restore by comparing table counts in the target database against a manifest.
+// manifest: { format, counts: [{schema, name, count}], mode?, excludedData? }
+async function verifyRestore(client, manifest) {
+  const keys = manifest.counts.map(r => `${r.schema}.${r.name}`);
+  if (new Set(keys).size !== keys.length) throw new Error('restore_duplicate_entries');
+
+  const { rows: tables } = await client.query(
+    `select nspname as schema, relname as name from pg_class c
+     join pg_namespace n on c.relnamespace = n.oid
+     where n.nspname = 'public' and c.relkind = 'r'`
+  );
+
+  for (const entry of manifest.counts) {
+    const { rows } = await client.query(`select count(*) count from "${entry.schema}"."${entry.name}"`);
+    if (rows[0].count !== String(entry.count)) {
+      await client.query('rollback');
+      const e = new Error('restore_count_mismatch');
+      e.expected = entry.count; e.actual = rows[0].count;
+      throw e;
+    }
+  }
+
+  if (manifest.mode === 'slim' && Array.isArray(manifest.excludedData)) {
+    for (const ref of manifest.excludedData) {
+      const [schema, name] = ref.split('.');
+      const { rows } = await client.query(`select count(*) count from "${schema}"."${name}"`);
+      if (rows[0].count !== '0') {
+        await client.query('rollback');
+        throw new Error('restore_count_mismatch');
+      }
+    }
+  }
+
+  return { status: 'passed', tables: tables.length };
+}
+
+module.exports = { verifyRestore };
+
+if (require.main === module) (async () => {
   const dir = process.argv[2];
   if (!dir) throw new Error('give the dump folder');
   const chain = resolveChain(dir);
