@@ -178,6 +178,28 @@ async function withRetry(fn) {
   throw last;
 }
 
+// Write a backup_log row so the server-side check_backup_freshness() cron knows a backup ran.
+// Non-fatal: a logging failure must never abort a completed backup.
+async function logBackup(dumpName, info) {
+  try {
+    const c = new Client({
+      host: env('SUPABASE_DB_HOST') || 'aws-1-eu-west-1.pooler.supabase.com', port: 5432,
+      user: env('SUPABASE_DB_USER') || 'postgres.etiqisoxcvfiokptdfyd', password: env('SUPABASE_DB_PASSWORD'),
+      database: 'postgres', ssl: { rejectUnauthorized: false },
+      connectionTimeoutMillis: 10000, query_timeout: 15000,
+    });
+    c.on('error', () => undefined);
+    await c.connect();
+    await c.query(
+      'insert into backup_log (dump_name, tables, rows_total, data_bytes, ok) values ($1, $2, $3, $4, true)',
+      [dumpName, Object.keys(info.tables).length,
+       Object.values(info.tables).reduce((a, b) => a + b, 0),
+       typeof info.data_bytes === 'number' ? info.data_bytes : null],
+    );
+    await c.end().catch(() => {});
+  } catch {}
+}
+
 if (require.main === module) {
 (async () => {
   const allowOver  = process.argv.includes('--allow-over-budget');
@@ -321,6 +343,7 @@ if (require.main === module) {
       process.exit(3);
     }
     const changed = Object.entries(info.tables).filter(([, n]) => n > 0).length;
+    await logBackup(path.basename(incDir), info);
     record('daily-backup', bytes, { overBudget: actuallyOver });
     console.log(JSON.stringify({
       dir: incDir, type: 'incremental', base, tables_checked: Object.keys(info.tables).length,
@@ -395,6 +418,7 @@ if (require.main === module) {
   fs.writeFileSync(path.join(dir, 'MANIFEST.json'), JSON.stringify(info, null, 1));
   // A backup with anything skipped is not a backup: say so and fail, so nothing that depends on it goes ahead.
   if (Object.keys(info.skipped).length > 0) { console.log(JSON.stringify({ dir, incomplete: true, skipped: info.skipped })); process.exit(3); }
+  await logBackup(path.basename(dir), info);
   record('daily-backup', bytes, { overBudget: actuallyOver });
   console.log(JSON.stringify({ dir, tables: Object.keys(info.tables).length, rows: Object.values(info.tables).reduce((a, b) => a + b, 0), data_bytes: bytes, excluded: excluded.length, full: FULL, forced: FORCE }));
 })().catch((e) => { console.error('BACKUP FAILED:', e.message); process.exit(1); });
