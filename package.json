@@ -55,7 +55,10 @@
     "lint": "expo lint",
     "logos": "python build_logos.py",
     "test:db": "node supabase/tests/run.js",
-    "test": "node --test tests/*.test.cjs"
+    "test": "node --test tests/*.test.cjs",
+    "check:openapi": "node scripts/release/check-openapi-contract.cjs",
+    "check:inventory": "node scripts/ci/inventory.cjs",
+    "check:build": "npm run check:inventory && npm run check:openapi"
   },
   "private": true,
   "overrides": {
