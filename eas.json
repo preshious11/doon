@@ -7,14 +7,14 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
+      "environment": "production",
       "ios": {
         "simulator": true
       }
     },
     "preview": {
       "distribution": "internal",
-      "environment": "preview",
-      "env": { "DOON_APP_ENV": "staging" }
+      "environment": "preview"
     },
     "production": {
       "autoIncrement": true,

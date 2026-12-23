@@ -52,5 +52,6 @@
   "51_retention_config.sql": [3,"a85fcf545914594874d8f3d25febc6185bdcd18b6f3b04011d5f2285881e7839"],
   "52_market_data_integrity.sql": [12,"a358eec3ec44e65d7cd8b9fd0fa5e145916797e1b97306d11a6daa4217ee4331"],
   "52_signal_pipeline_check.sql": [3,"6673ddc43dab5b19ae55f33660f174392c7cee0ab511a59cb59d183c8a837321"],
-  "53_schema_regression_guards.sql": [4,"3082aeb6b68bf969bdbdec62caa8e237db223240ea92ffe7e86b966b914e047a"]
+  "53_schema_regression_guards.sql": [4,"3082aeb6b68bf969bdbdec62caa8e237db223240ea92ffe7e86b966b914e047a"],
+  "54_boot_sequence_contract.sql": [6,"a9e0e51ac46d897052c803448d1c4f41b6f87aad310053cd1c7f7456a66d90ce"]
 }
