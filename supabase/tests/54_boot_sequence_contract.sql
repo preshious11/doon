@@ -1,9 +1,22 @@
 -- App boot-sequence contract test.
--- Covers every PostgREST call the app makes after sign-in, as both anon and
--- authenticated, and asserts the shape the app expects. This test would have
--- caught the P0 regression in Dec 2026 where terms_status() and terms_eligible()
--- lost their EXECUTE grants to authenticated, breaking the terms gate for all
--- signed-in users.
+-- Gate order: app_status (anon) → current_legal (anon, sign-in screen) →
+--             terms_status (authenticated, TermsGate) → loadCatalogue (authenticated, DataGate)
+-- This test covers the gate layer (the three boot-critical RPCs). loadCatalogue RPCs
+-- (market_data_state etc.) are covered by their own dedicated test files.
+-- The test would have caught the P0 regression in Dec 2026 where terms_status() and
+-- terms_eligible() were absent from the PostgREST schema cache.
+
+-- test: app_status() grants are correct for the pre-sign-in gate
+do $$
+begin
+  -- app_status() is called by AppStatusGate before sign-in; anon must be able to reach it.
+  assert has_function_privilege('anon', 'public.app_status()', 'EXECUTE'),
+    'anon must have EXECUTE on app_status() — required before sign-in';
+  assert has_function_privilege('authenticated', 'public.app_status()', 'EXECUTE'),
+    'authenticated must also have EXECUTE on app_status()';
+  -- app_status is security definer so the function body is verified in 41_app_status.sql;
+  -- shape is verified here via the grant check only, no direct call needed.
+end $$;
 
 -- test: anon can call current_legal() and receives two valid documents
 do $$
